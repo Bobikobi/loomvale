@@ -7,6 +7,7 @@ import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
+import { shadeBox, uploadShadeBox } from './shade-upload';
 import { STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
@@ -182,6 +183,8 @@ export class StillWater {
   /** how often the units' shadow canvases were drawn (shadeDrawn), and what each unit's picture on the card holds of it */
   private shadeDraws = 0;
   private readonly shadeUp = new Map<string, ShadeUp>();
+  /** the box round each unit's water in the unit's own pixels: all of its shadow picture that the card needs */
+  private readonly shadeBoxes = new Map<string, PxRect | undefined>();
   /** for a measure: the units with water in view at the last draw, and the units' shadow pictures uploaded so far */
   readonly shades = { inView: 0, uploads: 0 };
 
@@ -334,6 +337,7 @@ export class StillWater {
     if (this.cell) {
       const parts = (u.rects ?? [{ x: u.x, y: u.y, w: u.w, h: u.h }]).map((r) => this.cellPart(u, r));
       this.cells.set(key, parts);
+      this.shadeBoxes.set(key, shadeBox(u, u.rects, STILL_CELL));
       // a unit that arrives while a camera is under one pixel a cell gets its screen quads at once, so it does not cost the frame its first draw
       if (this.screenMade) for (const c of parts) this.makeScreen(c);
       this.units.set(key, parts.flatMap((c) => c.blit));
@@ -347,6 +351,7 @@ export class StillWater {
     for (const s of this.units.get(key) ?? []) s.destroy();
     this.units.delete(key);
     this.shadeUp.delete(key);
+    this.shadeBoxes.delete(key);
     for (const c of this.cells.get(key) ?? []) for (const s of [...c.heavy, ...(c.screen ?? [])]) s.destroy();
     this.cells.delete(key);
   }
@@ -368,8 +373,9 @@ export class StillWater {
     if (ahead !== undefined) this.uploadShade(ahead);
   }
 
+  /** Only the box round the unit's water goes to the card (shade-upload.ts): the whole canvas when the unit names no rectangles. */
   private uploadShade(key: string): void {
-    this.shadeTexture(key).refresh();
+    uploadShadeBox(this.shadeTexture(key), this.shadeBoxes.get(key));
     this.shadeUp.set(key, { on: this.cardOf(key), drawn: this.shadeDraws });
     this.shades.uploads++;
   }

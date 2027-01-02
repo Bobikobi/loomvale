@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 
 import { checkFeel, hitchesOf, type FeelLog } from '../src/clip-gate-feel';
 import { buildLog, LEG_MS, MAX_BLOCKED, MINUTE, parseArgs as parseFeelArgs, RECORDER, routeFault, ROUTE, SEED_QUERY, standFault, START_OFFSETS, type Capture } from '../src/feel-record';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, FIRE_STAND, logName, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
+import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, FIRE_STAND, logName, parseScenes, placeTile, sceneOf, setHourJs, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
 import { hitchLine, parseArgs, type Hitch } from '../src/frame-gate';
 import { KNOWN_SCENES, recordOptionsOf } from '../src/measure-queue';
 
@@ -31,10 +31,29 @@ describe('the scene table', () => {
     expect(Math.max(...ROUTE.map((e) => e.at_ms))).toBeLessThan(s.leg_ms);
   });
 
-  test('ten scenes, each under its own name, and the queue knows exactly these', () => {
-    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load']);
+  test('eleven scenes, each under its own name, and the queue knows exactly these', () => {
+    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-noon-sky', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load']);
     for (const n of SCENE_NAMES) expect(SCENES[n].name).toBe(n);
     expect([...KNOWN_SCENES]).toEqual([...SCENE_NAMES]);
+  });
+
+  test('one scene is a player\'s day: town-noon\'s ground, route and hour with neither the sky nor the clouds held, and it refuses a page that holds them', () => {
+    const { name: _n, about: _a, query, expects, first_day, ...sky } = SCENES['town-noon-sky'];
+    const { name: _n2, about: _a2, query: held, expects: none, ...noon } = SCENES['town-noon'];
+    expect(sky).toEqual(noon);
+    expect(none).toEqual([]);
+    expect(held).toBe('&sky=clear&cloud=0');
+    // day-air.ts holds the sky when the address names the sky, the clouds or the gloom: this one names none of them
+    expect(query).toBe('');
+    expect(query).not.toMatch(/sky=|cloud=|gloom=/);
+    expect(expects.map((e) => e.js)).toEqual(['window.__painted.movingSky === true', "!window.__painted.hold.has('cloud') && !window.__painted.hold.has('wind')"]);
+    // its clouds and wind are the day's, so its hour is set on the first day whatever the setup took; a held scene's sky is the same on every day
+    expect(first_day).toBe(true);
+    expect(setHourJs(SCENES['town-noon-sky'])).toBe('(window.__painted.setMinuteFirstDay(780), 1)');
+    expect(setHourJs(SCENES['town-noon'])).toBe('(window.__painted.setMinute(780), 1)');
+    expect(SCENE_NAMES.filter((n) => (SCENES[n] as Scene).first_day)).toEqual(['town-noon-sky']);
+    expect(expects[0]!.what).toMatch(/own sky/);
+    expect(logName(SCENES['town-noon-sky'])).toBe('town-noon-sky');
   });
 
   test('the night scenes are at night (the town with its lamps, empty hands; the woods with her light lit), the torch scene holds a torch, the meadow wants the wind, the cross walk is a minute of planner legs', () => {
@@ -51,8 +70,8 @@ describe('the scene table', () => {
     expect(SCENES['cross-valley'].route).toBe('cross');
     expect(SCENES['cross-valley'].leg_ms).toBe(60_000);
     expect(CROSS_STOPS.length).toBeGreaterThanOrEqual(4);
-    // every scene holds the same weather: the clear sky, the rain scene's own rain day, the clouds off in both
-    for (const n of SCENE_NAMES) expect(SCENES[n].query.startsWith(n === 'town-rain' || n === 'future-load' ? '&sky=rain&cloud=0' : '&sky=clear&cloud=0')).toBe(true);
+    // every scene but one holds the same weather: the clear sky, the rain scene's own rain day, the clouds off in both
+    for (const n of SCENE_NAMES.filter((x) => x !== 'town-noon-sky')) expect(SCENES[n].query.startsWith(n === 'town-rain' || n === 'future-load' ? '&sky=rain&cloud=0' : '&sky=clear&cloud=0')).toBe(true);
     expect(SCENES['town-rain'].minute).toBe(720);
     expect(SCENES['town-rain'].place).toEqual({ kind: 'square' });
     expect(SCENES['town-rain'].route).toBe('band');
@@ -76,7 +95,8 @@ describe('the scene table', () => {
     // the rain day has its own sky and is not put under the clear sky's clouds
     expect(() => underClouds(SCENES['town-rain'])).toThrow(SceneFault);
     expect(() => underClouds(SCENES['future-load'])).toThrow(SceneFault);
-    for (const n of SCENE_NAMES.filter((x) => x !== 'town-rain' && x !== 'future-load')) {
+    expect(() => underClouds(SCENES['town-noon-sky'])).toThrow(SceneFault);
+    for (const n of SCENE_NAMES.filter((x) => x !== 'town-rain' && x !== 'future-load' && x !== 'town-noon-sky')) {
       const { query, ...rest } = underClouds(SCENES[n]);
       expect(query).toBe(SCENES[n].query.replace('cloud=0', 'cloud=2'));
       expect(rest).toEqual((({ query: _q, ...r }) => r)(SCENES[n]));

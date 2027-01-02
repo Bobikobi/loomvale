@@ -1272,7 +1272,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     log(`beds in town: ${JSON.stringify(inTown)}; fire ${atFire.fire} -> ${inTown.fire}`);
 
     // 7. whom to help first: the phone helps Maru (his bells, for his old trowel), the desktop helps Pell (her herbs, for a recipe and coin)
-    const elder = await page.eval<[number, number]>(`(() => { const s = __e2e.slot('core/elder-house'); return [s.x + 1, s.y + 1]; })()`);
+    const elder = await page.eval<[number, number]>(`(() => { const s = __e2e.slot('core/elder-house'); return s.tiles ? [s.tiles[0].x, s.tiles[0].y] : [s.x + 1, s.y + 1]; })()`);
     // Pell trades inside her shop: her place on the map is its door (the shop interior)
     const trader = await page.eval<[number, number]>(`(() => { const s = __e2e.slot('core/trader-stall'); return [s.x, s.y]; })()`);
     const first = viewport.mobile ? 'Where the bells rang' : 'Herbs for Pell';

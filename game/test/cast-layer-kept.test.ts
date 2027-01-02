@@ -134,7 +134,9 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
     const now = rig(land());
     const ref = rig(land());
     const last: Record<Name, string> = { under: '', standing: '' };
-    const seen = { painted: 0, left: 0, draws: 0 };
+    /** how many shadows each plane held at its last paint: a plane with none then and none now is empty and is left alone */
+    const held: Record<Name, number> = { under: 0, standing: 0 };
+    const seen = { painted: 0, left: 0, draws: 0, bare: 0 };
     let seed = 5;
     const r = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
     /** one thing that moves a shadow, done to both lands alike */
@@ -171,8 +173,13 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
       const want = oldRule(ref, minute);
       for (const name of ['under', 'standing'] as const) {
         const painted = now.paints.filter((p) => p.name === name);
-        expect(painted.length, `step ${step}, ${name}`).toBe(want[name].sig !== last[name] ? 1 : 0);
-        if (painted[0]) expect(painted[0].draws, `step ${step}, ${name}`).toEqual(want[name].draws);
+        const bare = want[name].draws.length === 0 && held[name] === 0;
+        if (bare && want[name].sig !== last[name]) seen.bare++;
+        expect(painted.length, `step ${step}, ${name}`).toBe(want[name].sig !== last[name] && !bare ? 1 : 0);
+        if (painted[0]) {
+          expect(painted[0].draws, `step ${step}, ${name}`).toEqual(want[name].draws);
+          held[name] = painted[0].draws.length;
+        }
         seen[painted[0] ? 'painted' : 'left']++;
         seen.draws += want[name].draws.length;
         last[name] = want[name].sig;
@@ -181,6 +188,8 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
     // the walk must hold both kinds of frame, and the draws made must be a small part of the draws laid
     expect(seen.painted).toBeGreaterThan(100);
     expect(seen.left).toBeGreaterThan(400);
+    // and frames where a new sun, view or light met an empty plane
+    expect(seen.bare).toBeGreaterThan(0);
     expect(now.counters.laid).toBeLessThan(seen.draws / 4);
   });
 
@@ -194,6 +203,57 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
     expect(l.paints.map((p) => p.name)).toEqual(['under', 'standing']);
     l.update(600);
     expect(l.paints).toHaveLength(2);
+  });
+
+  it('an empty plane is left alone: not painted at a new sun, not lifted by a drifting cloud, and painted once as its last shadow leaves', () => {
+    const standing = land().filter((c) => c.layer === 'standing');
+    const l = rig(standing) as Rig & { relift: unknown; multiply: { tint: number; blur: number; lift?: { key(): string } } };
+    const lifted: Name[] = [];
+    l.relift = (p: { name: Name }) => lifted.push(p.name);
+    let cloud = 0;
+    l.multiply = { tint: 0xffffff, blur: 1.8, lift: { key: () => `c${cloud}` } };
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1e6);
+    try {
+      // the plane under things has never held a shadow: the first frame does not paint it, and a new sun does not either
+      l.update(600);
+      l.update(700);
+      expect(l.paints.map((p) => p.name)).toEqual(['standing', 'standing']);
+      // a cloud drifts: the plane with shadows is cut again, the empty one is not
+      cloud++;
+      l.update(700);
+      expect(lifted).toEqual(['standing']);
+      // the last shadows leave the standing plane: it is painted once, empty, and then left alone through a new sun and a drift
+      l.paints.length = 0;
+      for (const c of standing) (c.image as unknown as { visible: boolean }).visible = false;
+      l.update(700);
+      expect(l.paints.map((p) => [p.name, p.draws.length])).toEqual([['standing', 0]]);
+      const told = (): number => (l as unknown as { version: number }).version;
+      let v = told();
+      cloud++;
+      l.update(760);
+      // the readers of the shadows' copies are still told, once a plane, as a paint would have told them: the copies hold the walls' shade too
+      expect(told()).toBe(v + 2);
+      l.update(820);
+      expect(told()).toBe(v + 4);
+      expect(l.paints).toHaveLength(1);
+      expect(lifted).toEqual(['standing']);
+      // a drift under the same sun tells them too, and a frame with nothing new does not
+      v = told();
+      cloud++;
+      l.update(820);
+      expect(told()).toBe(v + 2);
+      l.update(820);
+      expect(told()).toBe(v + 2);
+      expect(l.paints).toHaveLength(1);
+      expect(lifted).toEqual(['standing']);
+      // a shadow comes back: painted again
+      for (const c of standing) (c.image as unknown as { visible: boolean }).visible = true;
+      l.update(820);
+      expect(l.paints.map((p) => p.name)).toEqual(['standing', 'standing']);
+      expect(l.paints[1]!.draws.length).toBeGreaterThan(0);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('a caster taken out leaves no shadow behind, and only the planes that showed it are painted again', () => {

@@ -7,7 +7,7 @@ import type { Bundle } from './bundle';
 import { isSafeGround, isTownTile } from './danger';
 import { mapFire, standingFires } from './fires';
 import { whyNoFireOn } from './own-fire';
-import { BURNING_BRANCH, type LyingTorch, OWN_FIRE, type PublicState, fireBurns, isTorchFire, unplacedWith } from './state';
+import { BURNING_BRANCH, type LyingTorch, OWN_FIRE, type PublicState, TORCH_HOOP_KERNEL, fireBurns, isTorchFire, kernelBefore, unplacedWith } from './state';
 import type { Tile } from './step';
 import { type Rect, campTile, inRect } from './world';
 
@@ -44,8 +44,43 @@ export function torchesInReach(state: PublicState, at: readonly [number, number]
   return lyingTorches(state, tick).filter((torch) => Math.max(Math.abs(torch.at[0] - at[0]), Math.abs(torch.at[1] - at[1])) <= 1);
 }
 
+export const TORCH_HOOPS = [
+  { id: 'core/torch-hoop-south', stair: 'core/valley-steps-17-6' },
+  { id: 'core/torch-hoop-ruins', stair: 'core/valley-steps-23-6' },
+] as const;
+
+const hoopSites = new WeakMap<Bundle['map']['props'], readonly { id: string; rect: Rect }[]>();
+
+function sitesOf(bundle: Bundle): readonly { id: string; rect: Rect }[] {
+  const props = bundle.map.props;
+  let sites = hoopSites.get(props);
+  if (!sites) {
+    sites = TORCH_HOOPS.flatMap(({ id, stair }) => {
+      const steps = props.find((prop) => prop.id === stair && prop.crossing);
+      return steps ? [{ id, rect: { x: steps.x, y: steps.y - 1, w: 1, h: 3 } }] : [];
+    });
+    hoopSites.set(props, sites);
+  }
+  return sites;
+}
+
+/** The two steps and their foot reach the flame, provided the town would leave it burning. */
+export function torchHoopAt(bundle: Bundle, at: Tile): string | undefined {
+  const site = sitesOf(bundle).find(({ rect }) => inRect(at[0], at[1], rect));
+  return site && !isTownTile(bundle, at) ? site.id : undefined;
+}
+
+/** The last step before the town, on the same stair as the entering step. */
+export function enteringTorchHoop(bundle: Bundle, from: Tile, at: Tile): string | undefined {
+  const site = sitesOf(bundle).find(({ rect }) => from[0] === rect.x && from[1] === rect.y);
+  return site && at[0] === from[0] && at[1] === from[1] - 1 && !isTownTile(bundle, from) && isTownTile(bundle, at)
+    ? site.id : undefined;
+}
+
 /** Where a fire that can light a torch stands, and whether it burns: a map fire, the player's own, a built campfire (it always burns) or a lying torch. */
-export function lightingFire(bundle: Bundle, state: PublicState, id: string, tick: number, replay = false): { rect: Rect; burns: boolean } | undefined {
+export function lightingFire(bundle: Bundle, state: PublicState, id: string, tick: number, replay = false): { rect: Rect; burns: boolean; hoop?: true } | undefined {
+  const hoop = sitesOf(bundle).find((site) => site.id === id);
+  if (hoop && !kernelBefore(state.kernel, TORCH_HOOP_KERNEL)) return { rect: hoop.rect, burns: true, hoop: true };
   const p = state.player;
   const camp = bundle.camps[id];
   if (camp?.provides === 'fire' && p.camp.includes(id)) {
@@ -76,7 +111,7 @@ export function burningFireOn(bundle: Bundle, state: PublicState, tile: Tile, ti
 export function branchFire(bundle: Bundle, state: PublicState, id: string, tick: number) {
   if (isTorchFire(id)) return undefined;
   const fire = lightingFire(bundle, state, id, tick);
-  return fire && !isTownTile(bundle, [fire.rect.x, fire.rect.y]) ? fire : undefined;
+  return fire && (fire.hoop || !isTownTile(bundle, [fire.rect.x, fire.rect.y])) ? fire : undefined;
 }
 
 /** Why a burning torch may not come to rest on a tile: in the town and on safe ground (G30) the rule that keeps a player's fire off it answers. */
