@@ -303,7 +303,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|overhangs|shelter|solids|crown-mends|trees)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|overhangs|shelter|solids|crown-mends|crown-joins|trees)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -351,8 +351,9 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // and its rocks that are no stone (by piece id, for the see-through window: game/painted/<scene>.notstone.json, a bridge until the land's kinds are right)
     // and what hangs over its still water (the bridge, a jetty's planks: game/painted/<scene>.overhangs.json, drawn round by hand)
     // and its trees the animals shelter at from the rain (game/painted/<scene>.shelter.json, written by `pnpm painted:shelter`)
+    // and the pieces that hold one crown between them (by piece id: game/painted/<scene>.crown-joins.json, written by `pnpm painted:crown-joins`)
     // and its walls' rectangles (where the walls pictures hold wall: game/painted/<scene>.walls.json, written by `pnpm painted:walls`)
-    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'overhangs', 'shelter', 'trees']) {
+    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'overhangs', 'shelter', 'trees', 'crown-joins']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
       const old = side === 'walls' ? staleWalls(m, readFileSync(file, 'utf8')) : [];

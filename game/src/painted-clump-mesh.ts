@@ -116,6 +116,7 @@ export function leanMesh(g: MeshGeometry, w: number, h: number, ks: readonly num
 /** What the mesh needs of a Mesh2D (a fake in a test). */
 export interface MeshLike {
   tint: number;
+  tint2?: number;
   setVisible(on: boolean): unknown;
   setAlpha(a: number): unknown;
   setDepth(d: number): unknown;

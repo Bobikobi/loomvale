@@ -19,6 +19,7 @@
     "painted:origin": "tsx tools/src/painted-origin.ts",
     "painted:pieces": "tsx tools/src/painted-pieces.ts",
     "painted:crowns": "tsx tools/src/node-crowns.ts",
+    "painted:crown-joins": "tsx tools/src/painted-crown-joins.ts",
     "painted:shore": "tsx tools/src/painted-shore.ts",
     "painted:walls": "tsx tools/src/painted-walls.ts",
     "painted:overhangs": "tsx tools/src/painted-overhangs.ts",

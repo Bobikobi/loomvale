@@ -8,6 +8,7 @@
  * own trees take the same shade, so the old trees and the new stand in one light.
  * Pure parts (`woodsFeet`, `shadeBox`, `readWoods`) are tested; `PaintedWoods` is the thin Phaser part.
  */
+import { mountCrown } from './painted-crown-light';
 import * as Phaser from 'phaser';
 import { coloursOf, type SheetMaps } from './pool-casters';
 import { treePoint } from './painted-fall';
@@ -183,7 +184,7 @@ export class PaintedWoods {
   }
 
   /** The trees and their shade, once the scene exists. (x, y) is the land's origin in world px. */
-  build(world: Host, x: number, y: number, trackDraw?: (sprite: Phaser.GameObjects.Sprite) => void): void {
+  build(world: Host, x: number, y: number, trackDraw?: (sprite: Phaser.GameObjects.Sprite) => void, gold = false): void {
     this.world = world;
     const { data, sheet } = this.load;
     const tex = world.textures.addCanvas(WOODS_KEY, sheet);
@@ -197,6 +198,10 @@ export class PaintedWoods {
       const s = world.add.sprite(x + t.x / this.art, y + t.y / this.art, WOODS_KEY, t.id);
       s.setOrigin(t.fx / t.w, t.fy / t.h).setScale(1 / this.art).setDepth(t.y / this.art + y).setLighting(true);
       s.name = 'age' in t ? 'woods-tree' : 'woods-stone';
+      if (gold && 'age' in t) {
+        const crownW = Math.max(t.w * 0.72, Math.min(t.w, t.cw));
+        mountCrown(s, t.w, t.h, crownW, Math.max(t.h * 0.68, Math.min(t.h, crownW)));
+      }
       world.noCast.add(s);
       this.sprites.push(s);
       trackDraw?.(s);

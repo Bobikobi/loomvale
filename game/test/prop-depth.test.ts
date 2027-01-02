@@ -200,8 +200,9 @@ test('a spent painted tree waits for release and tracks only its living stump th
     paintedNodes: new Map([[id, { tile, foot: [248, 235] }]]),
   }) as unknown as { refreshNodes(): void };
   const offview = new PaintedOffview<ReturnType<typeof add>>();
+  const crownFeet = new Map<unknown, object>();
   const saved = app.painted;
-  app.painted = Object.assign(Object.create(PaintedMount.prototype) as PaintedMount, { growTree, treeHeight: () => 24, offview, nodeSkin: (_: string, ref: string) => ref, oakStage: () => undefined, mistNode: () => {} });
+  app.painted = Object.assign(Object.create(PaintedMount.prototype) as PaintedMount, { growTree, treeHeight: () => 24, offview, crownFeet, nodeSkin: (_: string, ref: string) => ref, oakStage: () => undefined, mistNode: () => {} });
   try {
     scene.refreshNodes();
     state.nodes = { ...state.nodes, [id]: { readyAt: respawn, draws: 1 } };
@@ -213,6 +214,7 @@ test('a spent painted tree waits for release and tracks only its living stump th
     expect(add).toHaveBeenCalledTimes(1);
     const stump = add.mock.results[0]!.value;
     expect(nodes.get(id)).toBe(stump);
+    crownFeet.set(stump, {});
     expect(caster.enabled).toBe(false);
     expect(growTree).toHaveBeenCalledWith(...tile, 0, 0, false);
     session.tick = respawn;
@@ -220,6 +222,7 @@ test('a spent painted tree waits for release and tracks only its living stump th
     expect(growTree).toHaveBeenLastCalledWith(...tile, 1, 1, true);
     expect(nodes.has(id) || noCast.has(stump)).toBe(false);
     expect(stump.destroy).toHaveBeenCalledOnce();
+    expect(crownFeet.size, 'a tree that is gone shades no crown').toBe(0);
     state.nodes = { ...state.nodes, [id]: { readyAt: respawn * 2, draws: 2 } };
     scene.refreshNodes();
     expect(add).toHaveBeenCalledTimes(2);

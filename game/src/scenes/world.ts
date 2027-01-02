@@ -226,6 +226,7 @@ import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
+import { cutCrownTint } from '../painted-crown-light';
 import { STUMP_FACE, breakWindows, rowsOverCut } from '../painted-fall';
 import { FALL_BRANCH, FALL_BRANCH_ENDS, FALL_FADE, FALL_HIT, FALL_LEAVES, FALL_LIES, FALL_PIECE_MS, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../tree-fall';
 import { baseOf, baseScale, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
@@ -4436,7 +4437,8 @@ export class WorldScene extends Phaser.Scene {
       }
       const changed = img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame));
       if (changed) retex(img, ref, frame);
-      if (stage && (changed || img.originX !== stage.x || img.originY !== stage.y || img.flipX !== stage.flip)) {
+      const stageChanged = stage && (changed || img.originX !== stage.x || img.originY !== stage.y || img.flipX !== stage.flip);
+      if (stageChanged) {
         img.setOrigin(stage.x, stage.y).setFlipX(stage.flip);
       }
       let size = 1;
@@ -4447,7 +4449,7 @@ export class WorldScene extends Phaser.Scene {
       }
       // Register the full size once per texture so a growing crown cannot move beyond its cull bounds.
       if ((pose && changed) || finishedGrowing) setRel(img, 1);
-      if (changed) app.painted?.trackNodeDraw(img);
+      if (changed || stageChanged) app.painted?.trackNodeDraw(img);
       if (pose) setRel(img, size);
       if (pose || finishedGrowing) img.setData('size', size);
       if (pose || finishedGrowing) this.kitFeet?.setGrowth(id, pose?.sprite, size, node?.readyAt);
@@ -8298,6 +8300,11 @@ export class WorldScene extends Phaser.Scene {
           .setOrigin(standing.originX, standing.originY).setDepth(standing.depth).setAngle(standing.angle).setScale(standing.scaleX, standing.scaleY)
           .setFlipX(CUT_KEY.test(sheetKeyOf(standing.texture.key)) && standing.flipX)] : undefined
       : undefined;
+    if (standing && !own && ghosts && app.painted && standing.lighting) {
+      const ghost = ghosts[0]!;
+      ghost.setLighting(true).setFlipX(standing.flipX).setTint(standing.tintTopLeft);
+      cutCrownTint(ghost, standing);
+    }
     this.endWork(w);
     if (own) this.paintedRegrowing.add(w.node);
     this.refreshNodes();
@@ -8310,7 +8317,10 @@ export class WorldScene extends Phaser.Scene {
       ghosts = ghosts.filter((ghost) => {
         const rows = rowsOverCut(ghost.y - ghost.originY * ghost.displayHeight, ghost.scaleY, ghost.frame.height, cut);
         if (rows === 0) ghost.destroy();
-        else if (rows !== undefined) ghost.setCrop(0, 0, ghost.frame.width, rows).setData('rows', rows);
+        else if (rows !== undefined) {
+          cutCrownTint(ghost, ghost, 0, 0, 1, rows / ghost.frame.height);
+          ghost.setCrop(0, 0, ghost.frame.width, rows).setData('rows', rows);
+        }
         return rows !== 0;
       });
     }
