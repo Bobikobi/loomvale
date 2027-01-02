@@ -1,4 +1,3 @@
-import { EFFECTS } from './effects';
 import { FLAME_LIFE_LOOK } from './flame-life';
 import { fireNoise, FLAME_CLIMB, FLAME_COLOURS, FLAME_CONTRAST, FLAME_WOOD_REACH, LIVE_FLAME, type FlameFieldStep, type FlameWood } from './flame-outline';
 

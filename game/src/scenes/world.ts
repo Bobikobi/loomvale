@@ -1139,6 +1139,7 @@ export class WorldScene extends Phaser.Scene {
     this.makeFx();
     yield;
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
+    if (app.painted) FlameCard.prepare(this);
     if (app.painted) this.effects.levelLight = (x, foot) => {
       const light = this.levelPicture(foot);
       // at night the level lights the ground through the pool and its picture is not laid (moment-light.ts); with no pool made the picture stays

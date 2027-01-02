@@ -52,7 +52,7 @@ function install(renderer: Renderer): void {
       private card: FlameCard | undefined;
 
       constructor(manager: Manager) {
-        super(manager, { name, shaderName: name, shaderAdditions, instancesPerBatch: 8 });
+        super(manager, { name, shaderName: 'FLAME', shaderAdditions, instancesPerBatch: 8 });
       }
 
       override batch(...args: Parameters<InstanceType<typeof Base>['batch']>): void {
@@ -85,9 +85,18 @@ function install(renderer: Renderer): void {
       }
     }
     renderer.renderNodes.addNodeConstructor(name, FlameBatch);
-    renderer.renderNodes.getNode(name);
+    // Both nodes share one program, and it is made here with the options a flame's sprite draws with, not in the first frame of a fire.
+    const node = renderer.renderNodes.getNode(name) as FlameBatch;
+    node.updateRenderOptions({ multiTexturing: true });
+    node.updateShaderConfig();
+    node.finalizeTextureCount(1);
+    node.programManager.getCurrentProgramSuite();
   }
 }
+
+/** Whether this renderer can draw the card. Every other machine keeps the picture as it was. */
+const able = (renderer: Renderer): boolean => renderer?.type === Phaser.WEBGL && !!renderer.renderNodes && renderer.maxTextures >= 4 &&
+  !!renderer.gl.getShaderPrecisionFormat(renderer.gl.FRAGMENT_SHADER, renderer.gl.HIGH_FLOAT)?.precision;
 
 /** One set of tables for both existing world cards, and the unchanged live picture in its original GPU storage. */
 export class FlameCard {
@@ -100,11 +109,16 @@ export class FlameCard {
   private readonly stage: readonly [CanvasRenderingContext2D, CanvasRenderingContext2D];
   private cover = this.bytes.subarray(dataStride * 2, dataStride * 2);
 
+  /** Makes the flame's program while the land loads. */
+  static prepare(scene: Phaser.Scene): void {
+    const renderer = scene.sys.renderer as Renderer;
+    if (able(renderer)) install(renderer);
+  }
+
   static make(scene: Phaser.Scene, texture: Phaser.Textures.CanvasTexture, seed: number, wood: FlameWood, time: number): FlameCard | undefined {
     const renderer = scene.sys.renderer as Renderer;
     const picture = texture.source[0]?.glTexture;
-    if (renderer?.type !== Phaser.WEBGL || !renderer.renderNodes || !picture || renderer.maxTextures < 4 ||
-        !renderer.gl.getShaderPrecisionFormat(renderer.gl.FRAGMENT_SHADER, renderer.gl.HIGH_FLOAT)?.precision) return undefined;
+    if (!able(renderer) || !picture) return undefined;
     install(renderer);
     return new FlameCard(renderer, picture, seed, wood, time);
   }
