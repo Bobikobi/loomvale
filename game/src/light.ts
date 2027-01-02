@@ -626,8 +626,8 @@ export function lampLights(
   const out: { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; gain?: number }[] = [];
   for (const [k, l] of lamps.entries()) {
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
-    // a dipped flame is the pool's alone, in tenths (PoolLight `gain`): `share` would light the still pieces and cast her shadow again at every step
-    if (near) out.push({ x: l.x, y: l.y, kind, seed: seed + k, share, high: l.head, ...(l.keeps === undefined || l.keeps === 1 ? {} : { gain: Math.round(l.keeps * 10) / 10 }) });
+    // a dipped flame is the pool's alone (PoolLight `gain`): `share` would light the still pieces and cast her shadow again at every step
+    if (near) out.push({ x: l.x, y: l.y, kind, seed: seed + k, share, high: l.head, ...(l.keeps === undefined || l.keeps === 1 ? {} : { gain: l.keeps }) });
   }
   return out;
 }

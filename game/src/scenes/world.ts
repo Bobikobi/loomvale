@@ -7146,9 +7146,9 @@ export class WorldScene extends Phaser.Scene {
     if (atOldLantern(this.b.map.props, l.x / T, l.y / T)) this.bellLamps.push({ lamp: l, glow });
   }
 
-  /** The two old lanterns dip as the bell rings, and come back; how far they are down now, 0 to 1. Costs nothing between two strokes. */
+  /** The two old lanterns dip as the bell rings, and come back; how far they are down now, 0 to 1. Costs nothing between two strokes; with motion off the flames stand still. */
   private dipLanterns(): number {
-    if (this.bellAt === undefined) return 0;
+    if (this.bellAt === undefined || !RICH.motion) return 0;
     const ms = this.time.now - this.bellAt;
     const dip = bellDip(ms);
     if (dip === 0 && ms > 0) this.bellAt = undefined;

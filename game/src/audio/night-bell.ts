@@ -15,7 +15,7 @@ export function atOldLantern(props: readonly { id?: string | undefined; x: numbe
 const LOOK_GAP_MS = 1_000;
 
 /** The dip, in ms: down to its lowest, held there, and back. The lamp keeps this share of its light at the lowest. */
-const DIP = { down: 300, hold: 500, back: 1_400, left: 0.45 } as const;
+const DIP = { down: 300, hold: 500, back: 1_400, left: 0.5 } as const;
 
 /** Watches the game's clock, four looks a second, for an hour of the bell. */
 export class NightBell {
@@ -40,5 +40,5 @@ export function bellDip(ms: number): number {
   return back <= 0 ? 1 : Math.max(0, 1 - back / DIP.back);
 }
 
-/** The share of its light a lamp keeps at a dip. */
-export const dippedLight = (dip: number): number => 1 - (1 - DIP.left) * dip;
+/** The share of its light a lamp keeps at a dip, in tenths: each step draws its pool and its glow again. */
+export const dippedLight = (dip: number): number => Math.round((1 - (1 - DIP.left) * dip) * 10) / 10;
