@@ -86,7 +86,7 @@ import { BurntPlaces } from './burnt-places';
 import { FireLogs, Piles, drawFireLies, logLiesKey, pileAt } from './piles';
 import { facedPileOffer, fireLogAim, firePlacementPreview, firePlacementTile, firePointerTile, firstFireLog, layLog } from '../fire-laying';
 import { StoneLayer } from './stones';
-import { type AirTorch, LyingTorches, TORCH_FLAME_SHEET, TORCH_SHEET } from './lying-torches';
+import { type AirTorch, LyingTorches, TORCH_FLAME_SHEET, isTorchLight } from './lying-torches';
 import { burningBranchTargetAt, hoopOfferAt, torchTargetAt } from '../torch-target';
 import { TORCH_HOOP_SHEET, TorchHoops } from './torch-hoops';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, THROW_RELEASE_MS, flightMs } from '../stone-art';
@@ -7320,8 +7320,8 @@ export class WorldScene extends Phaser.Scene {
       const sheet = sheetKeyOf(g.texture.key);
       // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body (townCasters) or not at all
       if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
-      // a thrown or lying torch is the light itself, and turned: it throws no shadow of its own
-      if (sheet === TORCH_SHEET) continue;
+      // a thrown, lying or hanging torch is the light itself: it throws no shadow of its own
+      if (isTorchLight(sheet)) continue;
       // a lamp's post is listed too: its own lamp leaves its body as drawn (pool-casters.ts readyLights, the own post) and another light lights it by its relief, where the
       // ground's lift under the pool would light its drawn colours a second time
       if (!takesHour(sheet) && !(selfLit(sheet) && (g.lighting || lampsOf(sheet).length > 0))) continue;

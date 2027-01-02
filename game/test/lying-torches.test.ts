@@ -35,7 +35,10 @@ const HEARTH: Tile = [1, 2];
 const START: Tile = [2, 2];
 let b: Bundle;
 
+/** the real valley, loaded once before the tests: on a busy machine it alone takes seconds */
+let valley: ReturnType<typeof loadBundle>;
 beforeAll(() => {
+  valley = loadBundle();
   const base = loadPixelBundle();
   b = {
     ...base,
@@ -94,7 +97,6 @@ describe('what A offers for a torch', () => {
   });
 
   test('the hoop offers the fire actions on the stairs and stays quiet in town', () => {
-    const valley = loadBundle();
     const s = holding();
     const at: Tile = [17, 12];
     const hoop = 'core/torch-hoop-south';
