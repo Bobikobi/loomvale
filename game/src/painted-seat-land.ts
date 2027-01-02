@@ -43,6 +43,12 @@ export function movingPieces(ids: Pieces | undefined, rests: Rests | undefined, 
   ]);
 }
 
+/** The painted objects that take a seat at all: a tree taken out of the land for good (blocks.json `gone`) leaves none in the ground. */
+export function seatedObject(ids: Pieces | undefined, blocks: BlocksFile | undefined): (i: number) => boolean {
+  const gone = new Set(blocks?.gone?.pieces);
+  return (i) => !gone.has(pieceOf(ids, i) ?? '');
+}
+
 export function pieceSeat(o: PaintedObject, index: number, tiles: PaintedTiles, ids: Pieces | undefined,
   rests: Rests | undefined, heights: Heights | undefined): SeatSource | undefined {
   const at = tiles.pieces[index];

@@ -43,15 +43,51 @@ describe('the valley\'s cuts', () => {
     }
   });
 
-  test('seats the filmed oak and its stump on the measured trunk center and foot row', () => {
-    const grown = data.pieces.find((p) => p.id === 'valley-oak-36e38ba732ae')!;
+  test('the stump stands on the trunk center and foot row of every oak the map plants', () => {
     const stump = data.pieces.find((p) => p.id === 'valley-oak-stump')!;
-    const frame = (p: typeof grown) => cutFrame(p, data.kinds[p.kind]!.pad, oakCutFoot(data, p)?.[0]);
-    const grownFrame = frame(grown);
-    const stumpFrame = frame(stump);
-    const trunk = [41 + grownFrame.x - grownFrame.w / 2, grown.h - grownFrame.h];
-    const cut = [23 + stumpFrame.x - stumpFrame.w / 2, stump.h - stumpFrame.h];
-    expect({ horizontal: cut[0]! - trunk[0]!, vertical: cut[1]! - trunk[1]! }).toEqual({ horizontal: 0, vertical: 0 });
+    const seat = (p: typeof stump) => {
+      const frame = cutFrame(p, data.kinds[p.kind]!.pad, oakCutFoot(data, p)?.[0]);
+      return [p.fx + (oakCutFoot(data, p)?.[0] ?? 0) + frame.x - frame.w / 2, p.h - frame.h];
+    };
+    const oaks = data.pieces.filter((p) => p.kind === 'props/tree_oak');
+    expect(oaks.length).toBeGreaterThan(0);
+    for (const p of oaks) {
+      expect(oakCutFoot(data, p), p.id).toBeDefined();
+      const [x, y] = seat(p);
+      expect(Math.abs(x! - seat(stump)[0]!), p.id).toBeLessThanOrEqual(0.5);
+      expect(y, p.id).toBe(seat(stump)[1]);
+    }
+  });
+
+  test('a cut with places of its own stands there and nowhere else', () => {
+    const [bush] = cutSpots(b, data).filter((s) => s.kind === 'props/bush_berry');
+    const own = { ...data, pieces: data.pieces.map((p, i) => (i === data.pieces.findIndex((q) => q.kind === 'props/bush_berry') ? { ...p, at: [[bush!.x, bush!.y]] as [number, number][] } : p)) };
+    const named = own.pieces.findIndex((p) => p.at);
+    const picks = cutPicks(own, cutSpots(b, own), X0, Y0, 64, firstRow(b.map));
+    expect([...picks].filter(([key, i]) => key.startsWith('props/bush_berry@') && i === named).map(([key]) => key)).toEqual([`props/bush_berry@${bush!.x},${bush!.y}`]);
+  });
+
+  test('an oak drawing stands at every place it names', () => {
+    const picks = oakDrawings(data, cutSpots(b, data), X0, Y0, 64);
+    for (const [i, p] of data.pieces.entries()) if (p.kind === OAK_CUT) for (const [x, y] of p.at ?? []) expect(oakDrawingAt(picks, x, y)?.cut, `${p.id} ${x},${y}`).toBe(i);
+  });
+
+  test('every dead tree of the map has a drawing that names its place, and every named place has its tree', () => {
+    const spots = cutSpots(b, data);
+    const picks = cutPicks(data, spots, X0, Y0, 64, firstRow(b.map));
+    const here = spots.filter((s) => s.kind === 'props/dead_tree');
+    expect(here).toHaveLength(7);
+    for (const s of here) expect(data.pieces[picks.get(`props/dead_tree@${s.x},${s.y}`)!]!.at, `${s.x},${s.y}`).toContainEqual([s.x, s.y]);
+    for (const p of data.pieces) for (const [x, y] of p.at ?? []) expect(spots.some((s) => s.kind === p.kind && s.x === x && s.y === y), `${p.id} ${x},${y}`).toBe(true);
+  });
+
+  test('a painted oak drawn again is a cut\'s and not the painting\'s, and a standing painted oak is no cut\'s', () => {
+    const { trees, redrawn } = JSON.parse(readFileSync(join(dir, 'valley-v1.trees.json'), 'utf8')) as { trees: { x: number; y: number }[]; redrawn: { x: number; y: number }[] };
+    const oaks = cutSpots(b, data).filter((s) => s.kind === OAK_CUT);
+    const has = (t: { x: number; y: number }): boolean => oaks.some((s) => s.x === t.x && s.y === t.y);
+    expect(redrawn.length).toBeGreaterThan(0);
+    expect(redrawn.filter((t) => !has(t))).toEqual([]);
+    expect(trees.filter(has)).toEqual([]);
   });
 
   test('the stage pins its cut and ground edge to the foot and fits both sides of the roots', () => {
@@ -117,7 +153,7 @@ describe('which drawing a thing wears', () => {
       const { cut, flip } = oakDrawingAt(drawings, n.x, n.y)!;
       const [shift, left, right] = oakCutFoot(data, data.pieces[cut]!)!;
       const center = cuts.oakCenter(x, y);
-      expect((center - x) * 4, id).toBe(flip ? -shift : shift);
+      expect((center - x) * 4, id).toBe((flip ? -shift : shift) + 0);
       expect(cuts.skin(ref, x, y), id).toMatch(/^cut\d+:.*\/tree_oak$/);
       for (const [elapsed, kind] of [[0, 'oak_stump'], [0.5, 'sapling'], [0.9, 'young_tree']] as const) {
         const stage = nodeLook(r, r.respawn_ms * (1 - elapsed), ref).sprite;
@@ -133,10 +169,10 @@ describe('which drawing a thing wears', () => {
     }
   });
 
-  test('the seven oak drawings keep apart from each other and their sources', () => {
+  test('the ten oak drawings keep apart from each other and their sources', () => {
     const drawings = oakDrawings(data, placed, X0, Y0, 64);
     const oaks = placed.filter((s) => s.kind === OAK_CUT).map((s) => ({ ...s, ...oakDrawingAt(drawings, s.x, s.y)! }));
-    expect(new Set(oaks.map((s) => s.cut)).size).toBe(7);
+    expect(new Set(oaks.map((s) => s.cut)).size).toBe(10);
     for (const [i, a] of oaks.entries()) {
       const distance2 = (b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
       expect(cutSources(data.pieces[a.cut]!, X0, Y0, 64).every((b) => distance2(b) > (a.flip ? 4 : TWIN_TILES2))).toBe(true);
@@ -245,8 +281,8 @@ describe('the frame and the key', () => {
   test('only the game\'s own kit gives way: a creator\'s bush keeps its own hand', () => {
     expect(cutKindOf(data, BUSH)).toBe('props/bush_berry');
     expect(cutKindOf(data, 'someone/kit:props/bush_berry')).toBeUndefined();
-    // the dead tree keeps the kit's dark wood, the owner's pick of 06.12
-    expect(cutKindOf(data, TREE)).toBeUndefined();
+    expect(cutKindOf(data, TREE)).toBe('props/dead_tree');
+    expect(cutKindOf(data, 'someone/kit:props/dead_tree')).toBeUndefined();
     expect(cutKindOf(data, 'core/base-kit:props/constructor')).toBeUndefined();
   });
 
@@ -267,6 +303,14 @@ describe('the frame and the key', () => {
     expect(cuts.skin(key, ...at)).toBe(key);
     expect(cuts.skin('core/base-kit:props/bush_empty', ...at)).toMatch(/^cut\d+:core\/base-kit:props\/bush_empty$/);
     expect(cuts.skin('core/base-kit:props/chest', ...at)).toBeUndefined();
+  });
+
+  test('a cut with a crown of its own is known by its name, and by the name its seated picture carries', () => {
+    const pieces = data.pieces.map((p, i) => (i === 0 ? { ...p, crown: true as const } : p));
+    const cuts = new PaintedCuts({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, b, { data: { ...data, pieces }, sheet: {} as HTMLCanvasElement }, X0, Y0);
+    expect(cuts.crowned(`cut0:${TREE}`)).toBe(true);
+    expect(cuts.crowned(`seat0a1b2c:cut0:${TREE}`)).toBe(true);
+    expect(cuts.crowned(TREE)).toBe(false);
   });
 
   test('a land with no cuts, a sheet that is missing, or a page that asks for the kit\'s own reads none', async () => {

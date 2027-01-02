@@ -9,6 +9,7 @@ import { ART_PX } from './walking';
 import { retex } from './kitart';
 import { offerMap } from './normal-maps';
 import { CUT_DENSITY, CUT_KEY, OAK_CUT, placedCutFrame, placedCuts, plateSwaps, type CutsData, type PlateBox, type PlateSwap } from './painted-cuts-core';
+import { unseatedKey } from './painted-seat';
 import { canvasOf } from './painted-woods';
 import { LIES_FLAT } from './prop-depth';
 import { variantBase } from './cast';
@@ -119,6 +120,12 @@ export class PaintedCuts {
   /** Oak growth uses the same facing and foot as the standing cut. */
   oakFlip(x: number, y: number): boolean | undefined {
     return this.placed.oakAt(x, y)?.flip;
+  }
+
+  /** Whether a texture key is a cut with a crown of leaves of its own (`crown`), seated or not. */
+  crowned(texture: string): boolean {
+    const key = unseatedKey(texture);
+    return CUT_KEY.test(key) && this.load.data.pieces[parseInt(key.slice(3), 10)]?.crown === true;
   }
 
   /** A placed kit piece takes the painting's drawing; false when the land has none of it. */

@@ -24,7 +24,6 @@ export const JUDGED: Readonly<Record<string, { twin: string; on: string }>> = {
   'core/base-kit:props/sign_town_board': { twin: 'the hanging sign of the painted town, the piece it was cut from (docs/art/reuse/town-sign)', on: '2026-12-22' },
   'core/base-kit:props/lantern_post_stone': { twin: 'the painted columns and the old shaft beside the arch, by day and at 22:00', on: '2026-12-22' },
   'core/base-kit:props/lantern_post_stone_b': { twin: 'the painted columns and the ring of stones at the arch, by day and at 22:00', on: '2026-12-22' },
-  'core/base-kit:props/dead_tree': { twin: "the living trunks at the wood's edge (35,3), by day and at 22:00; its dark wood is the owner's pick of 06.12, and the painting's own bare tree is paler than they are", on: '2026-12-22' },
   'core/base-kit:props/tree_oak_b': { twin: 'the grown oak itself, whose crown and trunk it keeps to the pixel: only its roots were judged', on: '2026-12-25' },
   'core/base-kit:props/tree_oak_c': { twin: 'the grown oak itself, whose crown and trunk it keeps to the pixel: only its roots were judged', on: '2026-12-25' },
   'core/base-kit:props/tree_oak_d': { twin: 'the grown oak itself, whose crown and trunk it keeps to the pixel: only its roots were judged', on: '2026-12-25' },

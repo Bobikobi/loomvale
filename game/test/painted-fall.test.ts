@@ -35,9 +35,9 @@ const picture = (W: number, H: number, shapes: readonly Shape[]): Uint8Array => 
 };
 
 describe('which piece is which tree', () => {
-  test('every node of the painted oaks has one line, and every line is a node', () => {
+  test('every node of the painted oaks has one line or is drawn again, and every line is a node', () => {
     expect(nodes).toHaveLength(12);
-    expect(file.trees.map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
+    expect([...file.trees, ...file.redrawn!].map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
   });
 
   test('adding the valley trees preserves the placement of every earlier node', () => {
@@ -83,6 +83,7 @@ describe('which piece is which tree', () => {
     expect(parseTrees({ ...file, trees: [{ x: 1.5, y: 2, piece: '567fb58e3447' }] }, 'valley-v1')).toBeUndefined();
     expect(parseTrees({ ...file, trees: [{ x: 1, y: 2, piece: 'oak' }] }, 'valley-v1')).toBeUndefined();
     expect(parseTrees({ ...file, trees: [{ x: 1, y: 2, piece: '567fb58e3447', parts: ['leaf'] }] }, 'valley-v1')).toBeUndefined();
+    expect(parseTrees({ ...file, redrawn: [{ x: 1.5, y: 2 }] }, 'valley-v1')).toBeUndefined();
     const o = { i: 3, kind: 'oak', x0: 0, y0: 0, w: 1, h: 1, fx: 0, fy: 0 };
     const [trunk, rock] = ['36e38ba732ae', '304c68072d4b'];
     const one = { ...file, trees: [{ x: 16, y: 17, piece: trunk }] };
@@ -215,8 +216,10 @@ describe('the node', () => {
     const rows = (read('valley-v1.crowns.json') as { pieces: [string, number, number, number, number][] }).pieces;
     const objects = rows.map(([who, x0, y0, w, h]) => ({ i: Number(who.split('#')[1]), kind: who.split(' ')[0]!, x0, y0, w, h, fx: 0, fy: 0 }));
     const drawn = joinTrees(file, { format: 1, scene: 'valley-v1', pieces }, objects);
+    const cuts = (read('valley-v1.cuts.json') as { pieces: { w: number; h: number; at?: [number, number][] }[] }).pieces;
     const logs = nodes.map(([, i]) => {
-      const { w, h } = drawn.get(tileKey(i.x, i.y))!.box;
+      // a tree drawn again has the size of its cut
+      const { w, h } = drawn.get(tileKey(i.x, i.y))?.box ?? cuts.find((p) => p.at?.some(([x, y]) => x === i.x && y === i.y))!;
       const kind = bundle.resources[i.source]!;
       expect(kind.active_ms, i.source).toBe(kind.yield * 1000);
       expect(kind.respawn_ms, i.source).toBe(bundle.params.day_length_ms);

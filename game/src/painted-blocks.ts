@@ -36,6 +36,8 @@ export interface BlocksFile {
   format: 'loomvale-painted-blocks/1';
   scene: string;
   lines: BlockLine[];
+  /** trees of the plate taken out of the land for good, whatever is restored: the painted pieces that were their drawing and the trunk feet (x, y of `scene.feet`) that stopped a body there */
+  gone?: { pieces: string[]; feet: [number, number][]; why: string };
 }
 
 export const BLOCK_RADIUS = 4;
@@ -51,10 +53,16 @@ export function standingBlocks(file: BlocksFile | undefined, restored: readonly 
   return { ...file, lines: file.lines.filter((l) => !wentWith(l, restored)) };
 }
 
-/** The ids of the painted pieces that went with the lines `standingBlocks` leaves out. */
+/** The ids of the painted pieces that are not drawn: those taken out for good (`gone`), and those that went with the lines `standingBlocks` leaves out. */
 export function clearedPieces(file: BlocksFile | undefined, restored: readonly string[]): string[] {
   if (!file || !Array.isArray(file.lines)) return [];
-  return file.lines.flatMap((l) => (wentWith(l, restored) ? (l.pieces ?? []) : []));
+  return [...(file.gone?.pieces ?? []), ...file.lines.flatMap((l) => (wentWith(l, restored) ? (l.pieces ?? []) : []))];
+}
+
+/** The plate's trunk feet that still stop a body: all but those of the trees taken out for good. */
+export function plateFeet(file: BlocksFile | undefined, feet: readonly (readonly [number, number, number])[]): [number, number, number][] {
+  const out = new Set(file?.gone?.feet.map(([x, y]) => `${x},${y}`));
+  return feet.filter(([x, y]) => !out.has(`${x},${y}`)).map(([x, y, r]) => [x, y, r]);
 }
 
 /** The chain of round feet along one line, [x, y, r] in scene px: a foot at every point, and between them one every `r` px at most. */

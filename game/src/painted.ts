@@ -31,7 +31,7 @@ import { type WindowSort, notStoneOf, rowHeight, windowFade, windowLeft, windowM
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
-import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, landDiscs, standingBlocks } from './painted-blocks';
+import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, landDiscs, plateFeet, standingBlocks } from './painted-blocks';
 import type { Hearth } from './kit-feet';
 import { growthStep } from './growth';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
@@ -88,7 +88,7 @@ import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-e
 import { GrassSilence } from './grass-silence';
 import { awaitGrassGround, discardGrassGround, GRASS_BAND_ROWS, grassBandHeight, prepareGrassGround, type GrassGroundInput, type GrassGroundPair, type GrassGroundReply, type GrassGroundRequest, type GrassStage } from './grass-ground';
 import { sameSource, type SeatLand, type SeatReply, type SeatRequest, type SeatSource, type SeatUnit, type SeatWindFrame } from './painted-seat-bake';
-import { movingPieces, pieceSeat, woodsSeats, type BuiltSeats, type BuiltKitSeat } from './painted-seat-land';
+import { movingPieces, pieceSeat, seatedObject, woodsSeats, type BuiltSeats, type BuiltKitSeat } from './painted-seat-land';
 import { kitSeatGeometry, kitSeatSource, type KitSeatPose } from './painted-kit-seats';
 import { meetsSeat, seatEligible, unseatedKey, type SeatPose } from './painted-seat';
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
@@ -1332,7 +1332,7 @@ export class PaintedMount {
     if (!this.discs) {
       this.feetKept ??= landDiscs(this.x0, this.y0);
       const woods = this.woodsLoad?.data;
-      this.discs = this.feetKept(this.blocksFile, [this.scene, () => this.scene.feet ?? []], ...(woods ? [[woods, () => woodsFeet(woods)] as const] : []));
+      this.discs = this.feetKept(this.blocksFile, [this.blocksFile?.gone ?? this.scene, () => plateFeet(this.blocksFile, this.scene.feet ?? [])], ...(woods ? [[woods, () => woodsFeet(woods)] as const] : []));
     }
     if (!this.alteredTrees.size) return this.discs;
     return this.growthDiscs ??= this.discs.flatMap((disc) => {
@@ -1525,7 +1525,9 @@ export class PaintedMount {
     if (!this.seatsEnabled) return;
     this.seatsOfPiece.clear();
     this.seatsSuppressed.clear();
+    const seated = seatedObject(this.pictureIds, this.blocksWhole);
     for (const [i, o] of this.scene.objects.entries()) {
+      if (!seated(o.i)) continue;
       const s = pieceSeat(o, i, this.tiles!, this.pictureIds, this.rests, this.heights);
       if (s) this.seatsOfPiece.set(o.i, s);
       else {
@@ -5725,7 +5727,8 @@ export class PaintedMount {
       if (builtProp && !trees.has(o)) this.seatSprite(o);
       if (this.wetOn && WET_KIT.test(o.texture.key)) this.wetLies(o);
       const family = familyOf(this.bundle, o.texture.key);
-      if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
+      const crowned = (key: string): boolean => CROWNED.test(familyOf(this.bundle, key)) || this.cuts?.crowned(key) === true;
+      if (crowned(o.texture.key)) this.woods?.shadeKit(o, crowned);
       else if (!this.spriteHasSeat(o) && /props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
       if (/props\/(tree_oak|dead_tree|young_tree|sapling|(?:oak_)?stump)$/.test(family)) this.mistKit.push(o);
@@ -7362,16 +7365,19 @@ export class PaintedMount {
     else w.hearRain(-1);
   }
 
-  /** The painted pieces and, after them, the woods' trees by the place they stand in: none of them ever moves, and a swaying one's box holds its widest frame. */
+  /** The painted pieces and, after them, the woods' trees by the place they stand in: none of them ever moves, and a swaying one's box holds its widest frame. The trees taken out for good are left out. */
   private nearPieces?: PlaceGrid;
+  private nearOf = -1;
 
   private piecesNear(x: number, y: number): readonly number[] {
     const pieces = this.sprites.length;
     const woods = this.woods?.sprites;
     let grid = this.nearPieces;
-    if (!grid || grid.size !== pieces + (woods?.length ?? 0)) {
+    if (!grid || this.nearOf !== pieces + (woods?.length ?? 0)) {
       grid = this.nearPieces = new PlaceGrid();
-      for (let k = 0; k < pieces; k++) grid.add(k, paintedPieceBounds(this.sprites[k]!, this.spriteObj[k]!, ART));
+      this.nearOf = pieces + (woods?.length ?? 0);
+      const gone = new Set(this.blocksFile?.gone?.pieces);
+      for (let k = 0; k < pieces; k++) if (!gone.has(pieceOf(this.pictureIds, this.spriteObj[k]!.i) ?? '')) grid.add(k, paintedPieceBounds(this.sprites[k]!, this.spriteObj[k]!, ART));
       woods?.forEach((s, k) => {
         const left = s.x - s.displayWidth * s.originX;
         const top = s.y - s.displayHeight * s.originY;

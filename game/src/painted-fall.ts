@@ -17,6 +17,8 @@ export interface TreesFile {
   scene: string;
   /** a node's tile on the map, the 12-hex id of the painted piece that is its tree (the one with the trunk), and the pieces that hold the rest of it */
   trees: { x: number; y: number; piece: string; parts?: string[] }[];
+  /** the nodes whose painted tree was taken out of the land (blocks.json `gone`): the node stands as the kit's oak does, in the cut that names its tile (cuts.json `at`) */
+  redrawn?: { x: number; y: number }[];
 }
 
 /** The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's, a row that is no tile and pieces). */
@@ -25,7 +27,8 @@ export function parseTrees(raw: unknown, scene: string): TreesFile | undefined {
   if (!f || f.format !== 'loomvale-painted-trees/1' || f.scene !== scene || !Array.isArray(f.trees)) return undefined;
   const id = (v: unknown): boolean => typeof v === 'string' && /^[0-9a-f]{12}$/.test(v);
   const good = f.trees.every((t) => Number.isInteger(t?.x) && Number.isInteger(t?.y) && id(t.piece) && (t.parts === undefined || (Array.isArray(t.parts) && t.parts.every(id))));
-  return good ? (f as TreesFile) : undefined;
+  const redrawn = f.redrawn === undefined || (Array.isArray(f.redrawn) && f.redrawn.every((t) => Number.isInteger(t?.x) && Number.isInteger(t?.y)));
+  return good && redrawn ? (f as TreesFile) : undefined;
 }
 
 /** What is read of a painted object: its number, its box and its foot in scene px. */

@@ -71,26 +71,31 @@ describe('the valley\'s woods file', () => {
     expect(near).toEqual([]);
   });
 
-  it('is a thinned wood of every age, not a wall: young trees most, a few mid, an old one or two', () => {
-    const by = (a: string): number => data.trees.filter((t) => t.age === a).length;
+  it('is a thinned wood of every age, not a wall: the plate\'s own trees young most, a few mid, an old one or two', () => {
+    const by = (a: string): number => data.trees.filter((t) => typeof t.src === 'number' && t.age === a).length;
     expect(by('young')).toBeGreaterThan(by('mid'));
     expect(by('mid')).toBeGreaterThan(0);
     expect(by('old')).toBeGreaterThan(0);
     expect(by('old')).toBeLessThan(by('mid'));
+  });
+
+  it('has young growth among the new trees too, and shows nearly every drawing once', () => {
+    const fresh = data.trees.filter((t) => t.kind === 'props/new_tree');
+    expect(fresh.some((t) => t.age === 'young')).toBe(true);
+    expect(fresh.length - new Set(fresh.map((t) => t.src)).size).toBeLessThanOrEqual(2);
   });
 });
 
 describe('the low pines (the owner\'s yes of 28.12: drawn for the valley, in its own pines\' colours)', () => {
   const pines = data.trees.filter((t) => t.kind === 'props/low_pine');
 
-  it('are three drawings, each set once: a shape this plain to know has no twin in the valley', () => {
-    expect(pines.map((t) => t.id)).toEqual(['low-pine-spreading', 'low-pine-layered', 'low-pine-narrow']);
-    expect(new Set(pines.map((t) => t.src)).size).toBe(3);
-    // the sizes the owner chose, art px
-    expect(pines.map((t) => [t.w, t.h])).toEqual([[145, 112], [123, 115], [102, 110]]);
+  it('are one drawing, set once: a shape this plain to know has no twin in the valley (the other two went with the old wood, 2027-01-02)', () => {
+    expect(pines.map((t) => t.id)).toEqual(['low-pine-spreading']);
+    // the size the owner chose, art px
+    expect(pines.map((t) => [t.w, t.h])).toEqual([[145, 112]]);
   });
 
-  it('replace no tree: the plate\'s own 21 stand beside them', () => {
+  it('replace no tree: the plate\'s own stand beside it', () => {
     expect(data.trees.filter((t) => typeof t.src === 'number')).toHaveLength(21);
   });
 
@@ -104,18 +109,18 @@ describe('the stones laid again from the plate', () => {
   const stones = data.stones ?? [];
 
   it('lie on the sheet beside the trees, no two frames over one another, and each sorts over its lowest row', () => {
-    expect(stones.map((s) => s.id)).toEqual(['arch-fall-north', 'arch-fall-seam', 'arch-fall-west', 'arch-fall-east', 'arch-loose-head', 'arch-loose-west', 'arch-loose-east', 'arch-loose-corner', 'nook-w', 'nook-c', 'nook-e', 'moor-fall', 'terr-fall']);
-    // the last two are two of the nook's laid a second time, from the same frame
-    const again = stones.slice(11).map((s) => stones.findIndex((o) => o.sx === s.sx && o.sy === s.sy && o.w === s.w && o.h === s.h));
+    expect(stones.map((s) => s.id)).toEqual(['arch-fall-north', 'arch-fall-seam', 'arch-fall-west', 'arch-fall-east', 'arch-loose-head', 'arch-loose-west', 'arch-loose-east', 'arch-loose-corner', 'nook-w', 'nook-c', 'nook-e', 'moor-fall', 'terr-fall', 'wood-rubble']);
+    // the two before the rubble (the blocks that lay inside an old oak's picture) are two of the nook's laid a second time, from the same frame
+    const again = stones.slice(11, 13).map((s) => stones.findIndex((o) => o.sx === s.sx && o.sy === s.sy && o.w === s.w && o.h === s.h));
     expect(again).toEqual([8, 9]);
-    const frames = [...data.trees, ...stones.slice(0, 11)];
+    const frames = [...data.trees, ...stones.filter((_, i) => i !== 11 && i !== 12)];
     for (const s of stones) {
       expect(s.sx + s.w).toBeLessThanOrEqual(data.sheet.w);
       expect(s.sy + s.h).toBeLessThanOrEqual(data.sheet.h);
       expect(s.fy).toBeLessThan(s.h);
       for (const o of frames) if (o !== s && !(o.sx === s.sx && o.sy === s.sy)) expect(s.sx >= o.sx + o.w || o.sx >= s.sx + s.w || s.sy >= o.sy + o.h || o.sy >= s.sy + s.h, `${s.id} ${o.id}`).toBe(true);
     }
-    // the sheet stays inside one 1024 x 256 texture: the plate's trees and stones in its first 128 rows, the low pines under them
+    // the sheet stays inside one 1024 x 256 texture
     expect(data.sheet.w * data.sheet.h).toBeLessThanOrEqual(1024 * 256);
   });
 

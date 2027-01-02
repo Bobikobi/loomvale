@@ -13,7 +13,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
-import { hopLanding } from '../src/flight';
+import { hopLanding, paintedTree } from '../src/flight';
 import { footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
@@ -86,7 +86,7 @@ const aim = (x: number, y: number, facing: Way[0]): Tile | undefined => jumpTarg
 const lands = (x: number, y: number, [facing, dx, dy]: Way): readonly [number, number] | undefined => {
   const to = aim(x, y, facing);
   const node = to && nodeAt.get(to.join());
-  return to && hopLanding({ air: (tx, ty) => under(tx, ty, state.player) || isGap(base, tx, ty), walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to, node !== undefined && paintedOak(node));
+  return to && hopLanding({ air: (tx, ty) => under(tx, ty, state.player) || isGap(base, tx, ty), walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to, paintedTree(base, node));
 };
 const kernelJump = (from: Tile, at: Tile) => {
   const there: State = { ...state, player: { ...state.player, at: from } };

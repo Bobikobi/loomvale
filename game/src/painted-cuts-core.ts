@@ -27,6 +27,10 @@ export interface CutPiece {
   of?: string;
   /** where its left top corner lies in the painting (scene px) when the painting's own thing there wears it too: its berry bushes, which nobody can pick, stand picked (DECISIONS 2026-10-10, no dead props) */
   over?: [number, number];
+  /** the map tiles whose thing wears this cut and no other; a cut with places of its own is never picked for another place, but an oak's drawing still is */
+  at?: [number, number][];
+  /** it has a crown of leaves, so the ground under it takes a crown's shade */
+  crown?: true;
 }
 
 /** Measured trunk center from the plate foot, then root reach to either side, in art pixels. */
@@ -82,7 +86,8 @@ export function cutSpots(b: Pick<Bundle, 'map' | 'instances' | 'resources'>, dat
   };
   for (const p of b.map.props) add(p.sprite, Math.floor(p.x + p.w / 2), p.y + p.h - 1);
   for (const [id, i] of Object.entries(b.instances)) {
-    if (i.kind === 'resource' && b.resources[i.source]?.painted) continue;
+    // a tree of the painting is its own drawing, until a cut names its tile: the painted one was taken out then
+    if (i.kind === 'resource' && b.resources[i.source]?.painted && !data.pieces.some((p) => p.at?.some(([x, y]) => x === i.x && y === i.y))) continue;
     add(drawingAt(b, id), i.x, i.y);
   }
   return out;
@@ -162,9 +167,12 @@ export function oakDrawings(data: CutsData, spots: readonly CutSpot[], x0: numbe
   // by place, so the list's order never changes a tree's drawing
   const here = spots.filter((s) => s.kind === OAK_CUT).sort((p, q) => p.y - q.y || p.x - q.x);
   const copies = data.pieces.flatMap((p, cut) => p.kind === OAK_CUT ? [false, true].map((flip) =>
-    ({ cut, flip, sources: cutSources(p, x0, y0, art) })) : []);
+    ({ cut, flip, sources: cutSources(p, x0, y0, art), at: p.at })) : []);
   if (here.length === 0 || copies.length === 0) return new Map();
-  const choices = here.map((s) => copies.filter((c) => c.sources.every((p) => apart2(p, s) > (c.flip ? 4 : TWIN_TILES2))));
+  const choices = here.map((s) => {
+    const own = copies.filter((c) => c.at?.some(([x, y]) => x === s.x && y === s.y));
+    return (own.length > 0 ? own : copies).filter((c) => c.sources.every((p) => apart2(p, s) > (c.flip ? 4 : TWIN_TILES2)));
+  });
   const near = here.map((s, i) => here.flatMap((p, j) => i !== j && apart2(p, s) <= TWIN_TILES2 ? [j] : []));
   const picked = new Map<number, (typeof copies)[number]>();
   const distinct = Math.min(here.length, copies.length / 2);
@@ -200,9 +208,10 @@ export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, 
       for (const [key, drawing] of oaks) out.set(key, drawing.cut);
       continue;
     }
-    const own = data.pieces.flatMap((p, i) => (p.kind === kind ? [i] : []));
+    data.pieces.forEach((p, i) => p.kind === kind && p.at?.forEach(([x, y]) => out.set(spotKey(kind, x, y), i)));
+    const own = data.pieces.flatMap((p, i) => (p.kind === kind && !p.at ? [i] : []));
     if (own.length === 0) continue;
-    const here = spots.filter((s) => s.kind === kind);
+    const here = spots.filter((s) => s.kind === kind && !out.has(spotKey(kind, s.x, s.y)));
     const drawings = own.map(String);
     const places: Place[] = here.map(({ x, y }) => ({ x, y, drawings }));
     for (const i of own) {

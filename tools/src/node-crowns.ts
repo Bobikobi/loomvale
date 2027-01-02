@@ -30,7 +30,7 @@ import { openPaintedScene, type ManifestFile } from './painted-store';
 import { readPng } from './pngcache';
 import { OAK_CUT, oakDrawingAt } from '../../game/src/painted-cuts-core';
 import { paintedOaks, OAK_SHEET } from './painted-oaks';
-import { CELL, SCENE, footOf } from './valley-overlap';
+import { CELL, SCENE, footOf, goneNumbers } from './valley-overlap';
 
 const CROWNS = `game/painted/${SCENE}.crowns.json`;
 const WOODS = `game/painted/${SCENE}.woods.json`;
@@ -148,8 +148,8 @@ export function standingNodes(b: Bundle, repo = REPO_ROOT, unread: string[] = []
   };
   for (const [id, n] of Object.entries(b.instances)) {
     const r = n.kind === 'resource' ? b.resources[n.source] : undefined;
-    // a tree of the painting is one of the plate's own pieces, among the covers already: the kit's oak is not drawn there, and a stump stands only while that piece is gone
-    if (r && !r.place.water && !r.painted) add(id, n.x, n.y, r.sprite);
+    // a tree of the painting is one of the plate's own pieces, among the covers already: the kit's oak is not drawn there, and a stump stands only while that piece is gone; one drawn again as a cut (trees.json `redrawn`) stands as the kit's own do
+    if (r && !r.place.water && (!r.painted || (oaks && oakDrawingAt(oaks.drawings, n.x, n.y)))) add(id, n.x, n.y, r.sprite);
     const t = n.kind === 'treasure' ? b.treasures[n.source] : undefined;
     if (!t) continue;
     // a dug find is a mound at the tile's foot, one picked up by hand lies about the middle of its tile (game/src/scenes/world.ts, buildNodes)
@@ -188,6 +188,12 @@ export function setCovers(b: Bundle, repo = REPO_ROOT, unread: string[] = []): C
   return out;
 }
 
+/** The kept shapes of the pieces that still stand. */
+export function standingPieces(pieces: readonly Piece[], repo = REPO_ROOT): Piece[] {
+  const gone = goneNumbers(repo);
+  return pieces.filter(([who]) => !gone.has(Number(who.split('#')[1])));
+}
+
 /** What stands in the way of every node and find, the most hidden first. */
 export function hiddenNodes(b: Bundle, pieces: readonly Piece[], repo = REPO_ROOT, unread: string[] = []): { id: string; tile: readonly [number, number]; pct: number; by?: string }[] {
   const covers = [...pieces.map(pieceCover), ...setCovers(b, repo, unread)];
@@ -206,7 +212,7 @@ export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const stale = Object.entries(kept.from).find(([path, sha]) => now.get(path) !== sha);
   if (stale) return [{ file: CROWNS, where: 'from', level: 'error', message: `the shapes were read from another ${stale[0]} than the manifest names: run "pnpm painted:crowns"` }];
   const unread: string[] = [];
-  const shares = hiddenNodes(b, kept.pieces, repo, unread);
+  const shares = hiddenNodes(b, standingPieces(kept.pieces, repo), repo, unread);
   return [
     ...unread.map((who): Issue => ({ file: 'content/core/map.json', where: 'node.crown', level: 'error', message: `${who} has no picture in the kit, so what hides it, or what it hides, cannot be told` })),
     ...shares.filter((n) => n.pct >= HIDDEN_PCT).map((n): Issue => ({

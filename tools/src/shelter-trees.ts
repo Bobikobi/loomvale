@@ -17,12 +17,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Bundle } from '@game/kernel';
+import type { BlocksFile } from '../../game/src/painted-blocks';
+import type { WoodsData } from '../../game/src/painted-woods';
 import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 import { type Stands, groundAt } from '../../game/src/painted-stand';
 import { type RoofSeat, type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
 import { LEASH } from '../../game/src/wild-motion';
 import { REPO_ROOT, type Issue } from './load';
-import { type Cover, type CrownsFile, pieceCover, platePieces, setCovers } from './node-crowns';
+import { type Cover, type CrownsFile, pieceCover, platePieces, setCovers, standingPieces, type Piece } from './node-crowns';
 import { openPaintedScene } from './painted-store';
 import { CELL, SCENE } from './valley-overlap';
 
@@ -30,8 +32,10 @@ export const SHELTER = `game/painted/${SCENE}.shelter.json`;
 const CROWNS = `game/painted/${SCENE}.crowns.json`;
 /** each piece's id by its number, and the ground rows of the pieces drawn by their parts */
 const PIECES = `game/painted/${SCENE}.pieces.json`;
+const WOODS = `game/painted/${SCENE}.woods.json`;
+const BLOCKS = `game/painted/${SCENE}.blocks.json`;
 const STAND = `game/painted/${SCENE}.stand.json`;
-const CROWNED = /^(?:oak|pine) /;
+const CROWNED = /^(?:oak|pine|woods tree) /;
 /** The feet of the painting's stone faces are kept with the trunks', by this radius (painted-wild.ts shutTiles). */
 const FACE = 0.5;
 /** A crown at least this wide, scene px: a deer is 40 long. No crown is read wider than `REACH` to a side of its trunk, where a clump's next tree begins. */
@@ -133,6 +137,17 @@ export function shelterTrees(land: WildGround, pieces: readonly Cover[], covers:
   return [...out].sort((a, b) => a[0] - b[0]).map(([, t]) => t);
 }
 
+/** What an animal of the valley may shelter at, and what may hide it there: the plate's trees that still stand and the new trees of the woods, each with its trunk. */
+export function valleyShelter(land: WildGround, kept: readonly Piece[], b: Bundle, repo = REPO_ROOT): ShelterTree[] {
+  const pieces = standingPieces(kept, repo).map(pieceCover);
+  const set = setCovers(b, repo);
+  const fresh = read<WoodsData>(repo, WOODS).trees.filter((t) => t.kind === 'props/new_tree');
+  const named = new Set(fresh.map((t) => `woods tree ${t.id}`));
+  const { feet: out } = read<BlocksFile>(repo, BLOCKS).gone ?? { feet: [] };
+  const feet = (land.feet ?? []).filter(([x, y]) => !out.some(([gx, gy]) => gx === x && gy === y));
+  return shelterTrees({ ...land, feet: [...feet, ...fresh.map((t): [number, number, number] => [t.x, t.y - 1, t.r])] }, [...pieces, ...set.filter((c) => named.has(c.who))], [...pieces, ...set]);
+}
+
 /**
  * The roof seats of the drawing. The tile is the one under the point on the house's front row, so a bird comes down on it from the side it is seen from. A house of the stand file is drawn by its
  * parts, each at its own ground row: where the part under the bird stands lower than the house's one foot row, the bird is drawn by that row, or the roof lies over its feet (house #162, 28.12).
@@ -185,10 +200,10 @@ export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const kept = read<ShelterFile>(repo, SHELTER);
   const shapes = read<CrownsFile>(repo, CROWNS);
   if (JSON.stringify(kept.from) !== JSON.stringify(shapes.from)) return [{ file: SHELTER, where: 'from', level: 'error', message: `the trees were read from another drawing than ${CROWNS}: ${again}` }];
-  const covers = [...shapes.pieces.map(pieceCover), ...setCovers(b, repo)];
+  const covers = [...standingPieces(shapes.pieces, repo).map(pieceCover), ...setCovers(b, repo)];
   let seats: RoofSeat[];
   try {
-    seats = roofSeats(shapes.pieces.map(pieceCover), repo);
+    seats = roofSeats(standingPieces(shapes.pieces, repo).map(pieceCover), repo);
   } catch (e) {
     return [{ file: SHELTER, where: 'roofs', level: 'error', message: (e as Error).message }];
   }
@@ -216,8 +231,8 @@ export async function writeShelter(repo = REPO_ROOT): Promise<number> {
   const bundle = runCheck().assembled.bundle;
   if (!bundle) throw new Error('the content does not assemble: run "pnpm check"');
   const shapes = read<CrownsFile>(repo, CROWNS);
-  const pieces = shapes.pieces.map(pieceCover);
-  const trees = shelterTrees(scene, pieces, [...pieces, ...setCovers(bundle, repo)]);
+  const pieces = standingPieces(shapes.pieces, repo).map(pieceCover);
+  const trees = valleyShelter(scene, shapes.pieces, bundle, repo);
   const head = { format: 1, scene: SCENE, from: shapes.from };
   writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ],\n "roofs": [\n${roofSeats(pieces, repo).map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n ]\n}\n`);
   return trees.length;
