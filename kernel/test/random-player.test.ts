@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { Bundle } from '@game/kernel';
 
-import { play } from '../../tools/src/random-player/player';
+import { type PlayOptions, play } from '../../tools/src/random-player/player';
 import { playWild } from '../../tools/src/random-player/wild';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -19,9 +19,12 @@ beforeAll(() => {
   bundle = loadBundle();
 });
 
+/** An old client says how well the work was done. It is claimed here: no source outside the tests may send a grade. */
+const claim: PlayOptions['claim'] = (a, int) => (a.t === 'gather' || a.t === 'dig' ? { ...a, grade: int(5) } : a);
+
 describe('a player who plays at random', () => {
   test.each([1, 2, 3, 6])('seed %i breaks no rule in 1500 steps', (seed) => {
-    const run = play(bundle, seed, 1500);
+    const run = play(bundle, seed, 1500, { claim });
     expect(run.faults).toEqual([]);
     // the run went somewhere: most asks are taken, and the first tasks end
     expect(run.accepted).toBeGreaterThan(1000);
@@ -30,7 +33,7 @@ describe('a player who plays at random', () => {
 
   // a longer walk: in 3000 steps this seed also feeds a full fire and comes to a reward with a full bag
   test('seed 7 breaks no rule in 3000 steps', () => {
-    expect(play(bundle, 7, 3000).faults).toEqual([]);
+    expect(play(bundle, 7, 3000, { claim }).faults).toEqual([]);
   });
 });
 

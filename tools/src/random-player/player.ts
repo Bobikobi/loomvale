@@ -91,6 +91,8 @@ export interface Played {
 export interface PlayOptions {
   /** stop at the first fault (the test wants the first; the long run gathers) */
   stopAtFault?: boolean;
+  /** what an old or a hostile client says beyond its ask, for the kernel to set aside: the tests give it, no tool sends one */
+  claim?: (a: Action, int: (n: number) => number) => Action;
 }
 
 /** Everything the walker can reach on foot from where the character stands, with the way back to it. */
@@ -246,7 +248,7 @@ export function play(bundle: Bundle, seed: number, steps: number, options: PlayO
     }
     const reach = reachOf(bundle, s);
     const roll = random();
-    const want = full && roll < 0.6 ? makeRoom(bundle, s, random) : roll < busyHands ? onTheSpot(bundle, s, random) : roll < busyHands + 0.35 ? forTask(bundle, s, random) : toward(bundle, s, random);
+    const want = full && roll < 0.6 ? makeRoom(bundle, s, random) : roll < busyHands ? onTheSpot(bundle, s, random) : roll < busyHands + 0.35 ? forTask(bundle, s, random) : toward(bundle, s, random, options.claim);
     if (!want) continue;
     if (want.by || want.inside) {
       const path = pathTo(reach, (at) => (want.inside ? at[0] >= want.inside.x && at[0] < want.inside.x + want.inside.w && at[1] >= want.inside.y && at[1] < want.inside.y + want.inside.h : near(at, want.by!)));
@@ -374,7 +376,7 @@ function onTheSpot(bundle: Bundle, s: State, random: () => number): Want | undef
 }
 
 /** Something in the world worth a walk, drawn evenly over what there is to do, so every system is met. */
-function toward(bundle: Bundle, s: State, random: () => number): Want | undefined {
+function toward(bundle: Bundle, s: State, random: () => number, claim: NonNullable<PlayOptions['claim']> = (a) => a): Want | undefined {
   const int = (n: number): number => Math.floor(random() * n);
   const pick = <T>(xs: readonly T[]): T | undefined => (xs.length === 0 ? undefined : xs[int(xs.length)]);
   const p = s.player;
@@ -387,13 +389,12 @@ function toward(bundle: Bundle, s: State, random: () => number): Want | undefine
     case 2:
     case 3: {
       const [id, inst] = pick(instances.filter(([k, i]) => i.kind === 'resource' && (s.nodes[k]?.readyAt ?? 0) <= s.tick)) ?? [];
-      // an old client claimed how well the work was done: the claim is read and set aside
-      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => ({ t: 'gather', node: id, grade: int(5), at }) };
+      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => claim({ t: 'gather', node: id, at }, int) };
     }
     case 4:
     case 5: {
       const [id, inst] = pick(instances.filter(([k, i]) => i.kind === 'treasure' && spotOpen(bundle, s, k))) ?? [];
-      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => ({ t: 'dig', spot: id, grade: int(5), at }) };
+      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => claim({ t: 'dig', spot: id, at }, int) };
     }
     case 6: {
       const id = pick([...appearSlots(bundle).keys()].sort());
