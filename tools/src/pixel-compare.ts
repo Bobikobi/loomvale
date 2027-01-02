@@ -108,6 +108,13 @@ export const FPS = 60;
 export const WARMUP_STEPS = 180;
 /** the same, under the frozen clock: the grass's ring and her idle settle in virtual time (10 s) */
 export const FROZEN_WARMUP_STEPS = 600;
+/**
+ * The steps a frozen run takes between starting her standing loop again and the first picture. The flame in her hand is placed a step behind her frame and the night pool draws her
+ * again for three steps after her frame changed, so the picture taken one step after the start showed the frame each side stood on before it: a side under a `--b-hold` lever that
+ * asks the clock another number of times stands on another frame there (2027-01-02: woods by night with the torch, 262 px on her in the first picture, up to 72 levels, 0 in the
+ * other five; 0 in all six with the loop settled). Both sides take the same steps from the same start, so what they show after them is the same loop.
+ */
+export const REST_SETTLE_STEPS = 6;
 export const DEFAULT_FRAMES = 30;
 /** the seed of the page's Math.random (stepwalk.ts's own generator) */
 export const RANDOM_SEED = 123456789;
@@ -549,8 +556,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       const lit = await page.eval<number>('window.__painted.litMinute');
       if (Math.abs(lit - scene.minuteThen) > 6) throw new PixelRunError(`scene ${scene.id}: the light stands at minute ${lit}, not at ${scene.minuteThen}, after ${MINUTE_STEPS} steps`);
     }
-    // her standing loop counts from the real moment she stopped: it starts again from the (virtual) now, the same on every run
-    if (freeze?.clock) await page.eval(`(() => { const w = window.__game.world; if (w.restLoop) w.restLoop.from = w.time.now; return 1; })()`);
+    // her standing loop counts from the real moment she stopped: it starts again from the (virtual) now, the same on every run. The first picture waits REST_SETTLE_STEPS after that:
+    // the two sides come to the start from different frames of her loop, and what follows her frame a step behind would carry the frame before it into that picture
+    if (freeze?.clock) {
+      await page.eval(`(() => { const w = window.__game.world; if (w.restLoop) w.restLoop.from = w.time.now; return 1; })()`);
+      for (let i = 0; i < REST_SETTLE_STEPS; i++) await page.eval(`window.__step(${dt})`);
+    }
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
     const out: Buffer[] = [];
     const body = (): Promise<[number, number]> => page.eval<[number, number]>(`[window.__game.world.body.x / ${ART_PX}, window.__game.world.body.y / ${ART_PX}]`);

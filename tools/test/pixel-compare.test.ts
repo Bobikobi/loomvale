@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { lightsMissed, lightTurns, BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, waterMissed, VIEW_AWAY } from '../src/pixel-compare';
+import { lightsMissed, lightTurns, BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, REST_SETTLE_STEPS, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, waterMissed, VIEW_AWAY } from '../src/pixel-compare';
 import { stillSceneWrite } from '../src/still-scene';
 import { loadBundle } from './helpers/world';
 
@@ -228,6 +228,21 @@ describe('holding the day clock', () => {
     expect(session.tick).toBe(10_000);
     expect(session.state.player.own).toEqual({ at, lit: 9_000, until: 250_000, log: 100_000 });
     expect(noon.player.own?.until).toBe(0);
+  });
+});
+
+describe('her standing loop in a frozen run', () => {
+  test('is started again and then left to settle before the first picture (one step after the start, the picture showed the frame before it)', () => {
+    const src = readFileSync(new URL('../src/pixel-compare.ts', import.meta.url), 'utf8');
+    const cap = src.slice(src.indexOf('export async function captureScene'), src.indexOf('export function gridOf'));
+    const start = cap.indexOf('w.restLoop.from = w.time.now');
+    const settle = cap.indexOf('i < REST_SETTLE_STEPS', start);
+    const first = cap.indexOf("holdsHer('before the first picture')", start);
+    expect(start).toBeGreaterThan(0);
+    expect(settle).toBeGreaterThan(start);
+    expect(first).toBeGreaterThan(settle);
+    // the night pool draws her again for three steps after her frame changed
+    expect(REST_SETTLE_STEPS).toBeGreaterThanOrEqual(3);
   });
 });
 
