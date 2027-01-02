@@ -2674,10 +2674,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The pack's camp fire over a fire's hearth now, for a test: whether it is up, the frame it shows, and whether the kit's own look is hidden under it. */
-  campfireLook(id: string): { up: boolean; frame: number; kitHidden: boolean } | undefined {
+  campfireLook(id: string): { up: boolean; frame: number; kitHidden: boolean; laidLogs: number } | undefined {
     const f = this.fires.get(id);
     if (!f) return undefined;
-    return { up: !!f.pvOn && !!f.pv?.visible, frame: this.liveOf(f)?.outline.revision ?? (f.pv ? Number(f.pv.frame.name) : -1), kitHidden: !f.spr.visible };
+    return { up: !!f.pvOn && !!f.pv?.visible, frame: this.liveOf(f)?.outline.revision ?? (f.pv ? Number(f.pv.frame.name) : -1), kitHidden: !f.spr.visible, laidLogs: f.handWood?.images.length ?? 0 };
   }
 
   /** Whether a rectangle of tiles is on the screen now. */
