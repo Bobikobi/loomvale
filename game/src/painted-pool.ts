@@ -1830,9 +1830,11 @@ export class PaintedPool {
     if (had?.card) this.scene.textures.remove(had.card.key);
     const cw = Math.max(w, had?.w ?? 0) + 8;
     const ch = Math.max(h, had?.h ?? 0) + 8;
-    // what it is filled into is made by the road that fills it: the processor's canvas (canvasOf) or the card's target (cardBody)
+    // what it is filled into is made by the road that fills it: the card's target at the body's first fill there (cardBody), the processor's canvas here and now when the card is not
+    // asked (so a body laid ahead of the first lit drawing has its canvas ahead of it too, as it always had), or at a body's first fill by the processor under the lever (canvasOf)
     const made: CasterTex = { key, u32: NO_TEXELS, w: cw, h: ch, raster: had?.raster, place: had?.place, full: had?.full };
     this.casterTex[c] = made;
+    if (!this.bodyOnCard || this.bodyGlOff) this.canvasOf(c, made);
     return made;
   }
 
