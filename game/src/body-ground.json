@@ -1,6 +1,7 @@
 {
   "why": "Shut tiles of the valley's map (x, y) with bare ground drawn on them (DECISIONS 2026-12-27): her body walks there and the drawn feet and lines hold her (body-ground.ts). cut: the same, where a drawn wall runs through the tile with ground on both sides, or an open tile whose picture holds ground of two heights (36,11 to 36,14, 37,8, 37,14, 38,15, the south hall's north ledge, and the west meadow's bank); the wall's line in valley-v1.blocks.json keeps the sides apart. told: a tile (x, y) and the open tile (x, y) she comes to it from, where the tiles round it do not say so; an open tile named in both told and cut (1,11, which no step of the map's leads to) is told as its neighbours and never as itself. lean: two tiles told on two banks that her box may lean between. wet: water tiles beside the bank that stay shut, because the drawn line there lets a sole more than 6 px into the water.",
   "tiles": [
+    [13, 29],
     [1, 10], [14, 11], [10, 12], [28, 13], [11, 14], [13, 15], [17, 18], [38, 18], [14, 20],
     [30, 20], [12, 21], [30, 22], [35, 22], [17, 23], [24, 24], [26, 24], [35, 29],
     [36, 28], [19, 13], [22, 14], [25, 14], [24, 15], [25, 18], [29, 18], [27, 27], [18, 32],
@@ -16,7 +17,7 @@
     [20, 14], [21, 15], [37, 8], [36, 11], [36, 12], [36, 13], [36, 14], [37, 14], [38, 15], [13, 8], [14, 9],
     [12, 7], [27, 7], [13, 9], [14, 10], [15, 10], [16, 10], [18, 10], [19, 10], [20, 10], [21, 10],
     [22, 10], [24, 10], [25, 10], [26, 8], [26, 9], [24, 27], [26, 27], [39, 15],
-    [13, 28], [14, 28], [15, 28], [16, 28], [17, 28], [18, 28], [13, 29],
+    
     [1, 11], [2, 10], [2, 11], [3, 9], [3, 10], [4, 9], [5, 8], [6, 7], [6, 8], [7, 7]
   ],
   "told": [
