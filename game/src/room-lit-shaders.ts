@@ -216,15 +216,15 @@ void main () {
   vec3 add = vec3(0.0);
   float lit = 0.0;
   if (uNight > 0.0) {
+    // warm air climbs in wisps: the light is seen in them; the same for every flame, so worked out once
+    float rise = tile((p + vec2(way.x * 0.6 + 9.0 * a, uTime * 7.0)) / ${(AIR_TILE * 1.9).toFixed(1)}).b;
+    float wisp = smoothstep(0.30, 0.78, 0.62 * rise + 0.38 * cloud);
     for (int i = 0; i < ${AIR_FLAMES}; i++) {
       vec4 f = uFlame[i], r = uReach[i];
       vec2 off = (p - f.xy) / vec2(r.x, p.y < f.y ? r.y : r.z);
       float q = length(off);
       if (q >= 1.0 || f.z <= 0.0) continue;
       float n = 1.0 - q * q * (3.0 - 2.0 * q);
-      // warm air climbs in wisps: the light is seen in them
-      float rise = tile((p + vec2(way.x * 0.6 + 9.0 * a, uTime * 7.0)) / ${(AIR_TILE * 1.9).toFixed(1)}).b;
-      float wisp = smoothstep(0.30, 0.78, 0.62 * rise + 0.38 * cloud);
       float thick = pow(n, 1.35) * mix(1.0, i == 0 ? 0.12 + 1.75 * wisp : 0.55 + 0.8 * wisp, min(1.0, q * (i == 0 ? 2.6 : 1.6))) * f.z * r.w * uNight;
       lit += n * f.z;
       // whitest at the flame, a deeper amber where it thins: light in air, so it only adds
