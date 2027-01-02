@@ -137,7 +137,7 @@ import { WorldAir, airSources, airZones, rainAir, type Local } from '../world-ai
 import { DIRS, type Dir } from '../input';
 import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
-import { CAMPFIRE_SPLIT, DRAWN_LOG_TURNS, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { CAMPFIRE_SPLIT, DRAWN_LOG_TURNS, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, turnedLog, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { SMOKE_DRY_MS, type FireSmoke } from '../fire-smoke';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
@@ -2302,12 +2302,12 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The logs under it, from the split row down, standing on the same foot. */
-  private dressLogs(logs: Phaser.GameObjects.Sprite, sheet: string, live: LivePicture | undefined, frame: string | number = 0): void {
+  private dressLogs(logs: Phaser.GameObjects.Sprite, sheet: string, live: LivePicture | undefined): void {
     const [w, h] = live ? [LIVE_FLAME.width, LIVE_FLAME.height] : EFFECTS.campfire.frame;
     const cut = live ? LIVE_FLAME.split : CAMPFIRE_CUT;
     const x = live ? LIVE_FLAME.centre : EFFECTS.campfire.pivot[0];
     const texture = live?.key ?? sheet;
-    if (logs.texture.key !== texture) logs.setTexture(texture, live ? undefined : frame);
+    if (logs.texture.key !== texture) logs.setTexture(texture, live ? undefined : 0);
     logs.setOrigin(x / w, cut.foot / h).setCrop(0, cut.row, w, h - cut.row);
   }
 
@@ -9495,19 +9495,16 @@ export class WorldScene extends Phaser.Scene {
       return preview.target;
     }
     laying.input = { state: s.state, x, y, look, tileX: faced[0], tileY: faced[1], atX, atY, pointer, turns };
-    const pointerTile = pointer && firePointerTile(pointer);
-    const mouse = pointerTile && Math.max(Math.abs(pointerTile[0] - atX), Math.abs(pointerTile[1] - atY)) <= 1;
     const aim = fireLogAim(s.state, s.pos, faced, [x * T / ART_PX, y * T / ART_PX], lookVector(look), turns, pointer);
     const pile = s.state.player.pile;
-    const joining = !mouse && this.fireOffer?.placement === laying && pile?.at[0] === faced[0] && pile.at[1] === faced[1];
-    const tile = joining || (!mouse && isFireRing(this.b, faced)) ? faced : aim.tile;
+    const joining = !aim.mouse && this.fireOffer?.placement === laying && pile?.at[0] === faced[0] && pile.at[1] === faced[1];
+    const tile = joining || (!aim.mouse && isFireRing(this.b, faced)) ? faced : aim.tile;
     const on = firePlacementTile(s.state, tile);
     const foot = this.fireRingFoot(on);
     let lie = foot ? undefined : aim.lie;
     if (joining && !foot) {
       const pose = defaultLogLie(pile);
-      const first = DRAWN_LOG_TURNS.findIndex((turn) => turn === pose.turn);
-      lie = { ...pose, turn: DRAWN_LOG_TURNS[(first + turns) % DRAWN_LOG_TURNS.length]! };
+      lie = { ...pose, turn: turnedLog(pose.turn, turns) };
     }
     const { x: lx, y: ly, turn } = lie ?? { x: 0, y: 0, turn: 0 };
     if (preview && input?.state === s.state && input.atX === atX && input.atY === atY

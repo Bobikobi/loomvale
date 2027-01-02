@@ -51,7 +51,6 @@ export const EFFECTS: Readonly<Record<EffectId, EffectDef>> = {
  * at a scale that is not a whole number of screen pixels. A lean is a bend of `bands` level bands of the flame part, rooted in the logs (flame-bend.ts), not a turn.
  */
 export const CAMPFIRE_SPLIT = { row: 40, seam: 1, bands: 10 } as const;
-export const COLD_LOGS_FRAME = 'logs-out';
 
 /** how many rows of the cut are eaten away at column `x`: the loop is cut straight across where its flame began, and burnt wood ends in a low uneven heap */
 const crumbled = (x: number, cx: number): number => Math.round(5 * Math.min(1, ((x - cx) / 18) ** 2)) + ((x * 5 + ((x >> 1) % 3)) % 4 === 0 ? 1 : 0) + (x % 7 === 3 ? 1 : 0);
@@ -108,13 +107,21 @@ export function laidCampfireLogs(rgba: Uint8ClampedArray, n: number, from = 0): 
   return out;
 }
 
-export const DRAWN_LOG_TURNS = [7, 1] as const;
-
 /** The two drawn slopes are nearest to turns 7 and 1. */
 export function campfireLogCut(turn: number): { index: number; centre: readonly [number, number] } {
   const index = turn <= 3 ? 1 : 0;
   const log = LAID_LOGS[index]!;
   return { index, centre: [(log.x0 + log.x1) / 2, (log.y0 + log.y1) / 2] };
+}
+
+/** One turn for each drawing that looks different: a new drawing adds its turn here. */
+export const DRAWN_LOG_TURNS = [7, 1] as const;
+
+/** The drawn turn `steps` presses of the turn key after the one `turn` is drawn with. */
+export function turnedLog(turn: number, steps: number): number {
+  const { index } = campfireLogCut(turn);
+  const first = DRAWN_LOG_TURNS.findIndex((drawn) => campfireLogCut(drawn).index === index);
+  return DRAWN_LOG_TURNS[(first + steps) % DRAWN_LOG_TURNS.length]!;
 }
 
 export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];

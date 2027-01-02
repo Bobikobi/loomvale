@@ -172,9 +172,9 @@ describe('placing a fire', () => {
   test('body and pointer poses are free within the tile, and turning keeps the centre', () => {
     const state = started(beside, meadow(), noon);
     const body = [7.5 * T, 6.25 * T] as const;
-    expect(fireLogAim(state, beside, field, body, [1, 0], 0)).toEqual({ tile: field, lie: { x: -3, y: -4, turn: 7 } });
+    expect(fireLogAim(state, beside, field, body, [1, 0], 0)).toEqual({ tile: field, lie: { x: -3, y: -4, turn: 7 }, mouse: false });
     const point = logCentre(field, { x: 2, y: 3, turn: 0 }, T);
-    expect(fireLogAim(state, beside, field, body, [1, 0], 1, point)).toEqual({ tile: field, lie: { x: 2, y: 3, turn: 1 } });
+    expect(fireLogAim(state, beside, field, body, [1, 0], 1, point)).toEqual({ tile: field, lie: { x: 2, y: 3, turn: 1 }, mouse: true });
   });
 
   test('each turn changes the drawn log and the next turn returns to the original pose', () => {

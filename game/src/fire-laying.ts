@@ -2,7 +2,7 @@ import {
   type Action, type Bundle, type LogLie, type NoFire, type PublicState, type Tile,
   KINDLE_FROM, LOG_LIE_APART, LOG_LIE_OUTSIDE, NO_FIRE, logLieError, isFireRing, logsWanted, near, noPileAt, ownFireTakesWood, pileReady,
 } from '@game/kernel';
-import { campfireLogCut, DRAWN_LOG_TURNS } from './effects';
+import { turnedLog } from './effects';
 import { LOG_FOOT, spare } from './fires';
 import { T } from './config';
 import type { GameSession } from './session-surface';
@@ -50,12 +50,13 @@ export function firePointerTile(point: readonly [number, number]): Tile {
   return [Math.floor(point[0] / T), Math.floor(point[1] / T - LOG_FOOT)];
 }
 
+/** Where the next log would lie: under the pointer while it is in reach (`mouse`), otherwise just ahead of the feet, across the way she looks. */
 export function fireLogAim(
   state: PublicState, at: Tile, faced: Tile, body: readonly [number, number],
   direction: readonly [number, number], turns: number, pointer?: readonly [number, number],
-): { tile: Tile; lie: LogLie } {
+): { tile: Tile; lie: LogLie; mouse: boolean } {
   const pointerTile = pointer && firePointerTile(pointer);
-  const mouse = pointerTile && nearPile(pointerTile, at);
+  const mouse = pointerTile !== undefined && nearPile(pointerTile, at);
   let x = mouse ? pointer![0] / T : body[0] / T + direction[0] * 0.8;
   let y = mouse ? pointer![1] / T - LOG_FOOT : body[1] / T + direction[1] * 0.8;
   let tile: Tile = [Math.floor(x), Math.floor(y)];
@@ -67,12 +68,9 @@ export function fireLogAim(
   const on = firePlacementTile(state, tile);
   const offset = (point: number, tile: number, on: number) => Math.min(7, Math.round((point - tile) * 16 - 8)) + (tile - on) * 16;
   const across = (Math.round(Math.atan2(direction[1], direction[0]) * 8 / Math.PI) + 12) % 8;
-  const cut = campfireLogCut(across).index;
-  const first = DRAWN_LOG_TURNS.findIndex((turn) => campfireLogCut(turn).index === cut);
-  const turn = DRAWN_LOG_TURNS[(first + turns) % DRAWN_LOG_TURNS.length]!;
   // Round inward at the positive edge of the tile.
-  const lie = { x: offset(x, tile[0], on[0]), y: offset(y, tile[1], on[1]), turn };
-  return { tile, lie };
+  const lie = { x: offset(x, tile[0], on[0]), y: offset(y, tile[1], on[1]), turn: turnedLog(across, turns) };
+  return { tile, lie, mouse };
 }
 
 export function fireLogsAvailable(b: Bundle, state: PublicState, tile: Tile, item: string): number {

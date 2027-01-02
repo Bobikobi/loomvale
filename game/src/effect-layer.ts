@@ -11,7 +11,7 @@
 import * as Phaser from 'phaser';
 import { prepareFlameSheet } from './flame-sheets';
 import {
-  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, EFFECT_IDS, LAY, MOMENTS, campfireLogCut, cellOf, charCampfireLogs, frameAt, laidCampfireLogs, originOf, sheetSize,
+  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, EFFECTS, EFFECT_IDS, LAY, MOMENTS, campfireLogCut, cellOf, frameAt, laidCampfireLogs, originOf, sheetSize,
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
 import { mirrorFlame, shapeColdFlame } from './flame-bend';
@@ -192,7 +192,7 @@ export class EffectLayer {
 
   /**
    * The sheet a camp fire's flame burns from, baked once: the pack's twelve drawings, then the same twelve with the flame mirrored on its unmirrored wood (flame-life.ts `drawing`). Cold: the flame cut back over
-   * its ash, and the burnt logs beside it. The frame numbers and crops are the same in both, so a stage change only swaps the picture.
+   * its ash. The frame numbers and crops are the same in both, so a stage change only swaps the picture.
    */
   campfireSheet(cold: boolean): string {
     const def = EFFECTS.campfire;
@@ -208,13 +208,6 @@ export class EffectLayer {
     const ctx = tex.getContext();
     ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0);
     const [fw, fh] = def.frame;
-    if (cold) {
-      const logs = ctx.getImageData(0, 0, fw, fh);
-      charCampfireLogs(logs.data);
-      const [logsCol, logsRow] = cellOf(def, def.frames);
-      ctx.putImageData(logs, logsCol * fw, logsRow * fh);
-      tex.add(COLD_LOGS_FRAME, 0, logsCol * fw, logsRow * fh, fw, fh);
-    }
     for (let i = 0; i < def.frames; i++) {
       const [col, row] = cellOf(def, i);
       const x = col * fw;
