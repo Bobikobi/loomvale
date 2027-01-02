@@ -76,16 +76,17 @@ export function windLayout<P extends LeanPiece>(pieces: readonly P[], low: boole
   return { place, high: py + row + 1 };
 }
 
-/**
- * Copies a piece into a sheet at lean `k` (its crown bent k art px, the foot held): colour and relief, every pixel of the piece, its soft edge too, so the piece at rest is
- * the source's own pixels. `src` is read at (sx, sy) in a sheet `srcW` wide, `out` written at (x + lean, y) in one `outW` wide.
- */
+/** How far a row of a piece bent `k` art px at its top has moved: nothing at the held foot, `k` at the top. */
 export function leanRow(row: number, foot: number, span: number, k: number): number {
   const up = Math.max(0, Math.min(1, (foot - row) / span));
   const weight = Math.max(0, (up - HOLD_SHARE) / (1 - HOLD_SHARE));
   return Math.round(k * weight ** 1.3);
 }
 
+/**
+ * Copies a piece into a sheet at lean `k` (its crown bent k art px, the foot held): colour and relief, every pixel of the piece, its soft edge too, so the piece at rest is
+ * the source's own pixels. `src` is read at (sx, sy) in a sheet `srcW` wide, `out` written at (x + lean, y) in one `outW` wide.
+ */
 export function leanCopy(srcC: Uint8ClampedArray, srcN: Uint8ClampedArray, srcW: number, sx: number, sy: number, w: number, h: number, lean: number, k: number, outC: Uint8ClampedArray, outN: Uint8ClampedArray, outW: number, x: number, y: number): void {
   // the piece's own opaque rows: the crown bends, the foot holds
   let top = -1;
