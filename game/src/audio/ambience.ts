@@ -8,15 +8,22 @@ export type AmbienceKind = 'day' | 'night';
 
 interface Bed {
   gain: GainNode;
-  /** the crickets alone: they fall silent for a wolf while the bell goes on */
+  /** the crickets alone: they fall silent for a wolf or a stroke of the bell */
   crickets: GainNode;
   timers: Array<ReturnType<typeof setTimeout>>;
   stopped: boolean;
 }
 
+/** Seconds the crickets hold their breath from a stroke of the bell: as long as it rings. */
+export const BELL_BREATH = 3;
+
 export class AmbiencePlayer {
   private active: Bed | null = null;
   private hushed = false;
+  /** the context's second until which the crickets listen to the bell */
+  private bellUntil = 0;
+  /** the night rings the bell by chance, every 60 to 120 seconds; a game that keeps its hours turns this off and calls `bell` */
+  atRandom = true;
   /** the nearest meadow, where the crickets sit */
   private meadow: NearbyGround = { distance: 0, pan: 0 };
 
@@ -56,8 +63,16 @@ export class AmbiencePlayer {
     this.active = bed;
   }
 
-  /** Silences the crickets while a wolf is near, and lets them back after it; four looks a second ask this. */
-  hush(on: boolean): void {
+  /** One stroke of the far bell, and the crickets hold their breath. It does not go through the bed, which may only be fading in at that hour. */
+  bell(): void {
+    this.ring();
+    this.bellUntil = this.context.currentTime + BELL_BREATH;
+    this.hush(this.hushed);
+  }
+
+  /** Silences the crickets while a wolf is near or the hour's stroke rings, and lets them back after it; four looks a second ask this. */
+  hush(wolf: boolean): void {
+    const on = wolf || this.context.currentTime < this.bellUntil;
     if (on === this.hushed) return;
     this.hushed = on;
     this.active?.crickets.gain.setTargetAtTime(on ? 0 : 1, this.context.currentTime, on ? HUSH_FADE : RETURN_FADE);
@@ -109,11 +124,15 @@ export class AmbiencePlayer {
     this.later(bed, crickets, randomBetween(2, 6));
 
     const ruinsBell = (): void => {
-      if (bed.stopped) return;
-      playSfx(this.context, this.calls, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
+      if (bed.stopped || !this.atRandom) return;
+      this.ring();
       this.later(bed, ruinsBell, randomBetween(60, 120));
     };
     this.later(bed, ruinsBell, randomBetween(60, 120));
+  }
+
+  private ring(): void {
+    playSfx(this.context, this.calls, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
   }
 
   private later(bed: Bed, callback: () => void, seconds: number): void {

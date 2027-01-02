@@ -595,6 +595,8 @@ export interface Lamp {
   x: number;
   y: number;
   head: number;
+  /** the share of its light it keeps now, when something dips its flame (the night bell); left out, or 1, all of it */
+  keeps?: number;
 }
 
 /**
@@ -616,15 +618,16 @@ export function lampLights(
   seed: number = 41,
   kind: 'lamp' | 'window' = 'lamp',
   storm: number = 0,
-): { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; of?: number; glass?: readonly [number, number] }[] {
+): { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; of?: number; glass?: readonly [number, number]; gain?: number }[] {
   const share = Math.round(poolAt(minute, kind, storm) * 20) / 20;
   if (share <= 0) return [];
   // the pool's radius at the flame's widest (a lamp's glass holds it still today), art px to world px
   const reach = lightNow(PAINTED_LIGHTS[kind], FLAME_LEVELS).radius / 4;
-  const out: { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number }[] = [];
+  const out: { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; gain?: number }[] = [];
   for (const [k, l] of lamps.entries()) {
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
-    if (near) out.push({ x: l.x, y: l.y, kind, seed: seed + k, share, high: l.head });
+    // a dipped flame is the pool's alone, in tenths (PoolLight `gain`): `share` would light the still pieces and cast her shadow again at every step
+    if (near) out.push({ x: l.x, y: l.y, kind, seed: seed + k, share, high: l.head, ...(l.keeps === undefined || l.keeps === 1 ? {} : { gain: Math.round(l.keeps * 10) / 10 }) });
   }
   return out;
 }
