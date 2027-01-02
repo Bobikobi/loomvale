@@ -4,13 +4,14 @@
  */
 import { type Action, type Bundle, type PublicState, type Tile, BURNING_BRANCH, branchFire, burningFireOn, hasRoomForBranch, heldTorch, isTownTile, torchesInReach, torchHoopAt } from '@game/kernel';
 
-/** The wall's offer stands on the steps under her feet, in any facing. */
+/** The wall's offer stands on the steps under her feet, in any facing. Its branch waits behind a torch that burns on the ground in reach, as another fire's does: the hoop's flame stays, that one goes out. */
 export function hoopOfferAt(b: Bundle, state: PublicState, tick: number, pos: Tile): { label: string; action: Action } | undefined {
   const hoop = torchHoopAt(b, pos);
   if (!hoop || !branchFire(b, state, hoop, tick)?.burns) return undefined;
   const held = heldTorch(b, state, tick);
   if (held && !held.lit) return { label: 'Light the torch', action: { t: 'feed', fire: hoop, item: held.item, at: pos } };
-  return held?.lit ? undefined : branchOffer(b, state, pos, hoop);
+  if (held?.lit || (state.player.torches && torchesInReach(state, pos, tick).length > 0)) return undefined;
+  return branchOffer(b, state, pos, hoop);
 }
 
 // The offer can be read every frame. Packing only needs to run for a new session state.

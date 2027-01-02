@@ -314,6 +314,15 @@ export function poolTexelValue(f: number, cap = true): number {
 }
 
 /**
+ * What one light lays in the night's map on open ground `dx`, `dy` art px from its pool's middle, per channel, 0 to 255: the ring's level there at its full radius `R` times the light's `gain`, with no
+ * dither. What is in the air over that ground is lit by this one number (painted-pool.ts AirBody).
+ */
+export function poolGroundTexel(dx: number, dy: number, R: number, gain: readonly number[]): [number, number, number] {
+  const v = poolTexelValue(poolGroundLevel(Math.hypot(dx, dy / SQUASH), R));
+  return [0, 1, 2].map((c) => Math.round(255 * Math.min(1, v * gain[c]!))) as [number, number, number];
+}
+
+/**
  * The kinds of light a painted land carries (13.11, round four, order 3): ONE table, and every light on a painted land reads its row, a torch (held or on the
  * ground), a lamp, a fire (a camp's or one on the ground), and the dev test light. A row is the light's own `lamp` colour (what it adds to the ground's flat light, per channel: the torch's warm and the lamp's
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,

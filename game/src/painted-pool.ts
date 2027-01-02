@@ -29,7 +29,7 @@ import { type BoxCard, BoxGl, cardOf, holdLand, sameLand } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightBoxKey, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightBoxKey, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolGroundTexel, poolRadiusArt, poolTexelValue, waterGain } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, pieceLevel } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
@@ -113,6 +113,18 @@ export interface UnlitBody {
   rotation: number;
 }
 
+/**
+ * A thing in the air between its place and her hand (scenes/stones.ts takenLit). The map holds the light of whatever lies under each pixel, so without this the thing took her own light where it
+ * passed her body and the dark ground's beside it. It takes one light, that of the ground under it, over its whole shape.
+ */
+export interface AirBody {
+  image: Phaser.GameObjects.Image;
+  /** the row of the ground under it, world px */
+  ground: number;
+  /** it passes before her: laid after every body; else just before hers */
+  before: boolean;
+}
+
 /** A lit window's glass as the casters read it: its half size, art px, and how far its middle stands over the light's height and right of its x as rounded to the art grid. */
 function glassOf(l: PoolLight, landOx: number): readonly [number, number, number, number] | undefined {
   const x = (l.x - landOx) * ART;
@@ -135,6 +147,8 @@ export interface PoolWorld {
   casters?: readonly PoolCaster[];
   /** while a brief light burns: the bodies in it that are no caster (UnlitBody), back to front */
   unlit?: readonly UnlitBody[];
+  /** what is in the air on its way to her hand, lit as one thing each (AirBody); left out, none */
+  air?: readonly AirBody[];
   /** the frame's grade now, while one is on (the evening's runs into the first night hours): a lit body is held under white after it too (pool-casters.ts kneeTexel) */
   grade?: GradeRow;
   /** the cast layer's edge blur now (a Gaussian's sigma in art px, painted.ts edgeBlur): her shadows in the pool are softened by its bands as every shadow of the land; left out, none */
@@ -604,6 +618,17 @@ export class PaintedPool {
     for (let i = 0; i < PAINTED_POOL.passes; i++) {
       this.images.push(scene.add.image(0, 0, MAP_KEY).setOrigin(0).setScale(1 / ART).setDepth(depth).setBlendMode(this.blends.gain).setVisible(false));
     }
+  }
+
+  /** the shapes `air` is laid by, made at the first thing taken at night and used again: on no display list, drawn into the map alone */
+  private readonly airShapes: Phaser.GameObjects.Image[] = [];
+
+  /** The shape of a thing in the air, filled with the one light it takes, where the map has it. */
+  private airStamp(i: number, a: Phaser.GameObjects.Image, ox: number, oy: number, up: number, tint: number): Phaser.GameObjects.Image {
+    const s = (this.airShapes[i] ??= this.scene.make.image({}, false).setTintMode(Phaser.TintModes.FILL));
+    const k = ART * up;
+    return s.setTexture(a.texture.key, a.frame.name).setOrigin(a.originX, a.originY).setFlipX(a.flipX).setPosition((a.x - ox) * k, (a.y - oy) * k)
+      .setScale(a.scaleX * k, a.scaleY * k).setRotation(a.rotation).setAlpha(a.alpha).setTint(tint);
   }
 
   /** How many lights the pool laid in the last frame (the counters, B14): none while its passes are hidden. */
@@ -1186,10 +1211,12 @@ export class PaintedPool {
     const b0 = lasting.length;
     const unlit = b0 < lights.length ? (world.unlit ?? []) : [];
     const brief = b0 < lights.length ? `;m${at[b0]!.join(',')},${radii[b0]},${gains[b0]!.map((g) => Math.round(g * 255)).join('.')}:${unlit.map((u) => `${u.key}#${u.frame}@${u.x},${u.y},${u.scaleX},${u.scaleY},${u.rotation}`).join('|')}` : '';
+    const air = world.air ?? [];
+    const airKey = air.map(({ image: i, ground: g }) => `;a${i.texture.key}#${i.frame.name}@${i.x},${i.y},${i.alpha},${i.rotation},${g}`).join('');
     // the ground's row under her gait: her idle may arrive in the middle of a walk and move it under the same frame
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
-    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey}${lasting.some((l) => l.lean) ? `;o${lasting.map((l) => l.lean ?? 0).join(',')}` : ''};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
+    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey}${lasting.some((l) => l.lean) ? `;o${lasting.map((l) => l.lean ?? 0).join(',')}` : ''};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}${airKey}`;
     // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
     this.orderBoxes(lights);
     // the land changed after a steady light's box was filled: one box a frame is compared, and filled again where it did, though nothing else asks for a drawing. A light that comes back into
@@ -1280,6 +1307,18 @@ export class PaintedPool {
     const takeOut = (): void => {
       for (const u of unlit) map.stamp(u.key, u.frame, (u.x - ox) * ART * up, (u.y - oy) * ART * up, { tint: 0x000000, scaleX: u.scaleX * ART * up, scaleY: u.scaleY * ART * up, rotation: u.rotation, originX: u.originX, originY: u.originY });
     };
+    // what is in the air, each in the one light of the ground under it: the brightest of the lights there, as the boxes' blend keeps it
+    const layAir = (take: (a: AirBody) => boolean): void => {
+      for (const [i, a] of air.entries()) {
+        if (!take(a)) continue;
+        const lit = [0, 0, 0];
+        for (let k = 0; k < lasting.length; k++) {
+          const t = poolGroundTexel((a.image.x - ox) * ART - at[k]![0], (a.ground - oy) * ART - at[k]![1], radii[k]!, gains[k]!);
+          for (let c = 0; c < 3; c++) lit[c] = Math.max(lit[c]!, t[c]!);
+        }
+        map.draw(this.airStamp(i, a.image, ox, oy, up, (lit[0]! << 16) | (lit[1]! << 8) | lit[2]!));
+      }
+    };
     // holds the pool down in a lit room behind an open door (roomCeil). Stamps and not `fill`: a fill takes the blend of the stamp before it. '__WHITE' is the engine's own 4 x 4 texture
     const least = this.blends.min;
     const cut = (r: PoolRoom): void => {
@@ -1298,6 +1337,7 @@ export class PaintedPool {
     if (!casters.length) {
       takeOut();
       for (const r of rooms) cut(r);
+      layAir(() => true);
     }
     if (casters.length) {
       const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
@@ -1552,7 +1592,10 @@ export class PaintedPool {
       // a house that is no body here, or waits for its turn to be lit (STEADY_FILLS), has no texture this frame: its room is held down after her shadow, which lays the boxes' light again,
       // and before the bodies, so whatever stands before it is still lit over it
       for (const r of rooms) if (!laid.some((e) => e.cs.by === r.of)) cut(r);
+      const hers = mine?.ct;
+      if (!hers) layAir((a) => !a.before);
       for (const ct of bodies) {
+        if (ct === hers) layAir((a) => !a.before);
         const x = (ct.raster!.x + (landOx - ox) * ART) * up;
         const y = (ct.raster!.y + (landOy - oy) * ART) * up;
         const dim = grey(Math.min(1, ct.turn ?? 1));
@@ -1567,6 +1610,7 @@ export class PaintedPool {
         const by = laid.find((e) => e.ct === ct)?.cs.by;
         for (const r of rooms) if (by === r.of) cut(r);
       }
+      layAir((a) => a.before);
       this.flushBodies(top);
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
@@ -2165,6 +2209,8 @@ export class PaintedPool {
     this.gpuBody = undefined;
     for (const img of this.images) img.destroy();
     this.images = [];
+    for (const s of this.airShapes) s.destroy();
+    this.airShapes.length = 0;
     this.map?.destroy();
     this.map = undefined;
     for (const b of this.boxes) this.scene.textures.remove(b.key);
