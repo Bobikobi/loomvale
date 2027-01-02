@@ -3775,9 +3775,9 @@ export class WorldScene extends Phaser.Scene {
     return !this.torchComing && this.session !== undefined && heldTorch(this.b, this.session.state, this.session.tick)?.lit === true;
   }
   /** Her torch sheets are queued as soon as she owns a torch, so none is made in the frame it first shows; the pump runs them a few steps a frame (held-torch.ts torchAhead). */
-  private warmTorch(): void {
+  private warmTorch(coming = false): void {
     const race = this.session?.state.player.race;
-    if (race && this.torchOwned) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), race.split('/').pop()!);
+    if (race && (coming || this.torchOwned)) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), race.split('/').pop()!);
   }
   private get torchOwned(): boolean {
     return this.torchHeld || Object.keys(this.session?.state.player.bag ?? {}).some((id) => isTorch(this.b, id));
@@ -5373,25 +5373,37 @@ export class WorldScene extends Phaser.Scene {
     return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && (!s.waiting || passing) && !app.ui.blocking && !this.peek.active;
   }
 
-  /** What holds her hands now (kept-press.ts): what ends by itself is `busy`, what takes the control from her is `away`. */
+  /** Whether all that holds her hands is the server's answer to a thing taken in passing (an account): she walks on, is offered the next thing, and a press on it waits. */
+  private answerOwed(s: GameSession): boolean {
+    return s.taking === true && !s.busy && this.canSteer(s, true);
+  }
+
+  /** What holds her hands now (kept-press.ts): what ends by itself is `busy`, the answer to a thing taken in passing `owed`, what takes the control from her is `away`. */
   private hands(s: GameSession): Hands {
     if (this.canControl(s) && !this.hop && !this.hopAsked && !this.auto && !this.falling) return 'free';
     const away = this.room !== undefined || this.falling || this.entering || this.wakeHeld !== undefined || s.paused || app.ui.blocking || this.peek.active || s.tick < (s.state.player.asleepUntil ?? 0);
-    return away ? 'away' : 'busy';
+    return away ? 'away' : this.answerOwed(s) && !this.hop && !this.hopAsked && !this.auto ? 'owed' : 'busy';
   }
 
   /** A press of act, jump or throw that comes while her hands are busy is kept for a moment; true when it was, and the press is done with. */
   keepPress(button: KeptButton, tile?: KernelTile): boolean {
     const s = this.session;
-    if (!s || this.hands(s) !== 'busy') return false;
-    this.kept.keep(button, this.time.now, app.controls.vector(), tile);
+    const hands = s && this.hands(s);
+    if (!s || (hands !== 'busy' && hands !== 'owed')) return false;
+    this.kept.keep(button, this.time.now, app.controls.vector(), tile, hands === 'owed' && button === 'a' ? this.offered(s) : undefined);
     return true;
+  }
+
+  /** What a press of act would act on now, as one word: a press that waited for an answer acts on that and on nothing else. */
+  private offered(s: GameSession): string {
+    const t = this.target(s);
+    return t ? `${t.label}@${key(...t.tile)}` : '';
   }
 
   /** The mouse's throw, kept as the buttons are; not a click that could throw nothing (on a pack, on her own tile, with no stone), which would take a waiting press's place. */
   private keepMousePress(pointer: Phaser.Input.Pointer, tile: KernelTile): boolean {
     const s = this.session;
-    if (!s || this.hands(s) !== 'busy' || (tile[0] === s.pos[0] && tile[1] === s.pos[1]) || throwKind(this.b, s.state) === undefined) return false;
+    if (!s || (this.hands(s) !== 'busy' && this.hands(s) !== 'owed') || (tile[0] === s.pos[0] && tile[1] === s.pos[1]) || throwKind(this.b, s.state) === undefined) return false;
     const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     if (this.packs?.tap(at.x / T, at.y / T, s.tick, s.pos)) return false;
     return this.keepPress('mouse', tile);
@@ -5401,7 +5413,7 @@ export class WorldScene extends Phaser.Scene {
   private playKept(s: GameSession, ms: number): void {
     const p = this.kept.frame(ms, LONGEST_FRAME_MS, this.time.now, this.hands(s), app.controls.vector());
     if (!p) return;
-    if (p.button === 'a') return this.interact();
+    if (p.button === 'a') return p.on === undefined || p.on === this.offered(s) ? this.interact() : undefined;
     // a direction held since then is the way she means, though her turn has not had its frames yet
     const [x, y] = app.controls.vector();
     if (x !== 0 || y !== 0) {
@@ -7546,10 +7558,15 @@ export class WorldScene extends Phaser.Scene {
   /** A find that only has to be picked up: no work, it is in the hand at once. */
   private async takeFind(id: string, action: Action, onDone?: () => void): Promise<void> {
     const look = this.digs.get(id);
-    this.held.add(id);
     const { finds } = this.b.treasures[this.b.instances[id]!.source]!;
-    const res = await this.takeUp(action, finds.length === 1 ? finds[0]!.item : undefined, look);
-    this.held.delete(id);
+    let res: ActResult | undefined;
+    this.held.add(id);
+    try {
+      res = await this.takeUp(action, finds.length === 1 ? finds[0]!.item : undefined, look);
+    } finally {
+      // an act that failed on the way (a dropped line that threw) leaves the find to be drawn by the state again
+      this.held.delete(id);
+    }
     if (!res?.ok) return;
     // its place is bare: what shows there from now on comes up by itself (refreshNodes)
     look?.setAlpha(0);
@@ -7572,6 +7589,8 @@ export class WorldScene extends Phaser.Scene {
       const torch = as.torch !== undefined;
       flight = this.stoneLayer().take(from, this.player, this.headNow().tall * TAKE_HAND, this.time.now, { kind: as.heap, item, torch, done: torch ? () => this.torchInHand() : undefined });
       if (torch) {
+        // her own sheets with a torch are asked for as it leaves the ground, so they have the flight to be made in
+        this.warmTorch(true);
         this.torchComing = true;
         this.lyingTorches?.take(as.torch);
       }
@@ -8203,7 +8222,8 @@ export class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------ interaction
 
   private updatePrompt(s: GameSession): void {
-    const t = this.canControl(s) ? this.target(s) : undefined;
+    // the offer stays up while the server answers for the last thing taken: it does not blink at each one
+    const t = this.canControl(s) || this.answerOwed(s) ? this.target(s) : undefined;
     const label = t?.label ?? '';
     if (!t?.placingLog && this.firePromptPlacing) this.clearLogPrint();
     this.firePromptPlacing = t?.placingLog === true;
@@ -8524,7 +8544,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** One of a fallen pack's things, in passing. */
   private takeFromPack(action: Extract<Action, { t: 'takepackitem' }>): void {
-    void this.takeUp(action, undefined, this.packs?.pictureOf(action.pack, action.index));
+    const lying = this.packs?.lyingAt(action.pack, action.index);
+    void this.takeUp(action, lying?.drop.item, lying?.image);
   }
 
   /** What a torch on the ground or at a fire is offered (torch-target.ts): a burning one that lies there is taken up in passing, a fire's flame comes to the one in the hand. */

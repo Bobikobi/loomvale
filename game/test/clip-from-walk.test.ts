@@ -201,6 +201,17 @@ describe('work pressed on the move shows its clip', () => {
     expect(new Set(taken.drawn)).toEqual(new Set(['walking']));
   });
 
+  test('a find whose act fails on the way is not held: the state draws it again', async () => {
+    const w = rig([], 0) as unknown as { held: Set<string>; session: object; startWork(id: string): Promise<void> };
+    Object.assign(w, { stoneLayer: () => ({ pictureAt: () => undefined }), digs: new Map(), torchComing: false });
+    Object.assign(w.session, { act: () => Promise.reject(new Error('the line broke')) });
+    const id = Object.entries(b.instances).find(([, i]) => i.kind === 'treasure' && !b.treasures[i.source]!.tool)![0];
+    const work = w.startWork(id);
+    expect(w.held.has(id)).toBe(true);
+    await expect(work).rejects.toThrow('the line broke');
+    expect(w.held.size).toBe(0);
+  });
+
   test('what is left of a jump she has landed from does not hold her: the walk takes the place of its landing', () => {
     const drawn: string[] = [];
     const w = rig(drawn, 0);

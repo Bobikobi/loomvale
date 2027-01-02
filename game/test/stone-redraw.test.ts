@@ -9,6 +9,7 @@ import { type Action, type Bundle, type PublicState, type State, type Tile, newS
 import { loadBundle } from '../../tools/test/helpers/world';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../src/stone-art';
 import { app } from '../src/app';
+import { torchAhead } from '../src/held-torch';
 import { StoneLayer } from '../src/scenes/stones';
 import { WorldScene } from '../src/scenes/world';
 
@@ -22,6 +23,7 @@ vi.mock('phaser', () => {
     has: () => true,
   });
 });
+vi.mock('../src/held-torch', async (original) => ({ ...await original<object>(), torchAhead: vi.fn() }));
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
@@ -151,6 +153,41 @@ describe('the stone layer follows an accepted act at once', () => {
     await settle();
     expect(toasts).toHaveLength(2);
     expect((layer as unknown as { taking: unknown[] }).taking).toHaveLength(0);
+  });
+
+  test('a thing of a fallen pack flies when it fits, and with no room for it the refusal comes with nothing in the air', async () => {
+    for (const many of [0, 5000]) {
+      const { world, session, settle, shades } = scene([20, 20]);
+      const toasts: string[] = [];
+      (app as { ui: unknown }).ui = { toast: (t: string) => toasts.push(t) };
+      const s = session.state as State;
+      session.state = { ...s, player: { ...s.player, bag: { ...s.player.bag, [HAND_STONE_KIND]: many } } };
+      session.act = async () => ({ ok: false, error: 'No.' }) as never;
+      const image = { x: 5, y: 5, originX: 0.5, originY: 0.5, scaleX: 1, scaleY: 1, displayWidth: 8, displayHeight: 8, rotation: 0, flipX: false, alpha: 1, active: true, texture: { key: 'stone' }, frame: { name: 0 }, setAlpha(a: number) { this.alpha = a; } };
+      const lyingAt = vi.fn(() => ({ drop: { item: HAND_STONE_KIND }, image }));
+      Object.assign(world, { packs: { lyingAt } });
+      (world as unknown as { takeFromPack(a: unknown): void }).takeFromPack({ t: 'takepackitem', pack: 3, index: 1, at: [20, 20] });
+      expect(lyingAt).toHaveBeenCalledWith(3, 1);
+      expect(shades.size, `${many} stones carried`).toBe(many ? 0 : 1);
+      await settle();
+      expect([toasts, image.alpha]).toEqual([['No.'], 1]);
+    }
+  });
+
+  test('a burning torch taken up asks for her own sheets as it leaves the ground, not when it is there', async () => {
+    const { world, session, settle } = scene([20, 20]);
+    (app as { ui: unknown }).ui = { toast: () => undefined };
+    let answer: (r: unknown) => void = () => undefined;
+    session.act = () => new Promise((done) => { answer = done as typeof answer; });
+    const image = { x: 5, y: 5, originX: 0.5, originY: 0.5, scaleX: 1, scaleY: 1, displayWidth: 8, displayHeight: 8, rotation: 0, flipX: false, alpha: 1, active: true, texture: { key: 'torch' }, frame: { name: 0 }, setAlpha(a: number) { this.alpha = a; } };
+    const ahead = vi.mocked(torchAhead);
+    ahead.mockClear();
+    Object.assign(world, { lyingTorches: { pictureOf: () => image, take: () => undefined }, normals: {}, textures: {}, torchDress: () => undefined });
+    (world as unknown as { takeTorch(a: unknown): void }).takeTorch({ t: 'pickup', item: 'torch:1', at: [20, 20] });
+    expect(ahead).toHaveBeenCalledTimes(1);
+    expect(ahead.mock.calls[0]![3]).toBe((session.state as State).player.race.split('/')[1]);
+    answer({ ok: false, error: 'No.' });
+    await settle();
   });
 
   test('a large stone set down is drawn on its tile on the frame after the hands let go', async () => {

@@ -129,9 +129,9 @@ export class PackLayer {
     }
   }
 
-  /** The picture of one drop of a pack, as it lies now. */
-  pictureOf(pack: number, index: number): Phaser.GameObjects.Image | undefined {
-    return this.shown.get(pack)?.drops.get(index)?.image;
+  /** One drop of a pack as it lies now: what it is, and its picture. */
+  lyingAt(pack: number, index: number): { readonly drop: Drop; readonly image?: Phaser.GameObjects.Image } | undefined {
+    return this.shown.get(pack)?.drops.get(index);
   }
 
   /** The settled drops, for their halos (ground-halo.ts): the key takes one from the pack's tile, not from where its picture landed. */
