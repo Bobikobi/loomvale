@@ -22,13 +22,14 @@ const reply = (data: unknown): Reply => ({ ok: true, json: async () => data, blo
 const seatFiles = { 'woods.png': 'seats/woods.png', 'ground.webp': 'seats/ground.webp' };
 const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-/** The valley's page opened on a land of one unit; `held` answers a file by hand. */
-function openLand(held: Record<string, Promise<Reply>>) {
+const oneUnit = [{ ux: 0, uy: 0, x: 0, y: 0, w: 64, h: 64, layers: [{ name: 'ground', file: 'ground.webp' }, { name: 'walls', file: 'walls.webp' }] }];
+
+/** The valley's page opened on a land of one unit, or of `land`'s; `held` answers a file by hand. */
+function openLand(held: Record<string, Promise<Reply>>, land: { units: unknown[]; cols: number; rows: number; spawn?: { x: number; y: number } } = { units: oneUnit, cols: 1, rows: 1 }, window = { innerWidth: 800, innerHeight: 600 }, query = '') {
+  const { units, cols, rows, spawn } = land;
   const scene = {
-    id: 'valley-v1', width: 64, height: 64, cols: 1, rows: 1, objects: [], river: { sLength: 0 },
-    tiles: { format: 1, units: [{ ux: 0, uy: 0, x: 0, y: 0, w: 64, h: 64, layers: [
-      { name: 'ground', file: 'ground.webp' }, { name: 'walls', file: 'walls.webp' },
-    ] }] },
+    id: 'valley-v1', width: cols * 64, height: rows * 64, cols, rows, objects: [], river: { sLength: 0 },
+    tiles: { format: 1, units },
   };
   const fetch = vi.fn(async (url: string): Promise<Reply> => {
     const file = url.replace('painted/valley-v1/', '');
@@ -40,16 +41,16 @@ function openLand(held: Record<string, Promise<Reply>>) {
       default: return held[file] ?? (file.endsWith('.json') ? { ok: false, status: 404 } : reply({}));
     }
   });
-  const raw = { map: { width: 3, ground: Array(PAINTED_TOP_ROWS + 3).fill('...') }, sprites: {}, params: {} };
+  const raw = { map: { width: cols + 2, ground: Array(PAINTED_TOP_ROWS + rows + 2).fill('.'.repeat(cols + 2)), ...(spawn ? { spawn } : {}) }, sprites: {}, params: {} };
   vi.stubEnv('PROD', true);
   vi.stubGlobal('fetch', fetch);
-  vi.stubGlobal('window', { innerWidth: 800, innerHeight: 600 });
+  vi.stubGlobal('window', window);
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => undefined }) });
   vi.stubGlobal('Worker', class {});
   vi.stubGlobal('OffscreenCanvas', class {});
   vi.stubGlobal('Image', class { async decode() {} });
   vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close() {} }));
-  const ready = mountPainted(raw as Parameters<typeof mountPainted>[0], '?painted=valley-v1&base=1');
+  const ready = mountPainted(raw as Parameters<typeof mountPainted>[0], `?painted=valley-v1&base=1${query}`);
   /** the land's own pictures asked for, by name */
   const landPictures = () => fetch.mock.calls.map(([url]) => url.replace('painted/valley-v1/', '')).filter((file) => file.endsWith('.webp')).sort();
   return { fetch, ready, landPictures };
@@ -459,6 +460,28 @@ test.each(['lain', 'seatGroundOnly'])('keeps the original art for a pick-up (%s)
     mount.seatSprite(image, false);
     expect(postMessage).toHaveBeenLastCalledWith({ seatChange: { id: source?.id, off: true, forget: false } });
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+/** The valley's four units, as its scene file cuts them. */
+const valley = {
+  cols: 39, rows: 28, spawn: { x: 6, y: 12 },
+  units: [[0, 0, 0, 0, 1280, 896], [1, 0, 1280, 0, 1203, 896], [0, 1, 0, 896, 1280, 896], [1, 1, 1280, 896, 1203, 896]].map(([ux, uy, x, y, w, h]) => ({
+    ux, uy, x, y, w, h, layers: ['ground', 'walls', 'ground-n', 'walls-n', 'objects', 'objects-n'].map((name) => ({ name, file: `${name}-${ux}-${uy}.webp` })),
+  })),
+};
+
+test.each([
+  ['a desktop at 1080', { innerWidth: 1920, innerHeight: 1080 }, ['0,0', '0,1', '1,0', '1,1']],
+  ['a phone', { innerWidth: 844, innerHeight: 390 }, ['0,0', '0,1']],
+])('the unit she wakes in comes whole before any other unit\'s picture: %s', async (_name, window, units) => {
+  const { ready } = openLand({ 'grass.png': Promise.resolve(reply({})) }, valley, window, '&zoom=auto');
+  try {
+    const mount = await ready;
+    expect(mount.early.keys()).toEqual(units.flatMap((u) => ['ground', 'walls', 'objects'].map((layer) => `painted:${layer}@${u}`)));
+  } finally {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   }
 });

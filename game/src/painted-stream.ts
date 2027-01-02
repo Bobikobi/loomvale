@@ -148,6 +148,20 @@ const inside = (u: StreamUnitMeta, p: readonly [number, number]): boolean => p[0
 /** how far a point lies inside a unit, from its nearest edge (negative outside) */
 const depthIn = (u: StreamUnitMeta, p: readonly [number, number]): number => Math.min(p[0] - u.x, u.x + u.w - p[0], p[1] - u.y, u.y + u.h - p[1]);
 
+/**
+ * The first layers of the units `near` the start, in the order the first view needs them: unit by unit, each one whole (ground, walls, objects), those the view shows first and then the
+ * nearest. A layer's kind over all the units at once brought the grounds of two units nobody sees yet ahead of the pieces of the one she stands in: it lights with its last layer.
+ */
+export function firstLayers(units: readonly StreamUnitMeta[], at: readonly [number, number], view: { w: number; h: number }, near: { w: number; h: number }): { unit: StreamUnitMeta; layer: StreamLayerMeta }[] {
+  const round = (r: { w: number; h: number }) => ({ x: at[0] - r.w / 2, y: at[1] - r.h / 2, w: r.w, h: r.h });
+  const middle = (u: StreamUnitMeta): number => Math.hypot(u.x + u.w / 2 - at[0], u.y + u.h / 2 - at[1]);
+  const seen = (u: StreamUnitMeta): number => (touches(u, round(view)) ? 0 : 1);
+  return units
+    .filter((u) => touches(u, round(near)))
+    .sort((a, b) => seen(a) - seen(b) || distTo(a, at) - distTo(b, at) || middle(a) - middle(b))
+    .flatMap((unit) => [...FIRST_LAYERS].flatMap((name) => unit.layers.filter((l) => l.name === name).map((layer) => ({ unit, layer }))));
+}
+
 export class PaintedStream<Blob = unknown, Bitmap = unknown> {
   readonly units: readonly StreamUnitMeta[];
   readonly cfg: StreamConfig;

@@ -16,7 +16,7 @@ export class EarlyImages<B, I> {
   private readonly done = new Map<string, Promise<I>>();
   /** the keys whose fetch or decode failed, with their file: the next `get` asks for it again */
   private readonly failed = new Map<string, string>();
-  private readonly queue: { key: string; url: string; resolve: (i: I) => void; reject: (e: unknown) => void }[] = [];
+  private readonly queue: { key: string; url: string; asked?: true; resolve: (i: I) => void; reject: (e: unknown) => void }[] = [];
   private running = 0;
   constructor(
     private readonly port: EarlyPort<B, I>,
@@ -45,13 +45,22 @@ export class EarlyImages<B, I> {
     return [...this.done.keys()];
   }
 
-  /** The decoded picture of a key asked for, or undefined if it was never asked. One that failed is fetched again here, or the first failure would stand for good (public #1672). */
+  /**
+   * The decoded picture of a key asked for, or undefined if it was never asked. One still waiting its turn goes ahead of those nobody has come for, behind the ones come for before it:
+   * what she walks toward (the land's stream asks here) is not left behind what the start was thought to need. One that failed is fetched again here, or the first failure would stand for good (public #1672). */
   get(key: string): Promise<I> | undefined {
     const url = this.failed.get(key);
     if (url !== undefined) {
       this.failed.delete(key);
       this.done.delete(key);
       this.want([{ key, url }]);
+    }
+    const at = this.queue.findIndex((job) => job.key === key);
+    if (at >= 0 && !this.queue[at]!.asked) {
+      const [job] = this.queue.splice(at, 1);
+      job!.asked = true;
+      const behind = this.queue.findIndex((other) => !other.asked);
+      this.queue.splice(behind < 0 ? this.queue.length : behind, 0, job!);
     }
     return this.done.get(key);
   }

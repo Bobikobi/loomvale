@@ -4,7 +4,7 @@
  * and cuts a sheet (sheet-worker.ts), each frame lays one band of it into a storage of its own (tex-bands.ts), and the sheet joins the engine's textures once it is whole, so nothing
  * draws half a sheet and no picture goes up twice.
  *
- * What comes first: the sheets she stands and walks on, then one whose verb the player has pressed and, in the same rank behind it, the run, the jump and the blow she takes (`clipsInTurn`), then the other gaits, then work and fight, then a gait sheet no walk is drawn from. The first two take their turn in every
+ * What comes first: the sheets she stands and walks on, then one whose verb the player has pressed and, in the same rank behind it, the run, the jump and the blow she takes (`clipsInTurn`), then the other gaits, then work and fight, then a gait sheet no walk is drawn from. Work, fight and that last sheet wait for the land's first view (`holdRest`). The first two take their turn in every
  * frame; the rest leave a frame to the land or the torch copies when those have laid pixels in it, at most `SKIPS` frames running.
  *
  * A browser or renderer that cannot do this (no worker, no WebGL), `?hold=nosheetqueue`, and a sheet the worker could not have go through the page's loader as before.
@@ -22,6 +22,9 @@ export const DARK_MS = 3;
 export const SKIPS = 8;
 /** Sheets out at once, each counted until its last band is laid: decoded, a sheet is up to 4 MB. One more for a sheet of the first two ranks, and one more again for a verb the player pressed. */
 export const OUT = 2;
+
+/** The longest the sheets of work and fight stay back for the land's first view (`holdRest`), ms: a land that never comes does not keep them for good. */
+export const REST_HOLD_MS = 30_000;
 
 /** How long the worker may take over one sheet, ms: past it the page's loader brings it, and the place goes to the next. A request that hangs would hold its place for good. */
 export const LATE_MS = 15_000;
@@ -80,6 +83,8 @@ export class SheetQueue {
   private asks = 0;
   private presses = 0;
   private skipped = 0;
+  /** until when the sheets nobody asked for by a press (`RANK.rest`) are not sent for; 0: they are */
+  private restUntil = 0;
   /** the uploads counted when this queue last looked: more than that is another's */
   private seen = bandsLaid.n;
 
@@ -101,6 +106,18 @@ export class SheetQueue {
     if (!job || job.rank < RANK.pressed || (held && job.press > 0)) return;
     job.press = ++this.presses;
     job.rank = RANK.pressed;
+    this.send();
+  }
+
+  /** Keeps the sheets of work and fight back, so the land's first view has the line to itself: a human's are 1.9 MB. A press still brings its own at once; until it is here `playClip` keeps today's motion. */
+  holdRest(): void {
+    this.restUntil = this.port.now() + REST_HOLD_MS;
+  }
+
+  /** The first view stands: they come. */
+  freeRest(): void {
+    if (this.restUntil === 0) return;
+    this.restUntil = 0;
     this.send();
   }
 
@@ -128,6 +145,7 @@ export class SheetQueue {
   pump(): void {
     if (this.jobs.size === 0) return;
     const now = this.port.now();
+    if (this.restUntil > 0 && now >= this.restUntil) this.freeRest();
     for (const job of [...this.jobs.values()]) {
       if (job.at !== 'out' || now - job.since <= LATE_MS) continue;
       this.worker?.drop(job.id);
@@ -163,7 +181,7 @@ export class SheetQueue {
   private send(): void {
     for (;;) {
       const job = this.first('waiting');
-      if (!job) return;
+      if (!job || (this.restUntil > 0 && job.rank === RANK.rest)) return;
       let out = 0;
       for (const j of this.jobs.values()) if (j.at === 'out' || j.at === 'here') out++;
       // a verb really pressed has a place of its own beside the three that only stand like one

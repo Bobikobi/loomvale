@@ -27,6 +27,24 @@ describe('the early fetch of a painted land (V5b)', () => {
     expect(await r.early.get('a')).toBe('img:a.png');
   });
 
+  test('what somebody comes for goes ahead of what nobody asked for, in the order they came, and is still fetched once', async () => {
+    const r = rig();
+    r.early.want(['a', 'b', 'c', 'd', 'e', 'f'].map((k) => ({ key: k, url: `${k}.png` })));
+    // she walks the other way: the stream comes for e, then d, and again for e
+    const e = r.early.get('e')!;
+    r.early.get('d');
+    expect(r.early.get('e')).toBe(e);
+    const order = ['a', 'b'];
+    while (r.pending.length) {
+      r.pending.shift()!.done();
+      await r.flush();
+      const next = r.pending.at(-1)?.url[0];
+      if (next && !order.includes(next)) order.push(next);
+    }
+    expect(order).toEqual(['a', 'b', 'e', 'd', 'c', 'f']);
+    expect(await e).toBe('img:e.png');
+  });
+
   test('a picture that failed is fetched again the next time it is asked for, and still counts as a key', async () => {
     const r = rig();
     r.early.want([{ key: 'a', url: 'a.png' }]);
