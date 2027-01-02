@@ -393,7 +393,7 @@ export class SeatBake {
           y = Math.min(y, other.y);
           w = right - x;
           h = bottom - y;
-          for (const other of others) ids.add(other);
+          for (const joined of others) ids.add(joined);
           repairs.splice(i, 1);
           i = 0;
         }
