@@ -7,6 +7,8 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
+import { T } from './config';
+import { firstRow } from './map-shift';
 import { barkPlacement, type BarkCopy } from './painted-bark-placement';
 import { SPREAD, recolourSteps, shiftTrunkSteps, trunkShift, type BarkSet, type Recoloured } from './painted-bark-core';
 import carriedData from './painted-carried.json';
