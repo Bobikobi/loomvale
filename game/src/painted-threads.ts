@@ -113,6 +113,8 @@ export interface ThreadsHost {
   wet?(x: number, y: number): number;
   /** moves when the shadows were drawn again */
   shadeVersion(): number;
+  /** slots of the view to tint this frame just after a rest behind a room, when the whole view is behind; 0 at any other time: one slot, as ever */
+  hurry?(): number;
   /** moves when the ground's wetness moved on enough to be seen on the grass */
   wetVersion?(): number;
   wind(): WindTexture | undefined;
@@ -521,6 +523,8 @@ export class PaintedThreads {
   /** coverOver's answers, a standing thing's place each: it is asked every frame of the night, and only a chunk placed or filled changes it */
   private readonly covers = new Map<string, (CasterCover & { key: string }) | undefined>();
   private stale: number[] = [];
+  /** how many of `stale`, its first ones, lie out of the view while a pass hurries: they are taken last, one a frame */
+  private far = 0;
   private flowers?: (x: number, y: number) => boolean;
   /** the corners of the real meadow's tufts, one buffer for all its layers */
   private corners?: Phaser.Renderer.WebGL.Wrappers.WebGLBufferWrapper;
@@ -1368,10 +1372,11 @@ export class PaintedThreads {
 
   /** Each thread's tint again after the shadows were drawn again or the ground's wetness moved on, at most once a second, a slot a frame; only a slot that changed is written. */
   private shade(time: number): void {
+    const hurry = this.host.hurry?.() ?? 0;
     const fresh = this.host.shadeVersion() !== this.shadeSeen;
     const wet = this.host.wetVersion?.() ?? 0;
     const settled = this.settle > 0 && time > this.settle;
-    if (!this.stale.length && time - this.shadeAt > 1000 && (fresh || settled || wet !== this.wetSeen)) {
+    if ((hurry && fresh) || (!this.stale.length && time - this.shadeAt > 1000 && (fresh || settled || wet !== this.wetSeen))) {
       // the second look is for shadows that arrive late: the wetness needs none, and leaves one that waits as it is
       if (fresh) this.settle = time + SHADE_SETTLE;
       else if (settled) this.settle = 0;
@@ -1380,6 +1385,7 @@ export class PaintedThreads {
       this.shadeSeen = this.host.shadeVersion();
       this.passes++;
       this.stale = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
+      this.far = hurry ? this.viewLast() : 0;
       for (const s of this.skirt) {
         const tint = this.tint(s.t as Thread, SKIRT_BASE);
         if (tint[0] === s.tint[0] && tint[1] === s.tint[1]) continue;
@@ -1387,7 +1393,25 @@ export class PaintedThreads {
         this.relit(s);
       }
     }
-    const n = this.stale.pop();
+    this.retint(this.stale.pop());
+    for (let left = hurry - 1; left > 0 && this.stale.length > this.far; left--) this.retint(this.stale.pop());
+  }
+
+  /** Puts the pass's slots that lie in the view at the end of `stale`, which is taken from there; how many lie out of it. */
+  private viewLast(): number {
+    const { vx, vy, vw, vh } = this.view();
+    const seen: number[] = [];
+    const far: number[] = [];
+    for (const n of this.stale) {
+      const c = this.slots[n]!;
+      (inView(c.i, c.j, vx, vy, vw, vh) ? seen : far).push(n);
+    }
+    this.stale = [...far, ...seen];
+    return far.length;
+  }
+
+  /** One slot's tints again. */
+  private retint(n: number | undefined): void {
     if (n === undefined) return;
     const c = this.slots[n];
     if (!c) return;
