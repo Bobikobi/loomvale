@@ -22,6 +22,11 @@ import './style.css';
 // the boot's steps as marks a measure reads (game/e2e/stream.ts): where a phone's first minute goes
 performance.mark('boot:main');
 app.bundle = raw as unknown as Bundle;
+// TRIAL, never landed: `?inprops` stands two props on bare sand and two on bare paving for the stills
+if (new URLSearchParams(location.search).has('inprops')) {
+  const at = [['standing_stone', 25, 12], ['log_mossy', 27, 12], ['rock_mossy', 19, 8], ['rubble', 17, 9]] as const;
+  for (const [n, x, y] of at) app.bundle.map.props.push({ sprite: `core/base-kit:props/${n}`, w: 1, h: 1, solid: true, x, y });
+}
 app.controls = new Controls();
 app.ui = new UI(document.getElementById('ui')!);
 app.sound = sound;

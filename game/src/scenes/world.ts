@@ -4277,6 +4277,8 @@ export class WorldScene extends Phaser.Scene {
     this.refreshNodes();
     this.refreshFires(s);
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE, (img) => app.painted?.seatSprite(img))).refresh(s.state);
+    // TRIAL, never landed: `?inpile` lays the two logs of a fire for the stills
+    if (new URLSearchParams(location.search).has('inpile')) p.pile = { at: [18, 18], logs: ['core/log', 'core/log'] };
     if (p.pile || this.fireLogs) this.laidFireLogs().refresh(p.pile, p.pile && this.fireRingFoot(p.pile.at));
     this.stoneLayer().refresh(s.state, s.tick);
     const owns = this.torchOwned;
