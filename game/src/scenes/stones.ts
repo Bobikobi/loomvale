@@ -60,6 +60,7 @@ export class StoneLayer {
     private readonly depth: number,
     /** the day and night shadow layer, when the scene has one: a stone on its tile casts from its round foot at the size it is shown (a heap of small ones sits in the ground, as the kit's rubble does) */
     private readonly cast?: CastLayer,
+    private readonly seat?: (img: Phaser.GameObjects.Image) => void,
   ) {}
 
   /** How many casters were added or taken out since the layer was made (a stone's picture is made again only when its tile's pile changes: never per frame). */
@@ -111,6 +112,7 @@ export class StoneLayer {
           this.cast.add(img, 'standing', 'drawn', false, slot.picture === 'heap' ? kitRest(ref) : 'round', scale);
           this.castChanges++;
         }
+        this.seat?.(img);
         return img;
       });
       this.shown.set(k, { sig: kinds.join(','), images });

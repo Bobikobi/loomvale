@@ -172,6 +172,8 @@ export interface PoolCaster {
   covers?: readonly (CasterCover & { key: string })[];
   /** a piece that never moves (a plate piece): lit at its lights' steady level, so a flame's flicker does not light it again (steadyLights) */
   steady?: boolean;
+  /** A joint already baked into the ground. */
+  seated?: boolean;
   /** how it rests as the cast layer knows it (cast.ts Rest): only a standing or a round piece casts its own shadow in the pool, by its height; a lying or embedded one's sprite height is its footprint */
   rest?: string;
   /** a lamp's post: its own lamp lights it bounded, from the flame and by how pale each pixel is drawn (pool-casters.ts readyLights, light.ts OWN_LIGHT) */
@@ -901,7 +903,7 @@ export class PaintedPool {
     const landOx = world.standing?.ox ?? 0;
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
-    const keys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
+    const keys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy, c.seated));
     const slots = casters.length ? casterSlots(keys, this.casterSlot) : [];
     const pl = this.pieceLights(lights);
     const rows = lights.map((l) => lightNow(PAINTED_LIGHTS[l.kind], 0));
@@ -913,7 +915,7 @@ export class PaintedPool {
       const ct = this.rasterFor(slots[i]!, cs, keys[i]!, landOx, landOy);
       if (ct) {
         if (!this.noPieceShade && castsShade(cs)) shades.push(...this.pieceShades(ct, cs, pl, world.shadowBlur ?? 0));
-        if (!this.noContact) this.contactFor(slots[i]!, ct, all);
+        if (!this.noContact && !cs.seated) this.contactFor(slots[i]!, ct, all);
       }
       if (spent()) return false;
     }
@@ -987,7 +989,7 @@ export class PaintedPool {
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
     const rooms = world.rooms ?? [];
-    const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
+    const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy, c.seated));
     const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lasting.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')};${this.flameKey}`;
     // her night shadows, each from the light that casts it (her-shadow.ts herSuns, on this frame's lights): laid in that light's box (ruling A)
     const her = this.noHerShade ? -1 : casters.findIndex((c) => c.her && c.at);
@@ -1347,7 +1349,7 @@ export class PaintedPool {
       for (const { c, cs, ct } of laid) {
         // the ground under the feet keeps less of the lift, laid before any body so a body in front keeps its own light
         const tc = performance.now();
-        const cn = this.noContact ? undefined : this.contactFor(slots[c]!, ct, all, c === her ? herDrop : 0);
+        const cn = this.noContact || cs.seated ? undefined : this.contactFor(slots[c]!, ct, all, c === her ? herDrop : 0);
         this.counters.contactMs += performance.now() - tc;
         if (this.why) {
           const bc = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);

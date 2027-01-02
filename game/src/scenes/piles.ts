@@ -21,6 +21,7 @@ export class Piles {
     private readonly b: Bundle,
     private readonly depth: number,
     private readonly fallback: string,
+    private readonly seat?: (img: Phaser.GameObjects.Image) => void,
   ) {}
 
   refresh(state: PublicState): void {
@@ -41,6 +42,8 @@ export class Piles {
       const img = kitImage(this.scene, (x + 0.5) * T, (y + 1) * T - 2, ref).setOrigin(0.5, 1).setDepth(this.depth);
       // what is lifted as it lies keeps its size from the ground to the hand (the stones); everything else is a find on the ground
       if (!Object.values(this.b.params.liftables).some((l) => l.sprite === ref)) layOnGround(img);
+      img.setData('seatGroundOnly', true);
+      this.seat?.(img);
       this.shown.set(k, { ref, img });
     }
   }
@@ -55,7 +58,7 @@ export class FireLogs {
   private drawn?: string;
   private print?: { img: Phaser.GameObjects.Image; n: number; onRing: boolean };
 
-  constructor(private readonly draw: DrawLaid, private readonly depth: number) {}
+  constructor(private readonly draw: DrawLaid, private readonly depth: number, private readonly seat?: (img: Phaser.GameObjects.Image) => void) {}
 
   /** `foot` is the spot of a ring the land paints; on open ground the logs lie where a fire of one's own burns (`showKindledLogs`). */
   private spot(at: readonly [number, number], foot?: readonly [number, number]): readonly [number, number] {
@@ -68,6 +71,10 @@ export class FireLogs {
     this.drawn = drawn;
     this.logs?.destroy();
     this.logs = pile && this.draw(Math.min(2, pile.logs.length), ...this.spot(pile.at, foot), this.depth, foot !== undefined);
+    if (this.logs) {
+      this.logs.setData('seatGroundOnly', true);
+      this.seat?.(this.logs);
+    }
   }
 
   /** The print of the next log: `lying` is how many lie there already, so the second shows across the first. */

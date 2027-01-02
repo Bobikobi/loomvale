@@ -821,7 +821,7 @@ describe('the scene’s fire response', () => {
     RICH.motionFull = motionFull;
     const { world, step } = coolingFire();
     const source = step(9750)!;
-    app.painted = { hold: new Set() } as unknown as PaintedMount;
+    app.painted = { hold: new Set(), seatSprite: () => undefined } as unknown as PaintedMount;
     const cover = { covered: vi.fn(() => false) };
     const smokeDraws = new Map();
     const painted = Object.assign(Object.create(PaintedAir.prototype), { scene: world, sourced: new Map(), sourcesHere: new Set(), smokeDraws, cover });
@@ -936,7 +936,7 @@ describe('the scene’s fire response', () => {
 
   it('uses the saved burnout time and remembers rain that shortened cooling', () => {
     const { fire, step } = coolingFire();
-    app.painted = { hold: new Set() } as unknown as PaintedMount;
+    app.painted = { hold: new Set(), seatSprite: () => undefined } as unknown as PaintedMount;
     fire.spr.x = 1000;
     expect(step(12000)).toBeUndefined();
     fire.spr.x = 32;
