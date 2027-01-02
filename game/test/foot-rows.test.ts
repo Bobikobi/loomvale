@@ -169,6 +169,16 @@ describe('over the whole valley she is sorted as by every foot of it', () => {
     expect(finds).toEqual([]);
   }, 120_000);
 
+  test('the comparison sees rows that reach too short: as far as a trunk holds her, and not as far as a ragged foot cuts her', () => {
+    const p = play();
+    p.mount.setWoods(woods as never);
+    const discs = p.feet();
+    const places = [...round(discs.filter((d) => d.sill))];
+    const wrong = places.filter(([x, y]) => JSON.stringify(oldSort(x, y, discs.filter((d) => Math.abs(d.y - y) < FOOT_DRAWN))) !== JSON.stringify(oldSort(x, y, discs)));
+    console.log(`rows cut at ${FOOT_DRAWN} px: wrong at ${wrong.length} of ${places.length} places; as built: ${differs(p, places).finds.length}`);
+    expect(wrong.length).toBeGreaterThan(0);
+  }, 120_000);
+
   test('in the air, from the row of the take-off to the row of the landing', () => {
     const p = play();
     p.mount.setWoods(woods as never);
