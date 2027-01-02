@@ -592,32 +592,16 @@ describe('a tile the session hands back is left for the nearest clear one her ow
   });
 });
 
-test('probe: on the game\'s own ground', () => {
+test('probe: the five places on the game\'s own ground', () => {
   const L = valleyLand();
-  const counts: Record<string, number> = {};
-  const samples: Record<string, string[]> = {};
-  for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 8) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 8) {
+  const out: string[] = [];
+  for (const [x, y, way, tx, ty] of [[2344, 1016, 'up', 36, 14], [2392, 1016, 'right', 38, 15], [2408, 1016, 'right', 38, 15], [296, 648, 'up', 4, 9], [2344, 952, 'down', 36, 15], [2264, 936, 'right', 36, 14], [2392, 1000, 'right', 38, 15]] as const) {
+    const w = FACING.find((f) => f[0] === way)!;
+    const told = L.toldAt(x, y);
+    const discs = L.near(x, y);
+    const g = { air: L.air, walk: L.walk, over: L.over, shut: (px: number, py: number) => inBlock(px, py) || !L.ground.lands(px, py, discs), discs };
     const at = tileOf(x, y);
-    if (!L.air(at[0], at[1]) || !L.free(x, y)) continue;
-    const told = L.toldAt(x, y)[0];
-    if (!told) continue;
-    for (const way of FACING) {
-      const to = aim(told, way[0]);
-      if (!to) continue;
-      const discs = L.near(x, y);
-      const g = { air: L.air, walk: L.walk, over: L.over, shut: (px: number, py: number) => inBlock(px, py) || !L.ground.lands(px, py, discs), discs };
-      const a = devHop(g, [x, y], [way[1], way[2]], to);
-      const b = hopLanding(g, [x, y], [way[1], way[2]], to);
-      const freeAhead = L.free(x + way[1] * ART_PX, y + way[2] * ART_PX);
-      if (!a && freeAhead) counts['refused before, free ahead'] = (counts['refused before, free ahead'] ?? 0) + 1;
-      if (!b && freeAhead) counts['refused after, free ahead'] = (counts['refused after, free ahead'] ?? 0) + 1;
-      if (String(a) === String(b)) continue;
-      const up = levelAt(base.map, to[0], to[1]) - levelAt(base.map, ...at);
-      const kind = `${a ? 'moved' : 'refused'}->${b ? 'place' : 'refused'} up ${up} ${shut(to[0], to[1]) ? 'drawn' : 'clear'}`;
-      counts[kind] = (counts[kind] ?? 0) + 1;
-      const list = (samples[kind] ??= []);
-      if (list.length < 8 && x % 16 === 8) list.push(`[${x}, ${y}, '${way[0]}', ${to[0]}, ${to[1]}] told ${told} before ${a} after ${b} freeAhead ${freeAhead}`);
-    }
+    out.push(`${x},${y} ${way} -> ${tx},${ty}: free ${L.free(x, y)} told ${told.join(' ')} aims ${told.map((t) => aim(t, way))} level ${levelAt(base.map, ...at)}->${levelAt(base.map, tx, ty)} develop ${devHop(g, [x, y], [w[1], w[2]], [tx, ty])} branch ${hopLanding(g, [x, y], [w[1], w[2]], [tx, ty])}`);
   }
-  console.log('PROBE ' + JSON.stringify(counts) + '\n' + JSON.stringify(samples, null, 1));
-}, 240_000);
+  console.log('PROBE\n' + out.join('\n'));
+});
