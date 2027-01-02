@@ -199,6 +199,19 @@ describe("the bodies' card, a drawing's run", () => {
     expect(card.sent).toMatchObject({ sheets: 2, sendMost: marks + normals, waitMost: 2 });
   });
 
+  it('gives a second drawing of one frame only the room the first one left', () => {
+    const { d, calls } = paper();
+    const card = warmCard(d, ONE);
+    const fig = sheet(48, 64);
+    card.begin();
+    expect(card.holds(fig)).toBe(false);
+    card.begin(true);
+    expect(card.holds(fig)).toBe(false);
+    expect(calls.filter((c) => c.what === 'send').length).toBe(1);
+    card.begin();
+    expect(card.holds(fig)).toBe(true);
+  });
+
   it('sends a picture with no room beside it alone, and one sheet at a time: the body of a second sheet waits its turn', () => {
     const { d, calls } = paper();
     const card = warmCard(d, ONE);
@@ -282,7 +295,7 @@ describe("the bodies' card, a drawing's run", () => {
     expect(sheetSends()).toBe(7);
   });
 
-  it('never sends a sheet over the limit of one drawing', () => {
+  it('never sends a sheet over the limit', () => {
     const fig = sheet(48, 64);
     const card = warmCard(paper().d, { ...SHEET_LIMITS, sheet: sheetCost(fig) - 1 });
     for (let k = 0; k < 3; k++) {

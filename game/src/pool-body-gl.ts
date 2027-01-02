@@ -667,12 +667,17 @@ export class BodyGl<T, Target> {
     return this.warmed >= WARM_STEPS.length;
   }
 
-  /** A new drawing: what was asked and not drawn is forgotten, and the sheet under way gets its next pictures, whether or not a body asks with it in this drawing. */
-  begin(): void {
+  /**
+   * A new drawing: what was asked and not drawn is forgotten, and the sheet under way gets its next pictures, whether or not a body asks with it in this drawing. `again` is a
+   * second drawing of one frame (the pool prepared ahead after it was put out): it has only the room the frame's first drawing left.
+   */
+  begin(again = false): void {
     this.drawing++;
     this.clear();
-    this.sentNow = 0;
-    this.msNow = 0;
+    if (!again) {
+      this.sentNow = 0;
+      this.msNow = 0;
+    }
     if (this.making && this.d.ready()) this.carry();
   }
 

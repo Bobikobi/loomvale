@@ -845,7 +845,7 @@ export class PaintedPool {
    * to the processor for good. What the card drew is dropped then, and each body it had lit is met as a new one: filled again at the pool's own pace (STEADY_FILLS a drawing for the
    * pieces), as at a first look. The drawing the error came in is left as it is; an error at a drawing's start (a sheet's next pictures) drops the card before that drawing asks anything.
    */
-  private freshBodyCard(): void {
+  private freshBodyCard(again = false): void {
     const card = this.bodyGl;
     if (!card) return;
     if (!this.bodyGlOff && card.renewed()) this.leaveBodyCard('the context was lost');
@@ -853,7 +853,7 @@ export class PaintedPool {
     if (!this.bodyGlOff) {
       // the drawing's start carries the next pictures of a sheet on its way to the card
       try {
-        card.begin();
+        card.begin(again);
         return;
       } catch (e) {
         this.leaveBodyCard(e);
@@ -1055,7 +1055,8 @@ export class PaintedPool {
     const map = this.map;
     if (!map || !this.blends || this.live || !lights.length) return true;
     this.freshCard();
-    this.freshBodyCard();
+    // prepared in the frame the pool was put out in (`update` ran first): no new room for a sheet's pictures
+    this.freshBodyCard(true);
     const t0 = performance.now();
     // the frame's share is over once it is spent and something was made in it: reading what is made already never ends a frame's work with nothing done
     const c = this.counters;
@@ -1905,7 +1906,7 @@ export class PaintedPool {
     if (!card) return false;
     let gone = -1;
     try {
-      // a sheet the card does not hold yet (one new sheet goes a drawing) or never will: the processor fills the body, before anything is made or taken out for the card
+      // a sheet the card does not hold yet (its pictures go as the drawings have room) or never will: the processor fills the body, before anything is made or taken out for the card
       if (!card.holds(cs.maps)) return false;
       const target = this.bodyTargetOf(c, ct, r.w, r.h);
       const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
