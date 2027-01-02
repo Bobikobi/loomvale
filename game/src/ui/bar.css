@@ -58,6 +58,11 @@ body.bar-on .layer,
   bottom: var(--bar-h);
 }
 
+/* but a window that is only read takes the whole height and lies over the bar: every rule here reads this number */
+body.bar-on .layer.reading {
+  --bar-h: 0px;
+}
+
 body.bar-on .panel.dock-window,
 body.bar-on .panel.skills {
   bottom: var(--bar-h);

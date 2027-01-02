@@ -93,6 +93,8 @@ export interface Layer {
   onClose?: () => void;
   /** a dialogue box: where it covers the toasts (a phone's low band) they wait while it is open */
   holdsToasts?: boolean;
+  /** it is read and holds nothing for the bar's places: it takes the whole height and lies over the bar (bar.css) */
+  reading?: boolean;
 }
 
 /** what the bar's place says once the valley's files did not come after the last try */
@@ -263,7 +265,7 @@ export class UI {
     open();
   }
 
-  /** A window button of the bar, which stays in reach while a window is open: the new window takes its place, as with the keys. Under a dialogue or the title it does nothing. */
+  /** A window button of the bar, which stays in reach while a window that ends over the bar is open: the new window takes its place, as with the keys. Under a dialogue or the title it does nothing. */
   private openFromBar(show: () => void): void {
     const top = this.layers.at(-1);
     if (!app.session?.started || this.titleOpen || (top && !top.menu)) return;
@@ -277,6 +279,8 @@ export class UI {
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = true;
     this.layers.push(layer);
+    if (layer.reading) layer.el.classList.add('reading');
+    this.coverBar();
     this.holdCheer();
     if (layer.behind) {
       // over a window that is already up it stands right behind the box: that window covers the on-screen buttons anyway
@@ -300,6 +304,7 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
+    this.coverBar();
     // a window closed under another goes at once: its leftover would fade out over the one that stays
     if (!windowClosed(layer, playClose && i === this.layers.length)) layer.el.remove();
     layer.behind?.remove();
@@ -317,6 +322,11 @@ export class UI {
       window.clearTimeout(this.clearTimer);
       this.clearTimer = window.setTimeout(() => this.runWaiting(), 0);
     }
+  }
+
+  /** The bar takes no press and no focus through a window that lies over it. */
+  private coverBar(): void {
+    this.bar.el.inert = this.layers.some((layer) => layer.reading);
   }
 
   /** Runs `show` now, or once no window is open: one of each `kind` waits, the last told. */

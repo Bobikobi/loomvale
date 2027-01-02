@@ -5,6 +5,9 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { Session } from '../src/session';
 import { barForm, nextLevel, placeAct, walkBreath } from '../src/ui/bar-rules';
+import { openLevelUp } from '../src/ui/levelup';
+import { openBag, openJournal, openMenu } from '../src/ui/panels';
+import type { Layer } from '../src/ui/ui';
 import { PageElement, openGame, openPage, page } from './helpers/hunt-page';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
@@ -152,14 +155,46 @@ describe('the HUD\'s parts', () => {
     const { ui, bar } = await game(1920);
     const open = () => page.root.querySelectorAll('.panel').map((p) => p.getAttribute('aria-label'));
     const press = (label: string) => bar.querySelectorAll('.bar-win').find((w) => w.querySelector('.bar-label')?.textContent === label)!.click();
-    press('Journal');
-    expect(open()).toEqual(['Journal']);
+    press('Bag');
+    expect(open()).toEqual(['Gear']);
     press('Menu');
     expect(open()).toHaveLength(1);
     ui.closeAll();
     ui.note('Hello.');
     press('Self');
     expect(open()).toEqual([]);
+  });
+});
+
+describe('a window and the bar', () => {
+  it('one that is only read lies over the bar, which takes no press or focus until it closes; the others end above it', async () => {
+    const { ui, session, bar } = await game(1920);
+    const over = (open: () => unknown) => {
+      open();
+      const seen = [page.root.querySelector('.layer')!.classList.contains('reading'), bar.inert];
+      ui.closeAll();
+      expect([page.root.querySelector('.layer'), bar.inert]).toEqual([null, false]);
+      return seen;
+    };
+    const fromMenu = (label: string) => () => { openMenu(ui); page.press(label); };
+    const [id, prof] = Object.entries(b.professions)[0]!;
+    session.state.player.xp[id] = prof.xp_levels[3]! * 1000;
+    const read = { Journal: () => openJournal(ui), Controls: fromMenu('Controls'), Creators: fromMenu('Creators'), Credits: fromMenu('Credits'), 'a level': () => openLevelUp(ui) };
+    for (const [name, open] of Object.entries(read)) expect([name, ...over(open)]).toEqual([name, true, true]);
+    for (const [name, open] of Object.entries({ Gear: () => openBag(ui), Menu: () => openMenu(ui) })) expect([name, ...over(open)]).toEqual([name, false, false]);
+  });
+
+  it('a box over a window that is read leaves the bar covered, and the bag in its place uncovers it', async () => {
+    const { ui, bar } = await game(1920);
+    openJournal(ui);
+    const box: Layer = { el: new PageElement('div') as unknown as HTMLElement };
+    ui.push(box);
+    expect(bar.inert).toBe(true);
+    ui.pop(box);
+    expect(bar.inert).toBe(true);
+    page.key('KeyI');
+    expect(page.root.querySelector('.panel')!.getAttribute('aria-label')).toBe('Gear');
+    expect(bar.inert).toBe(false);
   });
 });
 

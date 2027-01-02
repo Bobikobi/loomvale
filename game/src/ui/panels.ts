@@ -78,8 +78,8 @@ interface Panel {
 
 type WindowName = 'Gear' | 'Skills' | 'Journal' | 'Map' | 'Settings';
 
-function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; active?: WindowName; header?: boolean } = {}): Panel {
-  const { subtitle, active, header = true } = options;
+function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; active?: WindowName; header?: boolean; reading?: boolean } = {}): Panel {
+  const { subtitle, active, header = true, reading } = options;
   const body = h('div', { class: 'panel-body' });
   const titleEl = h('div', { class: 'panel-head' }, h('h2', { class: 'ui-plaque' }, title), subtitle ? h('p', { class: 'panel-sub' }, subtitle) : null);
   const closeBtn = button('Close', () => ui.pop(layer), 'close small');
@@ -91,7 +91,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   el.addEventListener('click', (e) => {
     if (e.target === el && pressed === el) ui.pop(layer);
   });
-  const layer: Layer = { el, windowSound: active !== undefined, ...(active === 'Map' ? { opens: 'map' as const } : {}) };
+  const layer: Layer = { el, windowSound: active !== undefined, reading, ...(active === 'Map' ? { opens: 'map' as const } : {}) };
   if (app.session?.started) {
     const entries = [
       ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],
@@ -122,7 +122,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
 
 export function openSkills(ui: UI): void {
   if (!app.session || app.session.waiting) return;
-  const p = panel(ui, 'Skills', 'skills', { active: 'Skills', header: false });
+  const p = panel(ui, 'Skills', 'skills', { active: 'Skills', header: false, reading: true });
   const memo: TreeMemo = {};
   const render = () => p.body.replaceChildren(treeScreen(ui, memo, render));
   render();
@@ -814,7 +814,7 @@ export function openJournal(ui: UI, tab: JournalTab = 'tasks'): void {
   const s = app.session;
   if (!s) return;
   const b = app.bundle;
-  const p = panel(ui, 'Journal', 'journal dock-window', { active: 'Journal' });
+  const p = panel(ui, 'Journal', 'journal dock-window', { active: 'Journal', reading: true });
   let current: JournalTab = tab;
   const render = () => {
     const content =
@@ -1191,7 +1191,7 @@ export function openMap(ui: UI): void {
   const s = app.session;
   if (!s) return;
   const b = app.bundle;
-  const p = panel(ui, 'Map', 'map', { subtitle: 'The valley, as you have walked it', active: 'Map' });
+  const p = panel(ui, 'Map', 'map', { subtitle: 'The valley, as you have walked it', active: 'Map', reading: true });
   let selected: string | undefined;
 
   const render = () => {
@@ -1547,7 +1547,7 @@ export function openSettings(ui: UI): void {
   const perf = app.perf;
   const game = app.game;
   if (!perf) return;
-  const p = panel(ui, 'Settings', 'settings', { active: 'Settings' });
+  const p = panel(ui, 'Settings', 'settings', { active: 'Settings', reading: true });
   const apply = new SettingsApplier({
     perf, game, storage: settingsStorage(), root: document.documentElement,
     richFromUrl: new URLSearchParams(location.search).has('rich'),
@@ -1558,7 +1558,7 @@ export function openSettings(ui: UI): void {
 }
 
 function openControls(ui: UI): void {
-  const p = panel(ui, 'Controls');
+  const p = panel(ui, 'Controls', '', { reading: true });
   p.body.replaceChildren(
     h(
       'table',
@@ -1571,7 +1571,7 @@ function openControls(ui: UI): void {
 
 function openCreators(ui: UI): void {
   const b = app.bundle;
-  const p = panel(ui, 'Creators', 'wide');
+  const p = panel(ui, 'Creators', 'wide', { reading: true });
   const creators = Object.entries(b.creators).sort(([a], [z]) => (a === 'core' ? -1 : z === 'core' ? 1 : a.localeCompare(z)));
   p.body.replaceChildren(
     ...creators.map(([handle, profile]) => {
@@ -1589,7 +1589,7 @@ function openCreators(ui: UI): void {
 
 function openCredits(ui: UI): void {
   const b = app.bundle;
-  const p = panel(ui, 'Credits', 'credits wide');
+  const p = panel(ui, 'Credits', 'credits wide', { reading: true });
   const byCreator = new Map<string, typeof b.credits>();
   for (const c of b.credits) byCreator.set(c.creator, [...(byCreator.get(c.creator) ?? []), c]);
   p.body.replaceChildren(
