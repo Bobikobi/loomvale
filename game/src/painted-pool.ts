@@ -772,8 +772,8 @@ export class PaintedPool {
 
   /**
    * Makes the next of what the bodies' card needs before its first body, one thing a call and so one a frame: its three shared targets, then its three programs and its page
-   * (BodyGl.warm). Each is timed once into `bodyWarmMs`. Asked every drawing from the page's first, by day too, so a night finds all of it made; a page that opens at night has the
-   * processor light its bodies for the seven drawings this takes. True when it made something now.
+   * (BodyGl.warm). Each is timed once into `bodyWarmMs`. Asked every drawing from the pool's first, and the pool is made at the first hour a light of the night has, so the lamps find
+   * all of it made; a page that opens at night has the processor light its bodies for the seven drawings this takes. True when it made something now.
    */
   private warmBodyCard(): boolean {
     if (this.bodyWarmed || !this.bodyOnCard || this.bodyGlOff || this.verifyKeep || !this.blends) return false;
