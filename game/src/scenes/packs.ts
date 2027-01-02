@@ -1,6 +1,6 @@
 /** The finds a fall left. The pack and its reach stay at the fall tile in the kernel. */
 import type * as Phaser from 'phaser';
-import { packDrops, packsAt, walkableFor, type Action, type Bundle, type PublicState, type Tile } from '@game/kernel';
+import { near, packDrops, packsAt, walkableFor, type Action, type Bundle, type PublicState, type Tile } from '@game/kernel';
 import { app } from '../app';
 import { T } from '../config';
 import type { HaloThing } from '../ground-halo';
@@ -37,6 +37,7 @@ export class PackLayer {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly b: Bundle,
+    private readonly ground?: (image: Phaser.GameObjects.Image, settled: boolean) => void,
   ) {}
 
   get items(): Drop[] {
@@ -83,7 +84,10 @@ export class PackLayer {
     if (!pack || pack.burstAt !== undefined) return;
     pack.burstAt = now;
     for (const view of pack.drops.values()) {
-      if (view.image) app.painted?.seatSprite(view.image, false);
+      if (view.image) {
+        app.painted?.seatSprite(view.image, false);
+        this.ground?.(view.image, false);
+      }
       view.motion = dropMotion(pack.at, view.drop);
     }
     this.frame(now);
@@ -100,22 +104,27 @@ export class PackLayer {
           .setRotation(pose.spin * 2 / 3);
         if (!pose.done) continue;
         view.motion = undefined;
-        if (view.image) app.painted?.seatSprite(view.image);
+        if (view.image) {
+          app.painted?.seatSprite(view.image);
+          this.ground?.(view.image, true);
+        }
       }
     }
   }
 
-  /** One tap selects the closest settled picture. Reach is checked against the pack's tile by the kernel. */
-  tap(x: number, y: number, tick: number, at: Tile): Pickup | undefined {
+  /** One tap selects a settled picture whose pack is in reach. */
+  tap(x: number, y: number, tick: number, at: Tile, hits?: (image: Phaser.GameObjects.Image) => boolean): Pickup | undefined {
     let hit: Drop | undefined;
     let nearest = Infinity;
+    let front = -Infinity;
     for (const pack of this.shown.values()) {
-      if (tick >= pack.until) continue;
+      if (tick >= pack.until || !near(at, { x: pack.at[0], y: pack.at[1], w: 1, h: 1 })) continue;
       for (const view of pack.drops.values()) {
         if (view.motion || !view.image) continue;
         const drop = view.drop;
         const distance = (x - drop.x) ** 2 + (y - drop.y) ** 2;
-        if (distance > Math.max(0.3, drop.size * 0.7) ** 2 || distance >= nearest) continue;
+        if (hits ? (!hits(view.image) || view.image.depth < front) : (distance > Math.max(0.3, drop.size * 0.7) ** 2 || distance >= nearest)) continue;
+        front = view.image.depth;
         hit = drop;
         nearest = distance;
       }
@@ -173,6 +182,7 @@ export class PackLayer {
       .setDisplaySize(info.w * scale, info.h * scale).setDepth(y + drop.size * T / 2);
     image.setData('seatGroundOnly', true);
     app.painted?.seatSprite(image);
+    this.ground?.(image, true);
     return { drop, image };
   }
 }

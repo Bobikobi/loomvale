@@ -2,11 +2,13 @@
  * A press a moment early is kept (kept-press.ts): act, jump and throw pressed 100, 200 and 300 ms before the end of a jump, a lift, a throw and a work are each
  * played once when her hands are free, and never through a window, a door, a fall or a waking. The scene's own methods on the real kernel, 60 frames a second.
  */
-import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { type Action, type Bundle, type State, makeWalkable, newState, step } from '@game/kernel';
 
 import { app } from '../src/app';
+import { T } from '../src/config';
+import { Piles } from '../src/scenes/piles';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
 import { SpeedRamp } from '../src/walkfeel';
@@ -23,7 +25,7 @@ vi.mock('phaser', () => {
     has: () => true,
   });
 });
-vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, spriteFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/sound', async (original) => ({ ...await original<object>(), sound: new Proxy({}, { get: () => () => undefined }) }));
 
 const FRAME = 1000 / 60;
@@ -84,7 +86,7 @@ function rig() {
     cameras: { main: { getWorldPoint: (x: number, y: number) => ({ x, y }) } }, packs: undefined as unknown,
   }) as unknown as {
     session: typeof session; time: { now: number }; auto: object | null; room: unknown; falling: boolean; entering: boolean; wakeHeld: number | undefined; kept: unknown; hopFrame(s: unknown, ms: number): void;
-    interact(): void; jump(): void; throwPress(): void; throwRelease(): void; throwCancel(): boolean; throwDrag(dx: number, dy: number): void; packs: unknown; keepMousePress?(pointer: unknown, tile: [number, number]): boolean; keepPress?(x: Button): boolean; playKept?(s: unknown, ms: number): void;
+    interact(): void; jump(): void; throwPress(): void; throwRelease(): void; throwCancel(): boolean; throwDrag(dx: number, dy: number): void; packs: unknown; keepMousePress?(tile: [number, number]): boolean; keepPress?(x: Button): boolean; playKept?(s: unknown, ms: number): void;
   };
   return {
     world, session, played,
@@ -335,9 +337,8 @@ describe('a press a moment early', () => {
     });
   });
 
-  test('a click on a pack, on her own tile or with no stone throws nothing and leaves a waiting jump alone', async () => {
+  test('a click on her own tile or with no stone throws nothing and leaves a waiting jump alone', async () => {
     const clicks: [string, [number, number], (r: Rig) => void][] = [
-      ['a pack', [14, 12], (r) => { r.world.packs = { tap: () => ({ t: 'takepackitem' }) }; }],
       ['her own tile', [12, 12], () => undefined],
       ['no stone', [14, 12], (r) => { r.session.state = { ...r.session.state, player: { ...r.session.state.player, bag: {} } }; }],
     ];
@@ -347,9 +348,131 @@ describe('a press a moment early', () => {
       hold(r, 200);
       set(r);
       r.press('jump');
-      expect(r.world.keepMousePress!({ x: 0, y: 0 }, tile), name).toBe(false);
+      expect(r.world.keepMousePress!(tile), name).toBe(false);
       for (let i = 0; i < 40; i++) await r.frame();
       expect([r.played.jump, r.played.b], name).toEqual([1, 0]);
     }
   });
+});
+
+describe('taking a lying thing with a pointer', () => {
+  async function withFind(distance: number) {
+    const r = rig();
+    await r.init();
+    const x = 12 + distance;
+    const y = 12;
+    const spot = 'test/find';
+    const treasure = { tool: undefined };
+    const image = { x: (x + 0.5) * T, y: (y + 0.5) * T, visible: true, alpha: 1, displayWidth: 8, displayHeight: 8, originX: 0.5, originY: 0.5, rotation: 0, depth: 1 };
+    const world = Object.assign(r.world, {
+      b: { ...b, instances: { [spot]: { x, y, kind: 'treasure', source: spot } }, treasures: { [spot]: treasure } },
+      digs: new Map([[spot, image]]), nodeAt: new Map([[`${x},${y}`, spot]]),
+    }) as unknown as { mousePress(pointer: unknown): void; pointerRelease(pointer: unknown): void; charge?: unknown; arrive(s: unknown): void };
+    const dig = vi.fn();
+    Object.assign(ui, { dig });
+    const pointer = {
+      id: 0, event: new MouseEvent('pointerdown'), x: image.x, y: image.y,
+      downX: image.x, downY: image.y, worldX: image.x, worldY: image.y,
+      leftButtonDown: () => true, leftButtonReleased: () => true,
+    };
+    return { ...r, world, pointer, dig, spot };
+  }
+
+  beforeEach(() => { vi.stubGlobal('MouseEvent', class {}); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  test('clicks a find in reach without starting a throw', async () => {
+    const { world, pointer, dig, spot } = await withFind(1);
+    world.mousePress(pointer);
+    expect(world.charge).toBeUndefined();
+    world.pointerRelease(pointer);
+    expect(dig).toHaveBeenCalledExactlyOnceWith(spot);
+  });
+
+  test('keeps a tap on that find while the hands are busy', async () => {
+    const r = await withFind(1);
+    // The same rig's key offer points elsewhere.
+    hold(r as unknown as Rig, 200);
+    const tap = { ...r.pointer, event: {} };
+    r.world.mousePress(tap);
+    r.world.pointerRelease(tap);
+    expect(r.dig).not.toHaveBeenCalled();
+    for (let i = 0; i < 20; i++) await r.frame();
+    expect(r.dig).toHaveBeenCalledExactlyOnceWith(r.spot);
+    expect(r.played.a).toBe(0);
+  });
+
+  test('a click takes the axe from the pile underfoot through the pickup action', async () => {
+    const { world, pointer, session, played } = await withFind(1);
+    const item = 'core/axe';
+    const ground = { '12,12': { [item]: 1 } };
+    const bag = { ...session.state.player.bag };
+    delete bag[item];
+    session.state = { ...session.state, player: { ...session.state.player, ground, bag } };
+    const x = 12.5 * T;
+    const y = 12.5 * T;
+    const picture = { x, y, visible: true, alpha: 1, displayWidth: 8, displayHeight: 8, originX: 0.5, originY: 0.5, rotation: 0, depth: 1, setAlpha: vi.fn() };
+    const landed = vi.fn();
+    Object.assign(world, {
+      piles: { itemAt: () => item, pictureAt: () => picture },
+      stoneLayer: () => ({ take: () => ({ landed, drop: vi.fn() }) }),
+      headNow: () => ({ over: 1, tall: 1 }),
+    });
+    const click = { ...pointer, x, y, downX: x, downY: y };
+    world.mousePress(click);
+    world.pointerRelease(click);
+    await Promise.resolve();
+    expect(session.state.player.bag[item]).toBe(1);
+    expect(session.state.player.ground?.['12,12']?.[item]).toBeUndefined();
+    expect(landed).toHaveBeenCalledOnce();
+    expect(played.b).toBe(0);
+  });
+
+  test('a kept tap does not take a replacement picture', async () => {
+    const r = await withFind(1);
+    hold(r as unknown as Rig, 200);
+    const tap = { ...r.pointer, event: {} };
+    r.world.mousePress(tap);
+    r.world.pointerRelease(tap);
+    const digs = (r.world as unknown as { digs: Map<string, object> }).digs;
+    digs.set(r.spot, { ...digs.get(r.spot) });
+    for (let i = 0; i < 20; i++) await r.frame();
+    expect(r.dig).not.toHaveBeenCalled();
+    expect(r.played.a).toBe(0);
+  });
+
+  test('clicking a find out of reach still throws', async () => {
+    const { world, pointer, dig, played } = await withFind(2);
+    world.mousePress(pointer);
+    expect(world.charge).toBeDefined();
+    world.pointerRelease(pointer);
+    expect(played.b).toBe(1);
+    expect(dig).not.toHaveBeenCalled();
+  });
+
+  test('walking over a find takes nothing', async () => {
+    const { world, session, dig } = await withFind(1);
+    Object.assign(world, { arrive: WorldScene.prototype['arrive'], inside: new Set(), hinted: new Set(), refreshNodes: () => undefined });
+    session.pos = [13, 12];
+    world.arrive(session);
+    expect(dig).not.toHaveBeenCalled();
+    expect(session.state.nodes).toEqual(woke.nodes);
+  });
+});
+
+test('only eligible gear from put-down piles enters the ground halo list', () => {
+  const image = (x: number, y: number, key: string) => ({
+    x, y, texture: { key }, setData() { return this; }, setOrigin() { return this; },
+    setDepth() { return this; }, setScale() { return this; },
+  });
+  const r = rig();
+  const bundle = { ...b, params: { ...b.params, liftables: {} } };
+  const piles = new Piles({ add: { image } } as never, bundle, 1, 'fallback');
+  r.session.state.player.ground = { '12,12': { 'core/axe': 1 }, '13,12': { 'core/stone': 1 } };
+  piles.refresh(r.session.state);
+  const frame = vi.fn();
+  app.painted = {} as typeof app.painted;
+  const world = Object.assign(r.world, { piles, halos: { frame }, digs: new Map(), night: 0 }) as unknown as { placeHalos(s: unknown): void };
+  world.placeHalos(r.session);
+  expect(frame.mock.calls[0]?.[0]).toEqual([{ image: piles.pictureAt('12,12'), rarity: b.items['core/axe']?.rarity }]);
 });

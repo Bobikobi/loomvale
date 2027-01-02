@@ -69,6 +69,7 @@ import {
   type WorkKind,
   type Tile as KernelTile,
   carriedKind,
+  torchesInReach,
   flightRule,
   isGap,
   throwKind,
@@ -113,7 +114,7 @@ import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { unseatedKey } from '../painted-seat';
 import { firstRow } from '../map-shift';
 import { MomentLight, momentPicture, momentPool } from '../moment-light';
-import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
+import { POOL_ART, PaintedPool, type AirBody, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { prepareFlameSheet } from '../flame-sheets';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
@@ -318,6 +319,12 @@ export interface Target {
   placingLog?: true;
   turnLog?: () => void;
   branch?: true;
+}
+
+interface PickupTarget {
+  id: string;
+  image: Phaser.GameObjects.Image;
+  run: () => void;
 }
 
 interface LogPlacement {
@@ -692,7 +699,7 @@ export class WorldScene extends Phaser.Scene {
   private chimneys: { x: number; y: number }[] = [];
   private smokeMark: Phaser.GameObjects.Image[] = [];
   /** the gained items that hang over her head (gain-float.ts), and her head as it was read when the last one came */
-  private readonly gains = new GainFloats();
+  private readonly gains = new GainFloats<Phaser.GameObjects.Image>();
   private gainHead = { over: 0, tall: 0 };
   /** the drawn box of each item's frame, read once */
   private readonly gainBoxes = new WeakMap<Phaser.Textures.Frame, OpaqueBox>();
@@ -745,6 +752,9 @@ export class WorldScene extends Phaser.Scene {
   /** the trees one can fell among them (told by their stages: a tree to fell has `growth`): the see-through window opens in them as in a painted crown (painted.ts stepSeeTrees) */
   readonly fellTrees = new Set<Phaser.GameObjects.Sprite>();
   private digs = new Map<string, Phaser.GameObjects.Image>();
+  private readonly groundLit = new Map<Phaser.GameObjects.Image, AirBody>();
+  private readonly pickupAir: AirBody[] = [];
+  private pickupPress?: { pointer: number; target: PickupTarget };
   private restoreArt = new Map<string, Phaser.GameObjects.Image[]>();
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
   private campCycles = new Map<string, Cycle>();
@@ -1254,7 +1264,6 @@ export class WorldScene extends Phaser.Scene {
       this.cutPlayer();
       // every move and pose of the update is done, and the display list is not yet sorted: a flash is laid on its body again
       this.effects.settle(this.time.now);
-      if (this.gains.any) this.stepGains();
     });
     const syncTwins = (): void => {
       if (!this.built) return;
@@ -1268,6 +1277,9 @@ export class WorldScene extends Phaser.Scene {
       this.twins = undefined;
       this.twinLifts = undefined;
       this.gains.clear();
+      this.groundLit.clear();
+      this.pickupAir.length = 0;
+      this.pickupPress = undefined;
       this.figureMask?.destroy();
       this.figureMask = undefined;
       this.frameAlpha?.stopAhead();
@@ -1317,20 +1329,7 @@ export class WorldScene extends Phaser.Scene {
       if (tile) this.throwAimTo(tile);
     });
     this.listenOutside();
-    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.event instanceof MouseEvent) {
-        if (!pointer.leftButtonReleased()) return;
-        this.kept.release('mouse', this.time.now);
-        if (this.charge?.source === 'mouse') {
-          this.releaseCharge('mouse');
-          return;
-        }
-      }
-      if (Math.hypot(pointer.x - pointer.downX, pointer.y - pointer.downY) > 12) return;
-      const action = this.packTap(pointer.x, pointer.y);
-      const pressed = action && this.packTap(pointer.downX, pointer.downY);
-      if (action && pressed?.pack === action.pack && pressed.index === action.index) this.takeFromPack(action);
-    });
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => this.pointerRelease(pointer));
     this.fit();
     this.time.addEvent({ delay: 480, loop: true, callback: () => this.flipWater() });
     sound.installUnlock();
@@ -2822,6 +2821,7 @@ export class WorldScene extends Phaser.Scene {
           ? new SensesFind(this, cx, bottom, this.b.items[t.finds[0]!.item]?.sprite ?? DIG_SPOT_SPRITE, DEPTH.dig, () => this.player, RICH.motion, startsTool(this.b, t)).find
           : kitImage(this, cx, bottom, DIG_SPOT_SPRITE).setOrigin(0.5, 1).setDepth(DEPTH.dig);
         if (look.getData('lain')) look.setData('seatId', findSeatId(id));
+        if (t && !t.tool) look.setData('lightAtFoot', true);
         this.digs.set(id, look.setAlpha(0));
       }
       this.nodeAt.set(key(inst.x, inst.y), id);
@@ -4251,7 +4251,10 @@ export class WorldScene extends Phaser.Scene {
     }
     this.refreshNodes();
     this.refreshFires(s);
-    (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE, (img) => app.painted?.seatSprite(img))).refresh(s.state);
+    (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE, (img) => {
+      app.painted?.seatSprite(img);
+      this.lightOnGround(img);
+    })).refresh(s.state);
     if (p.pile || this.fireLogs) this.laidFireLogs().refresh(p.pile, p.pile && this.fireRingFoot(p.pile.at));
     this.stoneLayer().refresh(s.state, s.tick);
     const owns = this.torchOwned;
@@ -4263,7 +4266,7 @@ export class WorldScene extends Phaser.Scene {
     this.torchShown = holds;
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(shownOf(s), s.tick);
     (this.snares ??= new SnareLayer(this, DEPTH.flat + 0.2, this.noCast)).refresh(s.state);
-    (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
+    (this.packs ??= new PackLayer(this, this.b, this.lightOnGround)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
   }
 
   private ready(s: GameSession, id: string): boolean {
@@ -4493,6 +4496,7 @@ export class WorldScene extends Phaser.Scene {
       const want = d > reach || !spotOpen(this.b, s.state, id) ? 0 : this.ready(s, id) ? 1 : 0.3;
       img.setAlpha(img.alpha + (want - img.alpha) * 0.5);
       if (img.getData('lain')) app.painted?.seatSprite(img, want > 0);
+      if (img.getData('lightAtFoot')) this.lightOnGround(img, img.alpha > 0.02);
     }
   }
 
@@ -4625,6 +4629,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.night > 0) app.painted?.stepEdge();
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
+    if (this.gains.any) this.stepGains();
     this.placeNightPools(s);
     this.wakeOwed = this.valleyRests ? VALLEY_WAKE : Math.max(0, this.wakeOwed - 1);
     this.placeHalos(s);
@@ -5433,11 +5438,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** A press of act, jump or throw that comes while her hands are busy is kept for a moment; true when it was, and the press is done with. */
-  keepPress(button: KeptButton, tile?: KernelTile): boolean {
+  keepPress(button: KeptButton, tile?: KernelTile, act?: () => void): boolean {
     const s = this.session;
     const hands = s && this.hands(s);
     if (!s || (hands !== 'busy' && hands !== 'owed')) return false;
-    this.kept.keep(button, this.time.now, app.controls.vector(), tile, hands === 'owed' && button === 'a' ? this.offered(s) : undefined);
+    this.kept.keep(button, this.time.now, app.controls.vector(), tile, !act && hands === 'owed' && button === 'a' ? this.offered(s) : undefined, act);
     return true;
   }
 
@@ -5447,12 +5452,10 @@ export class WorldScene extends Phaser.Scene {
     return t ? `${t.label}@${key(...t.tile)}` : '';
   }
 
-  /** The mouse's throw, kept as the buttons are; not a click that could throw nothing (on a pack, on her own tile, with no stone), which would take a waiting press's place. */
-  private keepMousePress(pointer: Phaser.Input.Pointer, tile: KernelTile): boolean {
+  /** A throw kept as the buttons are. Her own tile or an empty hand leaves any waiting press in place. */
+  private keepMousePress(tile: KernelTile): boolean {
     const s = this.session;
     if (!s || (this.hands(s) !== 'busy' && this.hands(s) !== 'owed') || (tile[0] === s.pos[0] && tile[1] === s.pos[1]) || throwKind(this.b, s.state) === undefined) return false;
-    const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-    if (this.packs?.tap(at.x / T, at.y / T, s.tick, s.pos)) return false;
     return this.keepPress('mouse', tile);
   }
 
@@ -5460,7 +5463,11 @@ export class WorldScene extends Phaser.Scene {
   private playKept(s: GameSession, ms: number): void {
     const p = this.kept.frame(ms, LONGEST_FRAME_MS, this.time.now, this.hands(s), app.controls.vector());
     if (!p) return;
-    if (p.button === 'a') return p.on === undefined || p.on === this.offered(s) ? this.interact() : undefined;
+    if (p.button === 'a') {
+      if (p.act) return p.act();
+      if (p.on === undefined || p.on === this.offered(s)) this.interact();
+      return;
+    }
     // a direction held since then is the way she means, though her turn has not had its frames yet
     const [x, y] = app.controls.vector();
     if (x !== 0 || y !== 0) {
@@ -6117,6 +6124,7 @@ export class WorldScene extends Phaser.Scene {
     const painted = app.painted;
     if (!painted) return;
     const things: HaloThing[] = this.packs?.lying() ?? [];
+    this.piles?.appendHalos(things);
     for (const tool of toolsLying(this.b, s.state)) {
       const image = this.digs.get(tool.id);
       if (image?.getData('lain')) things.push({ image, rarity: this.b.items[tool.item]?.rarity });
@@ -7401,6 +7409,32 @@ export class WorldScene extends Phaser.Scene {
     return !(this.wakeOwed > 0) && !this.pool?.darkOwed;
   }
 
+  private readonly lightOnGround = (image: Phaser.GameObjects.Image, settled = true): void => {
+    if (!settled) {
+      this.groundLit.delete(image);
+      return;
+    }
+    if (this.groundLit.has(image)) return;
+    this.groundLit.set(image, { image, ground: image.y + (1 - image.originY) * image.displayHeight, before: false, grounded: true });
+    if (image.getData('lightAtFootTracked')) return;
+    image.setData('lightAtFootTracked', true);
+    image.once(Phaser.GameObjects.Events.DESTROY, () => this.groundLit.delete(image));
+  };
+
+  private litPickupPictures(painted: NonNullable<typeof app.painted>): readonly AirBody[] | undefined {
+    const flight = this.stones?.takenLit();
+    if (!this.groundLit.size && !this.gains.any) return flight;
+    const air = this.pickupAir;
+    air.length = 0;
+    for (const body of this.groundLit.values()) air.push(body);
+    if (flight?.length) air.push(...flight);
+    if (this.gains.any) {
+      const [groundX, ground] = painted.standingSole(this.player);
+      this.gains.forEachPicture((image) => air.push({ image, groundX, ground, before: true }));
+    }
+    return air;
+  }
+
   private placeNightPools(s: GameSession): void {
     const painted = app.painted;
     if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
@@ -7488,7 +7522,7 @@ export class WorldScene extends Phaser.Scene {
       (this.heldWeather ??= new HeldLightWeather()).step(clock, hand, wind, rain, this.body.moving, sheltered, true);
       this.heldWeather.apply(hand, gr);
     } else this.heldWeather?.reset();
-    this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, air: this.stones?.takenLit(), base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
+    this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, air: given.length || brief ? this.litPickupPictures(painted) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
     if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
   }
 
@@ -7513,7 +7547,7 @@ export class WorldScene extends Phaser.Scene {
     this.busyMs = 0;
     this.placePlayer(from[0], from[1]);
     if (pack !== undefined) {
-      const layer = (this.packs ??= new PackLayer(this, this.b));
+      const layer = (this.packs ??= new PackLayer(this, this.b, this.lightOnGround));
       layer.refresh(s.state, s.tick);
       layer.burst(pack, this.time.now);
     }
@@ -8506,10 +8540,10 @@ export class WorldScene extends Phaser.Scene {
    * A on a tile where stones lie (or the spot's own stone): lift one, a small one into the bag in passing, a large one over the head with the whole body.
    * The kernel answers by its own rules (strength, load, hands) and the refusal is told in its words.
    */
-  liftStone(kind: string): void {
+  liftStone(kind: string, picture?: { image: Phaser.GameObjects.Image; heap: boolean }): void {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
-    if (this.b.params.liftables[kind]?.class === 'hand') return void this.takeStone(s, kind);
+    if (this.b.params.liftables[kind]?.class === 'hand') return void this.takeStone(s, kind, picture);
     this.lifting = true;
     void Promise.resolve(s.act({ t: 'lift', kind, at: s.pos })).then((r) => {
       if (!r.ok) {
@@ -8531,8 +8565,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** A small stone, or another thing one hand takes, in passing. Its `gain` is heard by itself (ui/feedback.ts); here the stone leaves its ground. */
-  private async takeStone(s: GameSession, kind: string): Promise<void> {
-    const lying = this.stoneLayer().pictureAt(key(s.pos[0], s.pos[1]), kind);
+  private async takeStone(s: GameSession, kind: string, picture?: { image: Phaser.GameObjects.Image; heap: boolean }): Promise<void> {
+    const lying = picture ?? this.stoneLayer().pictureAt(key(s.pos[0], s.pos[1]), kind);
     const r = await this.takeUp({ t: 'lift', kind, at: s.pos }, kind, lying?.image, lying?.heap ? { heap: kind } : {});
     if (!r?.ok) return;
     sound.near('stone-wood', 'stone-stone', 'stone-ground');
@@ -8625,11 +8659,78 @@ export class WorldScene extends Phaser.Scene {
     void this.takeUp(action, undefined, this.lyingTorches?.pictureOf(action.item), { torch: action.item });
   }
 
-  private packTap(x: number, y: number): Extract<Action, { t: 'takepackitem' }> | undefined {
-    const s = this.session;
-    if (!s || this.falling || this.hop || this.hopAsked || !this.canControl(s) || carriedKind(this.b, s.state) !== undefined) return;
-    const world = this.cameras.main.getWorldPoint(x, y);
-    return this.packs?.tap(world.x / T, world.y / T, s.tick, s.pos);
+  private takePile(s: GameSession, item: string, image?: Phaser.GameObjects.Image): void {
+    void this.takeUp({ t: 'pickup', item, at: s.pos }, item, image);
+  }
+
+  private pointerPickup(s: GameSession, x: number, y: number): PickupTarget | undefined {
+    if (this.hands(s) === 'away' || carriedKind(this.b, s.state) !== undefined) return;
+    const hits = (image: Phaser.GameObjects.Image): boolean => {
+      if (!image.visible || image.alpha <= 0.2) return false;
+      const dx = x - image.x;
+      const dy = y - image.y;
+      const cos = Math.cos(image.rotation);
+      const sin = Math.sin(image.rotation);
+      const across = dx * cos + dy * sin + image.originX * image.displayWidth;
+      const down = dy * cos - dx * sin + image.originY * image.displayHeight;
+      if (across < 0 || across > image.displayWidth || down < 0 || down > image.displayHeight) return false;
+      if (!image.isCropped) return true;
+      const crop = (image as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop;
+      const px = (image.flipX ? image.displayWidth - across : across) / Math.abs(image.scaleX);
+      const py = (image.flipY ? image.displayHeight - down : down) / Math.abs(image.scaleY);
+      return px >= crop.x && px <= crop.x + crop.width && py >= crop.y && py <= crop.y + crop.height;
+    };
+    let target: PickupTarget | undefined;
+    const offer = (id: string, image: Phaser.GameObjects.Image | undefined, run: () => void): void => {
+      if (image && (!target || target.image.depth <= image.depth) && hits(image)) target = { id, image, run };
+    };
+    const [sx, sy] = s.pos;
+    const underfoot = key(sx, sy);
+    const pile = this.piles?.itemAt(underfoot);
+    const picture = this.piles?.pictureAt(underfoot);
+    if (pile) offer(`pile:${underfoot}:${pile}`, picture, () => this.takePile(s, pile, picture));
+    const stone = this.stones?.hitAt(underfoot, hits);
+    if (stone) offer(`stone:${underfoot}:${stone.kind}`, stone.image, () => this.liftStone(stone.kind, stone));
+    for (let ty = sy - 1; ty <= sy + 1; ty++) {
+      for (let tx = sx - 1; tx <= sx + 1; tx++) {
+        const id = this.nodeAt.get(key(tx, ty));
+        const inst = id && this.b.instances[id];
+        const find = inst && this.b.treasures[inst.source];
+        if (id && find && !find.tool && spotOpen(this.b, s.state, id)) offer(`find:${id}`, this.digs.get(id), () => app.ui.dig(id));
+      }
+    }
+    if (this.lyingTorches?.any) for (const torch of torchesInReach(s.state, s.pos, s.tick)) {
+      const t = torchTargetAt(this.b, s.state, s.tick, s.pos, torch.at, torch.id);
+      if (t) offer(`torch:${torch.id}`, this.lyingTorches.pictureOf(torch.id), () => this.takeTorch(t.action));
+    }
+    const drop = this.packs?.tap(x / T, y / T, s.tick, s.pos, hits);
+    if (drop) offer(`pack:${drop.pack}:${drop.index}`, this.packs?.lyingAt(drop.pack, drop.index)?.image, () => this.takeFromPack(drop));
+    return target;
+  }
+
+  private pointerRelease(pointer: Phaser.Input.Pointer): void {
+    if (pointer.event instanceof MouseEvent) {
+      if (!pointer.leftButtonReleased()) return;
+      this.kept.release('mouse', this.time.now);
+      if (this.charge?.source === 'mouse') {
+        this.releaseCharge('mouse');
+        return;
+      }
+    }
+    const press = this.pickupPress;
+    if (!press || press.pointer !== pointer.id) return;
+    this.pickupPress = undefined;
+    if (Math.hypot(pointer.x - pointer.downX, pointer.y - pointer.downY) > 12) return;
+    const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    const stillThere = (): PickupTarget | undefined => {
+      const s = this.session;
+      const target = s && this.pointerPickup(s, x, y);
+      return target?.id === press.target.id && target.image === press.target.image ? target : undefined;
+    };
+    const target = stillThere();
+    if (!target) return;
+    const s = this.session!;
+    if (!this.keepPress('a', undefined, () => stillThere()?.run()) && this.hands(s) === 'free') target.run();
   }
 
   /** The phone's B button dragged by `dx, dy` pixels: aim the charged throw the way the thumb moved (eight ways). */
@@ -8677,6 +8778,7 @@ export class WorldScene extends Phaser.Scene {
   /** A throw held on the mouse and let go over the page's own windows, or off the page, leaves as one let go on the canvas does. */
   private listenOutside(): void {
     this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      if (this.pickupPress?.pointer === pointer.id) this.pickupPress = undefined;
       if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonReleased()) return;
       this.kept.release('mouse', this.time.now);
       this.releaseCharge('mouse');
@@ -9100,8 +9202,19 @@ export class WorldScene extends Phaser.Scene {
 
   /** The left button goes down on the land: it picks up a pack, lays the log in hand, or charges a throw. */
   private mousePress(pointer: Phaser.Input.Pointer): void {
-    if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
-    if (this.packTap(pointer.x, pointer.y)) return;
+    const mouse = pointer.event instanceof MouseEvent;
+    if (mouse && !pointer.leftButtonDown()) return;
+    this.pickupPress = undefined;
+    const s = this.session;
+    if (s) {
+      const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      const target = this.pointerPickup(s, x, y);
+      if (target) {
+        this.pickupPress = { pointer: pointer.id, target };
+        return;
+      }
+    }
+    if (!mouse) return;
     // with a log in hand the click lays it; while free ground only offers it, the click still throws
     if (this.layingFire) {
       const s = this.session;
@@ -9114,7 +9227,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const tile = this.pointerTile(pointer);
-    if (tile && !this.keepMousePress(pointer, tile)) this.throwMousePress(tile);
+    if (tile && !this.keepMousePress(tile)) this.throwMousePress(tile);
   }
 
   private aimFirePointer(pointer: Phaser.Input.Pointer): void {
@@ -9249,7 +9362,7 @@ export class WorldScene extends Phaser.Scene {
     if (stone) return stone;
     // a pile the player put down, under their feet
     const dropped = x === s.pos[0] && y === s.pos[1] ? pileAt(s.state, x, y) : undefined;
-    if (dropped) return { label: `Pick up ${b.items[dropped]?.name ?? dropped}`, run: () => void this.takeUp({ t: 'pickup', item: dropped, at: s.pos }, dropped, this.piles?.pictureAt(k)), tile };
+    if (dropped) return { label: `Pick up ${b.items[dropped]?.name ?? dropped}`, run: () => this.takePile(s, dropped, this.piles?.itemAt(k) === dropped ? this.piles.pictureAt(k) : undefined), tile };
     // A recovers one of the finds when the pack's authoritative tile is in reach.
     const drop = !this.falling && !this.hop && !this.hopAsked && this.packs?.firstAt(tile, s.tick);
     if (drop) return {

@@ -22,6 +22,8 @@ export interface Kept {
   tile?: readonly [number, number];
   /** what an act pressed while an answer was owed was offered then: it is played on that alone */
   on?: string;
+  /** A click is an act on one picture, even if the key would offer another. */
+  act?: () => void;
   /** how long a throw's button was held when it was let go before her hands were free; undefined while it is still held */
   heldMs?: number;
 }
@@ -36,8 +38,8 @@ export class KeptPress {
   private way: Way = [0, 0];
 
   /** `now` is the scene's clock, `way` the direction held at the press. A newer press takes the place of an older one. */
-  keep(button: KeptButton, now: number, way: Way, tile?: readonly [number, number], on?: string): void {
-    this.press = { button, at: now, age: undefined, ...(tile ? { tile } : {}), ...(on === undefined ? {} : { on }) };
+  keep(button: KeptButton, now: number, way: Way, tile?: readonly [number, number], on?: string, act?: () => void): void {
+    this.press = { button, at: now, age: undefined, ...(tile ? { tile } : {}), ...(on === undefined ? {} : { on }), ...(act ? { act } : {}) };
     this.way = [Math.abs(way[0]) < OUT ? 0 : Math.sign(way[0]), Math.abs(way[1]) < OUT ? 0 : Math.sign(way[1])];
   }
 
@@ -82,7 +84,7 @@ export class KeptPress {
     const stale = now - p.at > Math.max(PRESS_KEPT_MS, p.age) + 2 * longest;
     const late = (hands === 'busy' && p.age > PRESS_KEPT_MS) || (hands === 'owed' && p.button !== 'a' && p.age > ANSWER_KEPT_MS);
     // an act that knows what it was pressed on is not undone by a turn: it finds that thing or nothing
-    if (hands === 'away' || stale || late || (turned && p.button === 'a' && p.on === undefined)) {
+    if (hands === 'away' || stale || late || (turned && p.button === 'a' && p.on === undefined && !p.act)) {
       this.press = undefined;
       return undefined;
     }

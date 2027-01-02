@@ -39,8 +39,8 @@ export interface GainPicture {
   destroy(): unknown;
 }
 
-interface Hung {
-  picture: GainPicture;
+interface Hung<Picture> {
+  picture: Picture;
   from: number;
   /** from the figure's middle, world units: set when it comes and kept, so a picture never jumps sideways for another's coming or going */
   dx: number;
@@ -49,11 +49,15 @@ interface Hung {
   below: number;
 }
 
-export class GainFloats {
-  private hung: Hung[] = [];
+export class GainFloats<Picture extends GainPicture = GainPicture> {
+  private hung: Hung<Picture>[] = [];
+
+  forEachPicture(visit: (picture: Picture) => void): void {
+    for (const { picture } of this.hung) visit(picture);
+  }
 
   /** `turn`: the picture's number among those of the same moment. `tall`: the figure's standing height, world units. */
-  add(picture: GainPicture, drawn: { width: number; below: number }, now: number, turn: number, tall: number): void {
+  add(picture: Picture, drawn: { width: number; below: number }, now: number, turn: number, tall: number): void {
     picture.setAlpha(0);
     this.hung.push({ picture, from: now + turn * GAIN.staggerMs, dx: this.room(drawn.width, GAIN.apart * tall), ...drawn });
   }

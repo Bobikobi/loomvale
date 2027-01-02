@@ -92,6 +92,9 @@ describe('the finds on the ground', () => {
     shown.refresh(s, 2000);
     const original = shown.items;
     expect(original).toHaveLength(5);
+    const [first] = original;
+    const distant: [number, number] = [at[0] + 2, at[1]];
+    expect(shown.tap(first!.x, first!.y, 2000, distant)).toBeUndefined();
     expect(original.map((drop) => drop.item).sort()).toEqual(['core/berry', 'core/berry', 'core/berry', 'core/berry', 'core/stone']);
     for (const [i, drop] of original.entries()) {
       const action = shown.tap(drop.x, drop.y, 2000, at)!;

@@ -121,6 +121,10 @@ export interface AirBody {
   image: Phaser.GameObjects.Image;
   /** the row of the ground under it, world px */
   ground: number;
+  /** the column of the same foot, when different from the picture */
+  groundX?: number;
+  /** lying on the ground, behind the bodies */
+  grounded?: boolean;
   /** it passes before her: laid after every body; else just before hers */
   before: boolean;
 }
@@ -147,7 +151,7 @@ export interface PoolWorld {
   casters?: readonly PoolCaster[];
   /** while a brief light burns: the bodies in it that are no caster (UnlitBody), back to front */
   unlit?: readonly UnlitBody[];
-  /** what is in the air on its way to her hand, lit as one thing each (AirBody); left out, none */
+  /** lying pickups, gains, and pictures in flight, each lit as one thing at its foot (AirBody); left out, none */
   air?: readonly AirBody[];
   /** the frame's grade now, while one is on (the evening's runs into the first night hours): a lit body is held under white after it too (pool-casters.ts kneeTexel) */
   grade?: GradeRow;
@@ -621,13 +625,20 @@ export class PaintedPool {
   }
 
   /** the shapes `air` is laid by, made at the first thing taken at night and used again: on no display list, drawn into the map alone */
+  private readonly visibleAir: AirBody[] = [];
+  private readonly airBounds = new Phaser.Geom.Rectangle();
   private readonly airShapes: Phaser.GameObjects.Image[] = [];
 
   /** The shape of a thing in the air, filled with the one light it takes, where the map has it. */
   private airStamp(i: number, a: Phaser.GameObjects.Image, ox: number, oy: number, up: number, tint: number): Phaser.GameObjects.Image {
     const s = (this.airShapes[i] ??= this.scene.make.image({}, false).setTintMode(Phaser.TintModes.FILL));
     const k = ART * up;
-    return s.setTexture(a.texture.key, a.frame.name).setOrigin(a.originX, a.originY).setFlipX(a.flipX).setPosition((a.x - ox) * k, (a.y - oy) * k)
+    s.setTexture(a.texture.key, a.frame.name).setOrigin(a.originX, a.originY).setFlip(a.flipX, a.flipY);
+    if (a.isCropped) {
+      const { x, y, width, height } = (a as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop;
+      s.setCrop(x, y, width, height);
+    } else if (s.isCropped) s.setCrop();
+    return s.setPosition((a.x - ox) * k, (a.y - oy) * k)
       .setScale(a.scaleX * k, a.scaleY * k).setRotation(a.rotation).setAlpha(a.alpha).setTint(tint);
   }
 
@@ -1211,8 +1222,17 @@ export class PaintedPool {
     const b0 = lasting.length;
     const unlit = b0 < lights.length ? (world.unlit ?? []) : [];
     const brief = b0 < lights.length ? `;m${at[b0]!.join(',')},${radii[b0]},${gains[b0]!.map((g) => Math.round(g * 255)).join('.')}:${unlit.map((u) => `${u.key}#${u.frame}@${u.x},${u.y},${u.scaleX},${u.scaleY},${u.rotation}`).join('|')}` : '';
-    const air = world.air ?? [];
-    const airKey = air.map(({ image: i, ground: g }) => `;a${i.texture.key}#${i.frame.name}@${i.x},${i.y},${i.alpha},${i.rotation},${g}`).join('');
+    const air = this.visibleAir;
+    air.length = 0;
+    let airKey = '';
+    if (world.air?.length) for (const a of world.air) {
+      const i = a.image;
+      if (!i.visible || !i.active || i.alpha <= 0) continue;
+      const b = i.getBounds(this.airBounds);
+      if (b.x + b.width <= view.x || b.y + b.height <= view.y || b.x >= view.x + view.width || b.y >= view.y + view.height) continue;
+      air.push(a);
+      airKey += `;a${i.texture.key}#${i.frame.name}@${i.x},${i.y},${i.alpha},${i.rotation},${i.scaleX},${i.scaleY},${i.originX},${i.originY},${i.flipX},${i.flipY},${a.groundX},${a.ground},${a.grounded},${a.before}`;
+    }
     // the ground's row under her gait: her idle may arrive in the middle of a walk and move it under the same frame
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
@@ -1313,7 +1333,7 @@ export class PaintedPool {
         if (!take(a)) continue;
         const lit = [0, 0, 0];
         for (let k = 0; k < lasting.length; k++) {
-          const t = poolGroundTexel((a.image.x - ox) * ART - at[k]![0], (a.ground - oy) * ART - at[k]![1], radii[k]!, gains[k]!);
+          const t = poolGroundTexel(((a.groundX ?? a.image.x) - ox) * ART - at[k]![0], (a.ground - oy) * ART - at[k]![1], radii[k]!, gains[k]!);
           for (let c = 0; c < 3; c++) lit[c] = Math.max(lit[c]!, t[c]!);
         }
         map.draw(this.airStamp(i, a.image, ox, oy, up, (lit[0]! << 16) | (lit[1]! << 8) | lit[2]!));
@@ -1337,7 +1357,7 @@ export class PaintedPool {
     if (!casters.length) {
       takeOut();
       for (const r of rooms) cut(r);
-      layAir(() => true);
+      if (air.length) layAir(() => true);
     }
     if (casters.length) {
       const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
@@ -1593,9 +1613,12 @@ export class PaintedPool {
       // and before the bodies, so whatever stands before it is still lit over it
       for (const r of rooms) if (!laid.some((e) => e.cs.by === r.of)) cut(r);
       const hers = mine?.ct;
-      if (!hers) layAir((a) => !a.before);
+      if (air.length) {
+        layAir((a) => a.grounded === true);
+        if (!hers) layAir((a) => !a.grounded && !a.before);
+      }
       for (const ct of bodies) {
-        if (ct === hers) layAir((a) => !a.before);
+        if (air.length && ct === hers) layAir((a) => !a.grounded && !a.before);
         const x = (ct.raster!.x + (landOx - ox) * ART) * up;
         const y = (ct.raster!.y + (landOy - oy) * ART) * up;
         const dim = grey(Math.min(1, ct.turn ?? 1));
@@ -1610,7 +1633,7 @@ export class PaintedPool {
         const by = laid.find((e) => e.ct === ct)?.cs.by;
         for (const r of rooms) if (by === r.of) cut(r);
       }
-      layAir((a) => a.before);
+      if (air.length) layAir((a) => a.before);
       this.flushBodies(top);
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
