@@ -5732,10 +5732,14 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** A little dust at the feet as a step starts, in the colour of the ground left behind; or at `at`, world px. */
-  private puffAt(x: number, y: number, at: readonly [number, number] = [this.player.x, this.player.y]): void {
+  private puffAt(x: number, y: number, at?: readonly [number, number]): void {
     const texture = groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     if (!texture) return;
-    this.effects.burst(texture, at[0], at[1] - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff, at[1] - 0.5);
+    const [px, py] = at ?? [this.player.x, this.player.y];
+    const ground = !at && texture === 'fx-puff' && app.painted && this.darkness > 0.15
+      ? py + (this.gaitBelow() ?? feetBelow(this.player))
+      : py - 0.5;
+    this.effects.burst(texture, px, py - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff, ground);
   }
 
   /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
