@@ -258,6 +258,7 @@ describe('the places', () => {
     page.key('KeyI');
     page.root.querySelectorAll('.bw-item').find((e) => e.dataset.item === 'core/berry')!.click();
     expect(one('.item-plaque').querySelectorAll('.bar-to')).toEqual([]);
+    ui.closeAll();
     page.win.innerWidth = 844;
     page.win.dispatchEvent(new Event('resize'));
     expect(ui.bar.placeLine(session, 'core/berry')).toBeDefined();
