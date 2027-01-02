@@ -4,5 +4,5 @@
 - Result, the lake at noon, 60 s, a held sky: 73 copies sent became 16, 335 MB became 73 MB. Under the game's own sky nothing changes (125 and 122).
 - Why: proven by count. A tint alone moves no pixel of a copy.
 - **The rule:** a held-sky number from before this commit holds that extra work: compare only builds that both have it or both lack it. The night history starts a new series for every scene that holds the sky (`HELD_SKY_SINCE`, `tools/src/feel-scenes.ts`).
-- **Retry when:** never. Open: no standing scene measures a day under the game's own sky.
-- Model: Fable 5.2. Link: the pull request of `perf/held-sky-copies`.
+- **Retry when:** never. Open: a standing scene under the game's own sky (its own pull request, `town-noon-sky`).
+- Model: Fable 5.2. Link: #2396.

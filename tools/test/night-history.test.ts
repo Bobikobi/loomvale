@@ -4,7 +4,7 @@ import { gateFile } from '../src/counter-gate';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { HELD_SKY_SINCE, holdsSky, SCENE_NAMES, SCENES } from '../src/feel-scenes';
+import { HELD_SKY_SINCE, holdsSky, SCENES } from '../src/feel-scenes';
 import { addToHistory, commitOf, compare, definitions, exitCodeOf, historyFile, keptCommit, pullsBetween, readHistory, reportOf, rowsOf, showOf, standingFault, type Definitions, type Run } from '../src/night-history';
 import type { NightRow } from '../src/night-rows';
 
@@ -50,8 +50,8 @@ describe('two nights', () => {
     expect(holdsSky(SCENES['town-noon'])).toBe(true);
     expect(definitions().ms('town-noon')).toBe(sha(`${plain}\nheld sky since ${HELD_SKY_SINCE}`));
     expect(definitions().ms('town-noon')).not.toBe(sha(plain));
-    // every standing scene holds its sky today, and a page that names neither sky nor clouds is a player's: its series does not move
-    for (const n of SCENE_NAMES) expect(holdsSky(SCENES[n]), n).toBe(true);
+    // a scene holds its sky when its address names the sky, the clouds or the gloom; a page that names none is a player's, and its series does not move
+    for (const n of ['town-noon', 'town-night', 'woods-torch-night', 'town-rain'] as const) expect(holdsSky(SCENES[n]), n).toBe(true);
     expect(holdsSky({ query: '&torch=1' })).toBe(false);
     expect(holdsSky({ query: '' })).toBe(false);
     for (const q of ['&sky=rain', '&cloud=0', '&torch=1&gloom=2']) expect(holdsSky({ query: q }), q).toBe(true);
