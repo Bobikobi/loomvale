@@ -52,7 +52,7 @@ export const hasPose = (ref: string): boolean => lainPose(ref) !== undefined;
 
 /** The thing's own picture turned to lie, `natural` the scale it shows at on the ground with no pose: its px, which of them are solid, its side and the same in art px. */
 export function lainPicture(pose: LainPose, src: Uint8ClampedArray, fw: number, fh: number, natural: number): {
-  data: Uint8ClampedArray; solid: Uint8Array; size: number; cells: number; density: number;
+  data: Uint8ClampedArray<ArrayBuffer>; solid: Uint8Array; size: number; cells: number; density: number;
 } {
   // one texel of the baked picture is one screen pixel at the game's zoom, so it is as sharp as the kit's own drawn at this size
   const n = PAINTED_SCREEN_PX_PER_ART_PX;

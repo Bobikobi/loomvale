@@ -91,16 +91,22 @@ test.each([true, false])('the land and its woods wait for the seat index and not
 });
 
 test('a seated picture that does not load gives the original, asked for once', async () => {
-  const gone: Promise<Reply> = Promise.resolve({ ok: false, status: 404 });
+  const gone: Reply = { ok: false, status: 404 };
+  const ground = deferred<Reply>();
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const { fetch, ready, landPictures } = openLand({
     'grass.png': Promise.resolve(reply({})), 'seats/kit.png': Promise.resolve(reply({})),
     'seats/index.json': Promise.resolve(reply({ files: seatFiles, bounds: {}, kitSheet: 'seats/kit.png' })),
-    'seats/ground.webp': gone, 'seats/woods.png': gone,
+    'seats/ground.webp': ground.promise, 'seats/woods.png': Promise.resolve(gone),
   });
   try {
     const mount = await ready;
     await nextTurn();
+    // as the land's stream takes what was asked for ahead
+    const early = mount.early.get(mount.early.keys().find((key) => key.includes('ground'))!);
+    const picture = (mount as unknown as { landPicture(file: string, asked?: Promise<unknown>): Promise<unknown> }).landPicture('ground.webp', early);
+    ground.resolve(gone);
+    expect(await picture).toBeInstanceOf(Blob);
     expect(landPictures()).toEqual(['ground.webp', 'seats/ground.webp', 'walls.webp']);
     expect(fetch.mock.calls.filter(([url]) => url === 'painted/valley-v1/woods.png')).toHaveLength(1);
     expect(mount.builtSeats?.files, 'the worker seats them instead').toEqual({});
@@ -265,7 +271,7 @@ function spriteSeatRig(value?: string) {
     seatsEnabled: true, tiles: {}, hold: { has }, baseMode: true,
     world: { textures: {} }, bakeWorker: { postMessage }, x0: 0, y0: 0,
     scene: { width: 120, height: 120 }, bundle: { sprites: {}, resources: {} }, seatSequence: 0,
-    seatsOfSprite: new WeakMap(), seatWaiting: new Map(), seatSprites: new Map(),
+    seatsOfSprite: new WeakMap(), seatWaiting: new Map(), seatSprites: new Map(), seatGroundFallback: new Set(),
     seatArt: new Map(), seatUpdates: new Set(), seatsTakenUp: new Set(), seatsOfPiece: new Map([[1, {}]]), treeByPiece: new Map(),
   }) as unknown as PaintedMount;
   const getData = vi.fn((key: string): string | undefined => key === value ? 'round' : undefined);

@@ -1472,7 +1472,7 @@ export class PaintedMount {
   }
 
   /** One of the land's pictures with its seats laid. Where that one does not come, the original is asked for once, and from then on the land has no seated one of it: who draws it seats it in the worker. */
-  private async landPicture(file: string, asked?: Promise<Blob>): Promise<Blob> {
+  private async landPicture<P extends Blob | HTMLImageElement = Blob>(file: string, asked?: Promise<P>): Promise<P | Blob> {
     const selected = this.seatFile(file);
     try {
       return await (asked ?? BROWSER_EARLY.fetch(`${this.base}/${selected}`));
