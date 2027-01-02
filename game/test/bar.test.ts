@@ -252,15 +252,17 @@ describe('the places', () => {
     expect([session.state.player.quick!.at[5], own()]).toEqual([null, -1]);
   });
 
-  it('the card carries no numbers on the whole bar, nor for a thing she does not have', async () => {
-    const { ui, session, one } = await game(1920);
+  it('the card carries no numbers on the whole bar', async () => {
+    const { session, one } = await game(1920);
     session.state.player.bag['core/berry'] = 2;
     page.key('KeyI');
     page.root.querySelectorAll('.bw-item').find((e) => e.dataset.item === 'core/berry')!.click();
     expect(one('.item-plaque').querySelectorAll('.bar-to')).toEqual([]);
-    ui.closeAll();
-    page.win.innerWidth = 844;
-    page.win.dispatchEvent(new Event('resize'));
+  });
+
+  it('a phone offers the numbers only for a thing she has', async () => {
+    const { ui, session } = await game(844);
+    session.state.player.bag['core/berry'] = 2;
     expect(ui.bar.placeLine(session, 'core/berry')).toBeDefined();
     expect(ui.bar.placeLine(session, 'core/axe')).toBeUndefined();
   });
