@@ -100,7 +100,7 @@ const EVENING = `(() => { const g = __game, s = g.session, a = g.world.air, D = 
   all.sort((x, y) => ${process.env.CALM ? 'x.wind - y.wind' : 'y.wind - x.wind'}); return all.find((x) => x.day === ${Number(process.env.DAY ?? -1)}) ?? all[0] ?? null; })()`;
 
 const TOP = Number(process.env.TOP ?? 9), STEP = Number(process.env.STEP ?? 11);
-const OWN = `; p.bag['core/torch'] = 1; p.worn.hand = 'core/torch'; p.torchLit = 'core/torch'; w.refresh()`, BRANCH = `; p.worn.hand = 'core/burning-branch'; p.torchLit = 'core/burning-branch'; p.branchUntil = 1e15; w.refresh()`;
+const OWN = `; p.bag['core/torch'] = 1; p.worn.hand = 'core/torch'; p.torchLit = 'core/torch'; delete p.bag['core/log']; w.refresh()`, BRANCH = `; p.worn.hand = 'core/burning-branch'; p.torchLit = 'core/burning-branch'; p.branchUntil = 1e15; w.refresh()`;
 const HOOP = (before: string, low = PY): Scene => ({ what: 'she hangs her torch on the town wall on the way in and takes a burning branch from it on the way out', before,
     act: async (t) => {
       const ACT = `(() => { const g = __game, s = g.session, w = g.world, u = g.ui; return JSON.stringify({ at: s.pos, kat: s.state.player.at, body: [w.body?.x, w.body?.y], hand: s.state.player.worn.hand, lit: s.state.player.torchLit, hoops: [...(w.torchHoops?.shown ?? [])].map(([k, h]) => [k.slice(-5), h.cell.visible, h.cell.frame.name]), blocking: u.blocking, layers: [...u.layers].map((l) => ((l.el?.className ?? '') + ' ' + (l.el?.textContent ?? '')).slice(0, 160)), busy: s.busy, hop: !!w.hop, falling: !!w.falling, held: !!w.wakeHeld, chase: !!s.state.player.chase, toast: [...document.querySelectorAll('.toast')].map((e) => e.textContent).join('|').slice(0, 200) }); })()`;
