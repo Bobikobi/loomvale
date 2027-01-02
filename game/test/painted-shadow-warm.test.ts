@@ -46,7 +46,7 @@ describe('the shadow warmth of the river world', () => {
     }
   });
 
-  test('the warmth adds less than 0.25 luma level and 2 degrees of hue a game minute to the shadow colour, round the clock (the bar of the whole frame is light/B, measured on frames)', () => {
+  test('the warmth adds less than 0.25 luma level and 2 degrees of hue (by how much colour it has) a game minute to the shadow colour, round the clock (the bar of the whole frame is light/B, measured on frames)', () => {
     let prev = full(0).tint;
     let prev0 = full(0, rows as typeof river).tint;
     for (let m = 1; m <= 1440; m++) {
@@ -55,7 +55,10 @@ describe('the shadow warmth of the river world', () => {
       expect(Math.abs(luma(t) - luma(prev) - (luma(t0) - luma(prev0)))).toBeLessThan(0.25);
       if (litAt(river, m % 1440).al > 0.3) {
         const d = (a: number, b: number): number => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
-        expect(Math.abs(d(hue(t), hue(prev)) - d(hue(t0), hue(prev0)))).toBeLessThan(2);
+        // between the blue of four and the red of five the shade passes through grey, whose hue turns fast and is not seen: a degree counts by how much colour there is
+        const colour = Math.min(1, (1 - Math.min(...t) / Math.max(...t)) / 0.3);
+        expect(Math.abs(d(hue(t), hue(prev)) - d(hue(t0), hue(prev0))) * colour).toBeLessThan(2);
+        t.forEach((v, c) => expect(255 * Math.abs(v - prev[c]!)).toBeLessThan(1.5));
       }
       prev = t;
       prev0 = t0;
