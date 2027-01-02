@@ -156,6 +156,7 @@ function bounded(): () => void {
 function scene(p: Page, race: string) {
   const contacts: string[][] = [];
   const own: Record<string, unknown> = {
+    wolfState: undefined,
     session: undefined, b, unbind: [], look: 'down', time: { now: 100 }, textures: p.textures, load: p.load, torchHeld: false,
     contacts: { ahead: (s: Iterable<readonly [string, number]>) => void contacts.push([...s].map(([k]) => k)) },
     cameras: { main: { startFollow: () => undefined, fadeOut: () => undefined, fadeIn: () => undefined, resetFX: () => undefined } },
@@ -165,7 +166,7 @@ function scene(p: Page, race: string) {
     room: undefined, entering: false, peek: { active: false, end: () => undefined }, wakeHeld: undefined, restLoop: undefined, hazards: [], fires: new Map(), campFireAir: new Map(), falling: false,
   };
   const world = new Proxy(own, {
-    get: (t, k) => (k in t ? t[k as string] : k in WorldScene.prototype ? (WorldScene.prototype as unknown as Record<string | symbol, unknown>)[k] : stub),
+    get: (t, k, receiver) => (k in t ? t[k as string] : k in WorldScene.prototype ? Reflect.get(WorldScene.prototype, k, receiver) : stub),
     set: (t, k, v) => ((t[k as string] = v), true),
   }) as unknown as { bind(s: unknown): void; askFigure(race: string, look: number): void; holdWake(s: unknown): boolean; playClip(verb: string): boolean };
   const session = (of: string) => ({ state: player(of), started: true, facing: 'down', pos: [9, 9], tick: 0, on: () => () => undefined });

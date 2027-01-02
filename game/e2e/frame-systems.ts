@@ -25,7 +25,7 @@ export const SYSTEMS = (types: boolean): string => `(() => {
   wrap(W.worldAir, 'drawMist', 'mist');
   wrap(W, 'placeHalos', 'halos');
   wrap(W, 'placeSmoke', 'smoke');
-  wrap(W, 'placePredators', 'predators');
+  wrap(W.wolves || W, 'placePredators', 'predators');
   wrap(W, 'walk', 'figure.walk');
   wrap(W.wild, 'update', 'wildlife');
   wrap(W.effects, 'update', 'effects');
