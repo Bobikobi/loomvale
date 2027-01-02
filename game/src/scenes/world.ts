@@ -7869,7 +7869,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Whether the valley shows this hour's shadows and lights again after a rest: its owed updates have run and no piece waits for its first light. */
   get valleyReady(): boolean {
-    return this.wakeOwed === 0 && !this.pool?.darkOwed;
+    return !(this.wakeOwed > 0) && !this.pool?.darkOwed;
   }
 
   private placeNightPools(s: GameSession): void {
