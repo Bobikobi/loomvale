@@ -130,7 +130,7 @@ describe('which drawing a thing wears', () => {
       const { cut, flip } = oakDrawingAt(drawings, n.x, n.y)!;
       const [shift, left, right] = oakCutFoot(data, data.pieces[cut]!)!;
       const center = cuts.oakCenter(x, y);
-      expect((center - x) * 4, id).toBe(flip ? -shift : shift);
+      expect((center - x) * 4, id).toBe((flip ? -shift : shift) + 0);
       expect(cuts.skin(ref, x, y), id).toMatch(/^cut\d+:.*\/tree_oak$/);
       for (const [elapsed, kind] of [[0, 'oak_stump'], [0.5, 'sapling'], [0.9, 'young_tree']] as const) {
         const stage = nodeLook(r, r.respawn_ms * (1 - elapsed), ref).sprite;
