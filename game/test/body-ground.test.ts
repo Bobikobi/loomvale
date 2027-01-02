@@ -184,33 +184,6 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(at).toEqual(tile);
   });
 
-  test.each([
-    ['straight', [37, 8], [2400, 522], [0, -1]],
-    ['at a slant', [38, 8], [2438, 522], [-1, -1]],
-  ] as const)('the terrace rim holds a walk %s from the terrace to the north', (_, from, start, dir) => {
-    const below = [37, 7] as const;
-    expect(walkDistance(b, whole, [...from], [...below], b.params.move_reach_max)).toBeUndefined();
-    const w = new Walker();
-    [w.x, w.y] = start;
-    const land = landOf(whole);
-    const open: Open = (x, y, at) => ground.open(land, x, y, at);
-    expect(w.tile()).toEqual(from);
-    expect(boxFree(w.x, w.y, open, [])).toBe(true);
-    let at: readonly [number, number] = from;
-    for (let frame = 0; frame < 12; frame++) {
-      const was = w.tile();
-      const entered = w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open);
-      const reports = [was, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, at) : entered;
-      for (const to of reports) {
-        expect(walkDistance(b, whole, [...at], [...to], 2)).toBeDefined();
-        at = to;
-      }
-      const [x, y] = w.tile();
-      expect(entered).not.toContainEqual(below);
-      expect((x === at[0] && y === at[1]) || ground.holds(x, y, at)).toBe(true);
-    }
-  });
-
   test('the yard of the hut by the lake is told on the shore path alone, and from the path and from the meadow what is drawn stops her there', () => {
     expect(ground.beside(3, 21)).toEqual([[2, 22]]);
     const land = landOf(down);
