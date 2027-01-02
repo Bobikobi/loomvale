@@ -274,13 +274,16 @@ describe('the pieces behind a body that moves on its spot', () => {
 
 it('builds caster keys in a single map at night, including their seat state', () => {
   const { casters, draw, pool } = rig(0, 1);
+  draw();
+  draw();
+  const state = pool as unknown as { drawn: string };
+  const before = state.drawn;
+  // a frame in which nothing changed asks each piece for its key and stops there
   const map = vi.spyOn(casters, 'map');
   draw();
   expect(map).toHaveBeenCalledTimes(1);
-  const state = pool as unknown as { drawn: string };
-  const before = state.drawn;
+  expect(state.drawn).toBe(before);
   Object.assign(casters[0]!, { seated: true });
   draw();
-  expect(map).toHaveBeenCalledTimes(2);
   expect(state.drawn).not.toBe(before);
 });

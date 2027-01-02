@@ -77,7 +77,7 @@ function spriteSeatRig(value?: string) {
     scene: { width: 120, height: 120 }, bundle: { sprites: {}, resources: {} }, seatSequence: 0,
     seatsOfSprite: new WeakMap(), seatWaiting: new Map(), seatSprites: new Map(),
     seatArt: new Map(), seatsOfPiece: new Map([[1, {}]]), treeByPiece: new Map(),
-  }) as PaintedMount;
+  }) as unknown as PaintedMount;
   const getData = vi.fn((key: string) => key === value ? 'round' : undefined);
   const sprite = {
     x: 10, y: 10, originX: 0, originY: 0, displayWidth: 5, displayHeight: 5,
