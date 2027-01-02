@@ -217,7 +217,7 @@ it('releases old tinted textures on a placement change or destroy, after their l
   expect(release).toContain('this.dropSeatSkin(name)');
 });
 
-it('reuses ground reads and atlases until the last unit is out, then reads afresh', async () => {
+it('releases ground reads and atlases as soon as the worker is idle', async () => {
   const units = ['first', 'failed', 'last'].map((key, x) => ({ key, x, y: 0, w: 1, h: 1, ground: key }));
   const bake = new SeatBake({ units, sources: [], heather: [] });
   const source: SeatSource = { ...rock, art: 'sheet', sx: 0, sy: 0 };
@@ -234,24 +234,16 @@ it('reuses ground reads and atlases until the last unit is out, then reads afres
   const pictures = () => Promise.all([access.read(units[0]!), access.atlas(source)]);
   try {
     const [read, atlas] = await pictures();
-    bake.finishUnit('first');
-    bake.idle();
-    bake.finishUnit('failed');
-    bake.idle();
     const [keptRead, keptAtlas] = await pictures();
     expect(keptRead).toBe(read);
     expect(keptAtlas).toBe(atlas);
     expect(fetchImage).toHaveBeenCalledTimes(2);
-    bake.finishUnit('last');
     bake.idle();
     expect(reads.size + atlases.size).toBe(0);
     const [freshRead, freshAtlas] = await pictures();
     expect(freshRead).not.toBe(read);
     expect(freshAtlas).not.toBe(atlas);
     expect(fetchImage).toHaveBeenCalledTimes(4);
-    bake.finishUnit('first');
-    bake.idle();
-    expect(reads.size + atlases.size).toBe(0);
   } finally {
     vi.unstubAllGlobals();
   }

@@ -117,7 +117,7 @@ test.each(['failed', 'late'] as const)('a queued ground job starts after a %s pi
   vi.resetModules();
   vi.stubGlobal('self', worker);
   const { SeatBake } = await import('../src/painted-seat-bake');
-  const finished = vi.spyOn(SeatBake.prototype, 'finishUnit');
+  const idle = vi.spyOn(SeatBake.prototype, 'idle');
   await import('../src/grass-bake-worker');
   const send = (data: unknown) => worker.onmessage(new MessageEvent('message', { data }));
   send({ seatLand: { units: [first, second], sources: [], heather: [] } });
@@ -129,7 +129,7 @@ test.each(['failed', 'late'] as const)('a queued ground job starts after a %s pi
   release!();
   await vi.waitFor(() => {
     expect(worker.postMessage.mock.calls.some(([reply]) => Array.isArray(reply.picture))).toBe(true);
-    expect(finished.mock.calls).toEqual(expect.arrayContaining([[first.key], [second.key]]));
+    expect(idle).toHaveBeenCalled();
   });
   expect(queued).toEqual([{ request: 1, started: expect.any(Number) }]);
   const replies = worker.postMessage.mock.calls.map(([reply]) => reply);

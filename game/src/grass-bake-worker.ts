@@ -264,7 +264,6 @@ function skipGround(key: string): void {
   seatedUnits.delete(key);
   void withSeats(async () => {
     seats?.drop(key);
-    seats?.finishUnit(key);
   }).catch(() => undefined);
 }
 
@@ -273,8 +272,6 @@ async function finishGround(unit: SeatUnit): Promise<void> {
     if (!skippedUnits.has(unit.key)) await seatVariants(unit);
   } catch (error) {
     console.warn(`painted: the seat variants of ${unit.key} did not load (${String(error)})`);
-  } finally {
-    seats?.finishUnit(unit.key);
   }
 }
 
@@ -302,7 +299,7 @@ async function patchSeat(id: string, box: SeatBox): Promise<void> {
 }
 
 async function changeSeat(change: Extract<SeatRequest, { seatChange: object }>['seatChange']): Promise<void> {
-  if (!seats) return;
+  if (!seats?.hasChange(change)) return;
   const { id } = change;
   const old = seats.sources.get(id);
   const touched = (source: SeatSource): boolean => [...seatedUnits.values()].some(({ unit }) => meetsSeat(unit, source, SEAT_REACH));
@@ -367,6 +364,7 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
     return;
   }
   if ('seatChange' in data) {
+    if (!seatWaiting && !seats?.hasChange(data.seatChange)) return;
     void withSeats(() => changeSeat(data.seatChange)).catch(() => undefined);
     return;
   }
@@ -385,10 +383,11 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
     const paint = async (): Promise<void> => {
       const unit = input.seatUnit ? seatUnit(input.seatUnit) : undefined;
       self.postMessage({ request, started: performance.timeOrigin + performance.now() } satisfies GrassGroundReply);
-      const picture = await prepareGrassGround(input, true, undefined, unit ? async (source) => {
+      const picture = await prepareGrassGround(input, true, undefined, unit && (!seats?.land.built || seats.needsRepair(unit)) ? async (source) => {
         const bitmap = await createImageBitmap(source);
         const image = await seatImage(bitmap, input.w, input.h);
-        if (seats) await seats.shade(unit, image, unit);
+        if (seats?.land.built) await seats.repair(unit, image);
+        else await seats?.shade(unit, image, unit);
         const ctx = new OffscreenCanvas(input.w, input.h).getContext('2d');
         if (!ctx) throw new Error('no 2d context for seated ground');
         ctx.putImageData(image, 0, 0);

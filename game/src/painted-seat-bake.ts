@@ -33,6 +33,8 @@ export interface SeatLand {
   kinds?: GroundKinds;
   heather: readonly PaintedPlant[];
   sources: readonly SeatSource[];
+  /** Exact footprint rectangles of the seats in the published plates. */
+  built?: Readonly<Record<string, SeatBox>>;
 }
 
 export interface SeatWindFrame {
@@ -43,11 +45,26 @@ export interface SeatWindFrame {
   y: number;
 }
 
+export interface SeatChange {
+  id: string;
+  off: boolean;
+  source?: SeatSource;
+  forget?: boolean;
+}
+
+function sameSource(a: SeatSource, b: SeatSource): boolean {
+  return a.art === b.art && a.kind === b.kind && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+    && a.sx === b.sx && a.sy === b.sy && a.sw === b.sw && a.sh === b.sh && !!a.flip === !!b.flip
+    && a.rest === b.rest && !!a.movable === !!b.movable && a.kitTint === b.kitTint && !!a.keepFrame === !!b.keepFrame
+    && JSON.stringify(a.tintAt) === JSON.stringify(b.tintAt)
+    && JSON.stringify(a.turn) === JSON.stringify(b.turn) && JSON.stringify(a.footLine) === JSON.stringify(b.footLine);
+}
+
 export type SeatRequest =
   | { seatLand: SeatLand }
   | { seatPicture: { request: number; source: string; layer: Blob | ImageBitmap; w: number; h: number; wind?: readonly SeatWindFrame[] } }
   | { seatArt: { art: string; bitmap: ImageBitmap } }
-  | { seatChange: { id: string; off: boolean; source?: SeatSource; forget?: boolean } }
+  | { seatChange: SeatChange }
   | { seatDrop: string }
   | { seatSkip: string };
 
@@ -115,10 +132,24 @@ export interface UnitRead {
   materials?: Uint8Array;
 }
 
-async function readUnit(unit: SeatUnit): Promise<UnitRead> {
+export interface SeatPictures {
+  read(url: string): Promise<ImageData>;
+  plate(unit: SeatUnit): Promise<ImageData>;
+}
+
+const browserPictures: SeatPictures = {
+  read: async (url) => {
+    const bitmap = await seatBitmap(url);
+    return seatImage(bitmap, bitmap.width, bitmap.height);
+  },
+  plate: seatPlate,
+};
+
+async function readUnit(unit: SeatUnit, pictures: SeatPictures): Promise<UnitRead> {
+  const mask = unit.mask ? pictures.read(unit.mask) : undefined;
   const [ground, image] = await Promise.all([
-    seatPlate(unit),
-    unit.mask ? seatBitmap(unit.mask).then((bitmap) => seatImage(bitmap, unit.w, unit.h)).catch(() => undefined) : undefined,
+    pictures.plate(unit),
+    pictures === browserPictures ? mask?.catch(() => undefined) : mask,
   ]);
   if (!image) return { unit, ground };
   return { unit, ground, integral: meadowIntegral(unit, image.data, !!unit.patch) };
@@ -222,34 +253,98 @@ export class SeatBake {
   private readonly silhouettes = new Map<string, ImageData>();
   private readonly bareBoxes = new Map<string, Map<string, ImageData>>();
   private readonly seats = new Map<string, Promise<Seat | undefined>>();
-  /** Neighbouring ground jobs share their reads until the land's first bakes are out. */
-  private readonly firstGround: Set<string>;
+  private readonly changed = new Set<string>();
+  private readonly baseline = new Map<string, SeatSource>();
   private readonly reads = new Map<string, Promise<UnitRead>>();
   private readonly atlases = new Map<string, Promise<ImageData>>();
   private readonly heather: (x: number, y: number) => boolean;
 
-  constructor(readonly land: SeatLand) {
-    this.firstGround = new Set(land.units.map(({ key }) => key));
-    for (const source of land.sources) this.sources.set(source.id, source);
+  constructor(readonly land: SeatLand, private readonly pictures: SeatPictures = browserPictures) {
+    for (const source of land.sources) {
+      this.sources.set(source.id, source);
+      this.baseline.set(source.id, source);
+    }
     this.heather = plantsOf(land.heather);
   }
 
-  finishUnit(key: string): void {
-    this.firstGround.delete(key);
-  }
-
   idle(): void {
-    if (this.firstGround.size) return;
     this.reads.clear();
     this.atlases.clear();
   }
 
-  change({ id, off, source, forget }: { id: string; off: boolean; source?: SeatSource; forget?: boolean }): void {
+  hasChange({ id, off, source, forget }: SeatChange): boolean {
     const old = this.sources.get(id);
-    if (source || forget) this.seats.delete(id);
+    if (forget) return !!old;
+    if (!old) return !!source && !off;
+    return !!old.off !== off || (!!source && !sameSource(old, source));
+  }
+
+  change(change: SeatChange): boolean {
+    if (!this.hasChange(change)) return false;
+    const { id, off, source, forget } = change;
+    const old = this.sources.get(id);
+    this.seats.delete(id);
     if (forget) this.sources.delete(id);
-    else if (source) this.sources.set(id, { ...source, off });
-    else if (old) old.off = off;
+    else if (source ?? old) this.sources.set(id, { ...(source ?? old)!, off });
+    const base = this.baseline.get(id);
+    const next = this.sources.get(id);
+    if ((!base || base.off) && (!next || next.off) || base && next && !!base.off === !!next.off && sameSource(base, next)) {
+      this.changed.delete(id);
+    } else {
+      this.changed.add(id);
+    }
+    return true;
+  }
+
+  /** Restore each changed footprint before applying all seats that overlap it. */
+  async repair(unit: SeatUnit, image: ImageData): Promise<number> {
+    if (!this.land.built || !this.changed.size) return 0;
+    const repairs: SeatBox[] = [];
+    for (const id of this.changed) {
+      const before = this.land.built[id];
+      const source = this.sources.get(id);
+      const after = source && !source.off && meetsSeat(unit, source, SEAT_REACH) ? await this.bounds(source) : undefined;
+      for (const box of [before, after]) {
+        const rect = box && seatOverlap(unit, box);
+        if (!rect) continue;
+        let { x, y, w, h } = rect;
+        for (let i = 0; i < repairs.length;) {
+          const other = repairs[i]!;
+          if (!meetsSeat({ x, y, w, h }, other)) {
+            i++;
+            continue;
+          }
+          const right = Math.max(x + w, other.x + other.w);
+          const bottom = Math.max(y + h, other.y + other.h);
+          x = Math.min(x, other.x);
+          y = Math.min(y, other.y);
+          w = right - x;
+          h = bottom - y;
+          repairs.splice(i, 1);
+          i = 0;
+        }
+        repairs.push({ x, y, w, h });
+      }
+    }
+    for (const rect of repairs) {
+      const bare = await this.bare(unit, rect);
+      await this.shade(rect, bare);
+      for (let row = 0; row < rect.h; row++) {
+        const start = row * rect.w * 4;
+        const target = ((rect.y - unit.y + row) * image.width + rect.x - unit.x) * 4;
+        image.data.set(bare.data.subarray(start, start + rect.w * 4), target);
+      }
+    }
+    return repairs.length;
+  }
+
+  needsRepair(unit: SeatUnit): boolean {
+    for (const id of this.changed) {
+      const before = this.land.built?.[id];
+      const after = this.sources.get(id);
+      if (before && meetsSeat(unit, before) || after && !after.off && meetsSeat(unit, after, SEAT_REACH)) return true;
+    }
+    return false;
   }
 
   art(key: string, image: ImageData): void {
@@ -273,7 +368,7 @@ export class SeatBake {
   private read(u: SeatUnit): Promise<UnitRead> {
     let p = this.reads.get(u.key);
     if (!p) {
-      p = readUnit(u);
+      p = readUnit(u, this.pictures);
       this.reads.set(u.key, p);
     }
     return p;
@@ -284,7 +379,7 @@ export class SeatBake {
     if (!pixels) {
       let pending = this.atlases.get(source.art);
       if (!pending) {
-        pending = seatBitmap(source.art).then((bitmap) => seatImage(bitmap, bitmap.width, bitmap.height));
+        pending = this.pictures.read(source.art);
         this.atlases.set(source.art, pending);
       }
       pixels = await pending;
@@ -312,7 +407,13 @@ export class SeatBake {
     };
     const feet = footprintOfSeat(source, (x, y) => data[pixelAt(x, y) + 3] ?? 0);
     if (!feet.length) return undefined;
-    const reads = await Promise.all(this.land.units.filter((u) => meetsSeat(source, u, SEAT_REACH + 3)).map((u) => this.read(u)));
+    const rows = feet.map(([, row]) => row);
+    const top = Math.min(...rows);
+    const footBox = {
+      x: source.x + feet[0]![0], y: source.y + top,
+      w: feet.at(-1)![0] - feet[0]![0] + 1, h: Math.max(...rows) - top + 1,
+    };
+    const reads = await Promise.all(this.land.units.filter((u) => meetsSeat(footBox, u, SEAT_REACH + 3)).map((u) => this.read(u)));
     const ground = seatGround(this.land, reads, this.heather);
     // Ground-only loose objects already keep their picture. Keep their existing joint and soil profile.
     if (source.movable && source.art.startsWith('sprite:') && !source.kitTint && source.rest !== 'rooted') {
@@ -329,17 +430,20 @@ export class SeatBake {
   private seat(source: SeatSource): Promise<Seat | undefined> {
     let pending = this.seats.get(source.id);
     if (!pending) {
-      pending = this.sourceFoot(source).catch((error: unknown) => {
-        console.warn(`painted: seat ${source.id} could not be read (${String(error)})`);
-        return undefined;
-      });
+      pending = this.sourceFoot(source);
+      if (this.pictures === browserPictures && !this.land.built) pending = pending.catch(() => undefined);
       this.seats.set(source.id, pending);
     }
     return pending;
   }
 
   async shade(box: SeatBox, image: ImageData, unit?: SeatUnit): Promise<void> {
-    const sources = [...this.sources.values()].filter((s) => !s.off && meetsSeat(box, s, SEAT_REACH));
+    const sources = [...this.sources.values()].filter((source) => {
+      if (source.off) return false;
+      if (!this.land.built || this.changed.has(source.id)) return meetsSeat(box, source, SEAT_REACH);
+      const bounds = this.land.built[source.id];
+      return bounds !== undefined && meetsSeat(box, bounds);
+    });
     if (sources.length === 0) return;
     const shade = new Uint8Array(box.w * box.h);
     for (const source of sources) {

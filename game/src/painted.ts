@@ -88,6 +88,7 @@ import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-e
 import { GrassSilence } from './grass-silence';
 import { awaitGrassGround, discardGrassGround, GRASS_BAND_ROWS, grassBandHeight, prepareGrassGround, type GrassGroundInput, type GrassGroundPair, type GrassGroundReply, type GrassGroundRequest, type GrassStage } from './grass-ground';
 import type { SeatLand, SeatReply, SeatRequest, SeatSource, SeatUnit, SeatWindFrame } from './painted-seat-bake';
+import { pieceSeat, seatRest, woodsSeats, type BuiltSeats } from './painted-seat-land';
 import { meetsSeat, seatEligible, unseatedKey, type SeatPose } from './painted-seat';
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
 import { CHUNK as THREAD_CHUNK, setRealGrass, type Patch } from './painted-threads-core';
@@ -277,13 +278,6 @@ export interface Lit {
   waterTwilight?: [number, number, number];
   /** the wind now (the table's `wind`, its season column) */
   wind: Wind;
-}
-
-function seatRest(kind: string): SeatPose['rest'] {
-  if (/^(oak|pine|dead-tree|tree_oak|fig_tree|dead_tree|young_tree)/.test(kind)) return 'rooted';
-  if (/log|branches|rubble/.test(kind)) return 'lying';
-  if (/rock|stone|bush|mushroom/.test(kind)) return 'round';
-  return 'standing';
 }
 
 export interface PaintedObject {
@@ -1459,12 +1453,18 @@ export class PaintedMount {
   /** the ground pictures back with the grass's shade in them, waiting to be laid; and the one being laid */
   private groundBaked: { unit: string; bitmap: ImageBitmap; x?: number; y?: number }[] = [];
   private seatLand?: SeatLand;
+  builtSeats?: BuiltSeats;
+
+  seatFile(file: string): string {
+    return this.builtSeats?.files[file] ?? file;
+  }
   private readonly seatGroundPending = new Set<string>();
   private readonly seatGroundFallback = new Set<string>();
   private readonly seatsOfPiece = new Map<number, SeatSource>();
   private readonly seatsSuppressed = new Set<number>();
   private readonly seatsOfSprite = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { id: string; at?: string; pose?: SpriteSeatPlacement; skin?: string }>();
   private readonly seatArt = new Map<string, Promise<void>>();
+  private readonly seatUpdates = new Set<Promise<void>>();
   private readonly seatSprites = new Map<string, { sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; key: string; frame: string | number; placement: string }>();
   private readonly seatSkins = new Map<string, number>();
   private readonly seatPictures = new Map<number, (pair?: [ImageBitmap, ImageBitmap]) => void>();
@@ -1490,25 +1490,6 @@ export class PaintedMount {
     });
   }
 
-  private pieceSeat(o: PaintedObject, index: number): SeatSource | undefined {
-    const at = this.tiles?.pieces[index];
-    const picture = at && this.tiles!.units[at[0]]?.layers.find((l) => l.name === 'objects');
-    if (!at || !picture) return undefined;
-    const id = pieceOf(this.pictureIds, o.i) ?? `plate:${o.i}`;
-    const cut = CUT_CROWNS[id];
-    const airborne = o.river || !!o.masspart || o.kind === 'terrace' || (!!cut && !cut.boxes);
-    if (!seatEligible({ id, airborne })) return undefined;
-    const rest = restOf(this.rests, this.pictureIds, o.i);
-    const footLine = heightOf(this.heights, this.pictureIds, o.i)?.foot_line;
-    const kind = this.rests?.hearth?.pieces.includes(id) ? 'hearth' : o.kind;
-    return {
-      id, kind, x: o.x0, y: o.y0, w: o.w, h: o.h, art: this.seatUrl(picture.file), sx: at[1], sy: at[2],
-      rest: rest !== 'standing' ? rest : seatRest(kind),
-      footLine: footLine?.length ? footLine : undefined,
-      off: this.isCleared(o.i) || !this.standsWhole(o.i) || !hearthAlpha(this.rests, this.pictureIds, o.i, this.fireStands),
-    };
-  }
-
   private initSeats(): void {
     this.seatsEnabled = !!this.tiles && !this.bakeFailed && !this.hold.has('noseat') && !this.hold.has('noshadeworker')
       && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined';
@@ -1516,7 +1497,7 @@ export class PaintedMount {
     this.seatsOfPiece.clear();
     this.seatsSuppressed.clear();
     for (const [i, o] of this.scene.objects.entries()) {
-      const s = this.pieceSeat(o, i);
+      const s = pieceSeat(o, i, this.tiles!, this.pictureIds, this.rests, this.heights);
       if (s) this.seatsOfPiece.set(o.i, s);
       else {
         const id = pieceOf(this.pictureIds, o.i);
@@ -1531,44 +1512,25 @@ export class PaintedMount {
       ...[...this.paintedTrees.values()].flatMap((tree) => tree.parts.map((p) => pieceOf(this.pictureIds, p.i))),
     ]);
     for (const source of sources) source.movable = movable.has(source.id);
-    if (woods) {
-      const placed = [...woods.trees, ...(woods.stones ?? [])];
-      const slots = placed.map(({ sx: x, sy: y, w, h }) => ({ x, y, w, h }));
-      const claimed = new Set<string>();
-      let bottom = woods.sheet.h;
-      for (const t of placed) {
-        const key = `${t.sx},${t.sy}`;
-        let tintAt: SeatSource['tintAt'];
-        if (claimed.has(key)) {
-          // Shared art may rest on different ground. Place a private copy in a free atlas slot.
-          const xs = [0, ...slots.map((s) => s.x + s.w)].filter((x) => x + t.w <= woods.sheet.w);
-          const ys = [0, ...slots.map((s) => s.y + s.h)].filter((y) => y + t.h <= bottom);
-          const y = ys.find((y) => xs.some((x) => !slots.some((s) => meetsSeat(s, { x, y, w: t.w, h: t.h }))));
-          const x = y === undefined ? 0 : xs.find((x) => !slots.some((s) => meetsSeat(s, { x, y, w: t.w, h: t.h })))!;
-          tintAt = [x, y ?? bottom];
-          slots.push({ x, y: tintAt[1], w: t.w, h: t.h });
-          bottom = Math.max(bottom, tintAt[1] + t.h);
-        }
-        claimed.add(key);
-        sources.push({
-          id: `woods:${t.id}`, kind: 'age' in t ? 'oak' : 'rock',
-          x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h,
-          art: this.seatUrl('woods.png'), sx: t.sx, sy: t.sy, tintAt,
-          rest: 'age' in t ? 'rooted' : 'round', off: this.cleared.has(t.id), movable: movable.has(t.id),
-        });
-      }
-    }
+    if (woods) sources.push(...woodsSeats(woods));
+    for (const source of sources) source.art = this.seatUrl(source.art);
     const units = this.groundUnits();
-    this.seatLand = { units, kinds: this.ground, sources, heather: this.plantList.filter((p) => p.class_ === 'heather') };
+    this.seatLand = { units, kinds: this.ground, sources, heather: this.plantList.filter((p) => p.class_ === 'heather'), built: this.builtSeats?.bounds };
     try {
       this.grassWorker().postMessage({ seatLand: this.seatLand } satisfies SeatRequest);
+      for (const [piece, source] of this.seatsOfPiece) {
+        this.seatVisible(source, !this.isCleared(piece) && this.standsWhole(piece) && !!hearthAlpha(this.rests, this.pictureIds, piece, this.fireStands));
+      }
+      for (const source of sources) {
+        if (source.id.startsWith('woods:')) this.seatVisible(source, !this.cleared.has(source.id.slice(6)));
+      }
     } catch (error) {
       this.bakeEnded(error);
     }
   }
 
   private seatVisible(source: SeatSource, on: boolean): void {
-    if (source.off === !on) return;
+    if (!!source.off === !on) return;
     source.off = !on;
     this.bakeWorker?.postMessage({ seatChange: { id: source.id, off: !on } } satisfies SeatRequest);
   }
@@ -1680,7 +1642,7 @@ export class PaintedMount {
       });
       this.seatArt.set(art, loaded);
     }
-    void loaded.then(() => {
+    const update = loaded.then(() => {
       if (entry.at !== at || worker !== this.bakeWorker) return;
       if (source.kitTint && !source.keepFrame) this.seatSprites.set(id, { sprite, key, frame: frame.name, placement: at });
       worker.postMessage({ seatChange: { id, off: false, source } } satisfies SeatRequest);
@@ -1689,6 +1651,8 @@ export class PaintedMount {
       this.seatArt.delete(art);
       console.warn(`painted: a seat could not read ${sprite.texture?.key} (${String(error)})`);
     });
+    this.seatUpdates.add(update);
+    void update.finally(() => this.seatUpdates.delete(update));
   }
 
   private seatVariant({ id, placement, skin, pair }: Extract<SeatReply, { seatVariant: object }>['seatVariant']): void {
@@ -2279,9 +2243,24 @@ export class PaintedMount {
       for (const { sx, sy, w, h, tintAt } of copies) ctx.drawImage(base, sx, sy, w, h, tintAt![0], tintAt![1], w, h);
       return canvas;
     };
+    const positions = new Map(copies.map(({ id, tintAt }) => [id.slice(6), tintAt!]));
+    const place = <T extends { id: string; sx: number; sy: number }>(piece: T): T => {
+      const at = positions.get(piece.id);
+      return at ? { ...piece, sx: at[0], sy: at[1] } : piece;
+    };
+    const { data, normal } = woods;
+    const seated = (sheet: HTMLCanvasElement): void => {
+      this.seatedWoods = {
+        data: { ...data, sheet: { w: sheet.width, h: sheet.height }, trees: data.trees.map(place), stones: data.stones?.map(place) },
+        sheet, normal: normal && spread(normal),
+      };
+    };
+    if (this.builtSeats?.files['woods.png']) {
+      seated(woods.sheet);
+      return;
+    }
     let ready = false;
-    void Promise.resolve().then(() => createImageBitmap(spread(woods.sheet)))
-      .then((b) => this.seatPicture(this.seatUrl('woods.png'), b, b.width, b.height)).then((pair) => {
+    void createImageBitmap(spread(woods.sheet)).then((b) => this.seatPicture(this.seatUrl('woods.png'), b, b.width, b.height)).then((pair) => {
       if (!pair) return;
       const [flipped, plain] = pair;
       flipped.close();
@@ -2291,19 +2270,7 @@ export class PaintedMount {
       const ctx = canvas.getContext('2d');
       ctx?.drawImage(plain, 0, 0);
       plain.close();
-      if (ctx) {
-        const positions = new Map(copies.map(({ id, tintAt }) => [id.slice(6), tintAt!]));
-        const place = <T extends { id: string; sx: number; sy: number }>(piece: T): T => {
-          const at = positions.get(piece.id);
-          return at ? { ...piece, sx: at[0], sy: at[1] } : piece;
-        };
-        const { data, normal } = woods;
-        this.seatedWoods = {
-          data: { ...data, sheet: { w: canvas.width, h: canvas.height }, trees: data.trees.map(place), stones: data.stones?.map(place) },
-          sheet: canvas,
-          normal: normal && spread(normal),
-        };
-      }
+      if (ctx) seated(canvas);
     }).catch((error: unknown) => console.warn(`painted: the woods kept their own colours (${String(error)})`)).finally(() => { ready = true; });
     while (!ready) yield;
   }
@@ -2550,7 +2517,8 @@ export class PaintedMount {
       {
         fetch: (url) => {
           const key = this.earlyKeyOf(url);
-          return key && early.has(key) ? early.get(key)! : BROWSER_EARLY.fetch(url);
+          const file = url.slice(this.base.length + 1);
+          return key && early.has(key) ? early.get(key)! : BROWSER_EARLY.fetch(`${this.base}/${this.seatFile(file)}`);
         },
         // an ImageBitmap, made off the main thread: the texture upload of a decoded <img> copied it again on the main thread (17 to 46 ms a layer, twice per texture, on this laptop's GPU),
         // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44). Decoded both ways (decodeLayer): the flipped one is what the texture is uploaded from, the
@@ -4845,8 +4813,8 @@ export class PaintedMount {
         const seat = this.seatsOfPiece.get(i);
         return seat ? [{ id: seat.id, lean, k, x, y }] : [];
       });
-      BROWSER_EARLY.fetch(`${this.base}/${sh.c}`).then(async (blob) => {
-        const painted = wind.length ? await this.seatPicture(this.seatUrl(sh.c), blob, sh.w, sh.h, wind) : undefined;
+      BROWSER_EARLY.fetch(`${this.base}/${this.seatFile(sh.c)}`).then(async (blob) => {
+        const painted = this.seatFile(sh.c) === sh.c && wind.length ? await this.seatPicture(this.seatUrl(sh.c), blob, sh.w, sh.h, wind) : undefined;
         return painted ?? Promise.all([createImageBitmap(blob, { imageOrientation: 'flipY' }), createImageBitmap(blob)]);
       }).then(([flipped, normal]) => { pics.set(sh.c, flipped); plain.set(sh.c, normal); }, () => { failed = true; }).finally(() => { done(); done(); });
     }
@@ -5062,10 +5030,10 @@ export class PaintedMount {
 
   private async grassGround(base: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<GrassGroundPair> {
     const normal = layer.name === 'ground-n';
-    const files = await Promise.allSettled([this.realGrassBlob(unit, 'ground'), this.realGrassBlob(unit, 'grass')]);
+    const files = await Promise.allSettled([this.builtSeats?.files[layer.file] ? undefined : this.realGrassBlob(unit, 'ground'), this.realGrassBlob(unit, 'grass')]);
     const mask = files[1]?.status === 'fulfilled' ? files[1].value : undefined;
-    const patch = mask && files[0]?.status === 'fulfilled' ? files[0].value : undefined;
-    const seatUnit = !normal && this.seatLand && !this.bakeFailed ? layerKey(unit, 'ground') : undefined;
+    const patch = !this.builtSeats?.files[layer.file] && mask && files[0]?.status === 'fulfilled' ? files[0].value : undefined;
+    const seatUnit = !normal && this.seatLand ? layerKey(unit, 'ground') : undefined;
     return this.groundPicture({ base, patch, mask, w: layer.w, h: layer.h, normal, readMask: !normal, bands: !this.hold.has('nobands'), seatUnit }, unit);
   }
 
@@ -5079,13 +5047,15 @@ export class PaintedMount {
   private async groundPicture(input: GrassGroundInput, unit: StreamUnitMeta): Promise<GrassGroundPair> {
     const { base } = input;
     const seatUnit = input.seatUnit && !this.seatGroundFallback.has(input.seatUnit) ? input.seatUnit : undefined;
+    const alreadyFellBack = !!input.seatUnit && !seatUnit && !!this.builtSeats;
     if (seatUnit) this.seatGroundPending.add(seatUnit);
     const slice: GrassStage = (work) => new Promise((resolve, reject) => requestAnimationFrame(() => {
       try { void Promise.resolve(timed('ground.fallback', work)).then(resolve, reject); } catch (error) { reject(error); }
     }));
-    if (!this.bakeFailed && base instanceof Blob && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && !this.hold.has('noshadeworker')) {
+    if (!alreadyFellBack && !this.bakeFailed && base instanceof Blob && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && !this.hold.has('noshadeworker')) {
       try {
         const worker = this.grassWorker();
+        if (seatUnit) await Promise.all(this.seatUpdates);
         const picture = await new Promise<GrassGroundPair | null>((resolve) => {
           const request = ++this.seatSequence;
           this.groundReply = awaitGrassGround(request, GRASS_SILENCE_S * 1000, (picture) => {
@@ -5107,6 +5077,12 @@ export class PaintedMount {
       }
     }
     if (seatUnit) this.skipGroundSeats(seatUnit);
+    if (input.seatUnit && this.builtSeats) {
+      const layer = unit.layers.find((l) => l.name === 'ground')!;
+      const bare = await BROWSER_EARLY.fetch(`${this.base}/${layer.file}`);
+      const patch = this.realGrass && input.mask ? await this.realGrassBlob(unit, 'ground').catch(() => undefined) : undefined;
+      input = { ...input, base: bare, patch };
+    }
     try {
       return await prepareGrassGround(input, false, slice);
     } catch (error) {
@@ -5119,6 +5095,7 @@ export class PaintedMount {
   private async decodeUnit(b: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<GrassGroundPair> {
     const { cutsLoad, tiles } = this;
     const pair = (src: ImageBitmapSource): Promise<[ImageBitmap, ImageBitmap]> => decodeLayer(src, layer, (from, x, y, w, h, o) => createImageBitmap(from, x, y, w, h, o));
+    if (this.builtSeats?.files[layer.file] && layer.name === 'objects') return pair(b);
     if (this.realGrass && (layer.name === 'ground' || layer.name === 'ground-n')) return this.grassGround(b, layer, unit);
     if (layer.name === 'ground' && this.seatLand && !this.bakeFailed) {
       const index = tiles!.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy);
@@ -9001,7 +8978,7 @@ function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string): { k
   const out: { key: string; url: string }[] = [];
   for (const name of ['ground', 'walls', 'objects']) for (const u of near) {
     const l = u.layers.find((x) => x.name === name);
-    if (l) out.push({ key: layerKey(u, name), url: `${base}/${l.file}` });
+    if (l) out.push({ key: layerKey(u, name), url: `${base}/${mount.seatFile(l.file)}` });
   }
   return out;
 }
@@ -9057,11 +9034,17 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const emitters = lampFile('emitters.json');
   const openings = lampFile('openings.json');
   const blades = readBlades(base, 'grass', q.has('noblades'));
-  const woods = readWoods(base, q.has('nowoods'));
+  const hold = new Set((q.get('hold') ?? '').split(',').filter(Boolean));
+  const builtSeats = import.meta.env.PROD && id === 'valley-v1' && realGrassIn(search) && !q.has('noblades') && !q.has('nowoods') && !q.has('nocuts')
+    && !['noseat', 'noshadeworker', 'noblades', 'nothreads'].some((key) => hold.has(key))
+    && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined'
+    ? sideFile<BuiltSeats>('seats/index.json', 'seats are made in the ground worker') : Promise.resolve(undefined);
+  const woods = Promise.all([builtSeats, blades]).then(([seats, sown]) =>
+    readWoods(base, q.has('nowoods'), sown ? seats?.files['woods.png'] : undefined));
   const cuts = readCuts(base, q.has('nocuts'));
   const [scene, means] = await Promise.all([read<PaintedScene>('scene.json'), read<[number, number, number]>('water.json')]);
   const tiles = scene.tiles?.format === 1 ? scene.tiles : undefined;
-  const mount = new PaintedMount(raw, scene, base, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles, await pieces, await trees);
+  const mount = new PaintedMount(raw, scene, base, hold, means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles, await pieces, await trees);
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
@@ -9084,6 +9067,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   setRealGrass(mount.realGrass);
   mount.grassWave = trial.wave;
   mount.setBlades(sown);
+  mount.builtSeats = mount.realGrass ? await builtSeats : undefined;
   mount.setWoods(await woods);
   mount.cutsLoad = await cuts;
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));

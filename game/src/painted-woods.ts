@@ -110,21 +110,21 @@ export function shadeBoxAt(footX: number, footY: number, width: number, sun: Cro
  * The woods of a land, or undefined for a land that has none (the file is absent) or when the page asks for the plain land (`nowoods`). A land whose `woods.json` is there
  * but whose sheet is not has none either: it draws as it did.
  */
-export async function readWoods(base: string, off = false): Promise<WoodsLoad | undefined> {
+export async function readWoods(base: string, off = false, colour = 'woods.png'): Promise<WoodsLoad | undefined> {
   if (off) return undefined;
   const lost = (why: string): undefined => void console.warn(`painted: the woods did not load, the land has no trees of its own (${why})`);
   try {
     const res = await fetch(`${base}/woods.json`);
     if (!res.ok) return res.status === 404 ? undefined : lost(`woods.json answered ${res.status}`);
     const data = (await res.json()) as WoodsData;
-    const png = await fetch(`${base}/woods.png`);
+    const png = await fetch(`${base}/${colour}`);
     if (!png.ok) return lost(`woods.png answered ${png.status}`);
     const sheet = await canvasOf(await png.blob());
     // its normal map, when there is one: without it the trees stand as they did
     const normal = await fetch(`${base}/woods_n.png`)
       .then(async (nrm) => (nrm.ok ? canvasOf(await nrm.blob()) : undefined))
       .catch(() => undefined);
-    return { data, sheet, normal: normal && normal.width === sheet.width && normal.height === sheet.height ? normal : undefined };
+    return { data, sheet, normal: normal && normal.width === data.sheet.w && normal.height === data.sheet.h ? normal : undefined };
   } catch (e) {
     return lost(String(e));
   }
