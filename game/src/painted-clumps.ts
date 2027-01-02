@@ -31,6 +31,57 @@ export const CLUMP_LAG: readonly [number, number] = [0.25, 0.6];
 /** how many clumps a bush of this width has (1 = whole: it keeps today's single sheared copy) */
 export const clumpCountOf = (w: number): 1 | 2 | 3 => (w < CLUMPS2 ? 1 : w < CLUMPS3 ? 2 : 3);
 
+/** a small tree's crown sways in clumps too: pieces of these sides (art px), leaves for `leaf` of the whole and of the top quarter, over a trunk of at least `hold` and at most `bare` of the height */
+export const CROWN = { from: 40, to: 110, leaf: 0.7, hold: 0.25, bare: 0.5 } as const;
+
+/** whether a pixel is leaf green */
+function isGreen(rgba: Uint8ClampedArray, p: number): boolean {
+  const r = rgba[p]!;
+  const g = rgba[p + 1]!;
+  const b = rgba[p + 2]!;
+  return g > b && g >= r && (r > b || (b - r) * 6 <= (g - r) * 5);
+}
+
+/**
+ * The share of a small tree's height that stands, its trunk and what lies beside it: up to the lowest rows where the leaves are about half as wide as the crown. Undefined where the piece is
+ * no crown on a trunk (a stump, a barrel in the leaves, a strip of wood's edge): it keeps its baked lean.
+ */
+export function crownHold(rgba: Uint8ClampedArray, w: number, h: number): number | undefined {
+  if (w < CLUMPS2 || h < CROWN.from || w > CROWN.to || h > CROWN.to) return undefined;
+  const { top, foot } = rowsOf(rgba, w, h);
+  if (foot <= top) return undefined;
+  const leaves = new Int32Array(h);
+  const high = top + Math.floor((foot - top + 1) / 4);
+  let all = 0;
+  let green = 0;
+  let allHigh = 0;
+  let greenHigh = 0;
+  for (let r = top; r <= foot; r++) {
+    let n = 0;
+    for (let c = 0; c < w; c++) {
+      const p = (r * w + c) * 4;
+      if (rgba[p + 3]! < 128) continue;
+      n++;
+      if (isGreen(rgba, p)) leaves[r]!++;
+    }
+    all += n;
+    green += leaves[r]!;
+    if (r < high) {
+      allHigh += n;
+      greenHigh += leaves[r]!;
+    }
+  }
+  if (green < CROWN.leaf * all || greenHigh < CROWN.leaf * allHigh) return undefined;
+  // three rows together, so one thin row is no gap
+  const wide = (r: number): number => (leaves[r - 1] ?? 0) + leaves[r]! + (leaves[r + 1] ?? 0);
+  let most = 0;
+  for (let r = top; r <= foot; r++) most = Math.max(most, wide(r));
+  let low = foot;
+  while (low > top && wide(low) < 0.45 * most) low--;
+  const hold = (foot - low) / (foot - top);
+  return hold > CROWN.bare ? undefined : Math.max(CROWN.hold, hold);
+}
+
 /** whether a piece is leaves (green) or heather (pink): the kinds of bush that get clumps; roots, stumps and brown heather stay whole */
 export function isLeafy(rgba: Uint8ClampedArray, w: number, h: number): boolean {
   let n = 0;

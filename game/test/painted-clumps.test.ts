@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { CLUMP_LEAN, clumpCountOf, clumpLag, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, cutClumps, isLeafy, rippleWeight, shiftWeight, CLUMP_LAG } from '../src/painted-clumps.js';
+import { CLUMP_LEAN, clumpCountOf, clumpLag, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, CROWN, crownHold, cutClumps, isLeafy, rippleWeight, shiftWeight, CLUMP_LAG } from '../src/painted-clumps.js';
 import { WindField } from '../src/wind-field';
 
 /** Issue #1310: a leafy bush is cut into clumps that sway apart, with no gap and no change at rest. */
@@ -51,6 +51,35 @@ describe('the cut', () => {
     for (let p = 0; p < w * h; p++) if (cut.own[p]! >= 0) sizes[cut.own[p]!]!++;
     for (const s of sizes) expect(s).toBeGreaterThan(40);
     expect(Array.from(cutClumps(c, w, h, 3).own)).toEqual(Array.from(cut.own));
+  });
+});
+
+describe("a small oak's trunk stands", () => {
+  /** a round crown over a trunk, `trunk` of the height; `top` paints the crown's upper third instead of leaves */
+  const tree = (w: number, h: number, trunk: number, top?: readonly number[]): Uint8ClampedArray => {
+    const c = new Uint8ClampedArray(w * h * 4);
+    const crown = Math.round(h * (1 - trunk));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const leaf = ((x - w / 2) / (w / 2)) ** 2 + ((y - crown / 2) / (crown / 2)) ** 2 < 1;
+      if (leaf) c.set(top && y < h / 3 ? [...top, 255] : [70, 140, 40, 255], (y * w + x) * 4);
+      else if (y >= crown * 0.8 && Math.abs(x - w / 2) < w * 0.08) c.set([110, 70, 30, 255], (y * w + x) * 4);
+    }
+    return c;
+  };
+  test('a longer trunk holds more, never under a quarter of the height', () => {
+    const short = crownHold(tree(70, 80, 0.1), 70, 80)!;
+    const long = crownHold(tree(70, 80, 0.35), 70, 80)!;
+    expect(short).toBe(CROWN.hold);
+    expect(long).toBeGreaterThan(0.33);
+    expect(long).toBeLessThanOrEqual(CROWN.bare);
+  });
+  test('a stump, a thing among the leaves, a tree too small or too large keep their baked lean', () => {
+    const brown = tree(70, 80, 0.3).map((v, p) => (p % 4 === 3 ? v : [110, 70, 30][p % 4]!));
+    expect(crownHold(new Uint8ClampedArray(brown), 70, 80)).toBeUndefined();
+    expect(crownHold(tree(70, 80, 0.2, [130, 90, 60]), 70, 80)).toBeUndefined();
+    expect(crownHold(tree(30, 30, 0.2), 30, 30)).toBeUndefined();
+    expect(crownHold(tree(100, 130, 0.2), 100, 130)).toBeUndefined();
+    expect(crownHold(new Uint8ClampedArray(70 * 80 * 4), 70, 80)).toBeUndefined();
   });
 });
 

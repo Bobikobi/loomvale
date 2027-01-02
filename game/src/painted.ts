@@ -135,7 +135,7 @@ import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, crownHold, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
@@ -4260,7 +4260,7 @@ export class PaintedMount {
   }
 
   /**
-   * A unit's leafy bushes as meshes (track #1310): each wide enough bush is cut from its own painted pixels into 2 or 3 leaf clumps, the clumps of all of them are laid as strips in one sheet
+   * A unit's leafy bushes and small oaks as meshes (track #1310): each wide enough bush is cut from its own painted pixels into 2 or 3 leaf clumps, the clumps of all of them are laid as strips in one sheet
    * a unit, and each bush gets a mesh whose rows lean by its clumps' own lean (painted-clump-mesh.ts). The sprite stays as it is, on the wind sheet at its drawn frame, for everything that
    * reads it; it is kept off the camera while the mesh shows. Nothing is made under the canvas renderer (Mesh2D has no canvas draw): there the bush leans as one sprite, as with `hold=noclumps`.
    */
@@ -4270,7 +4270,7 @@ export class PaintedMount {
     const tiles = this.tiles!;
     const textures = this.world.textures;
     // Pieces joined to a tree keep the sprite that grows and falls with its trunk.
-    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.mesh && !this.treeByPiece.has(l.o.i) &&
+    const want = this.leaners.filter((l) => !l.cover && (l.o.kind === 'bush' || l.o.kind === 'oak') && !l.mesh && !this.treeByPiece.has(l.o.i) &&
       tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
     if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
     const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {
@@ -4284,16 +4284,23 @@ export class PaintedMount {
     };
     const bushes: ClumpBush[] = [];
     const owner: Leaner[] = [];
+    const holds: (number | undefined)[] = [];
     for (const l of want) {
       yield;
       if (!this.windDone.has(wk) || !textures.exists(ck) || !textures.exists(nk)) return;
       const at = tiles.pieces[this.scene.objects.indexOf(l.o)]!;
       const colour = read(ck, at[1]!, at[2]!, l.o.w, l.o.h);
-      if (!isLeafy(colour, l.o.w, l.o.h)) continue;
+      const hold = l.o.kind === 'oak' ? crownHold(colour, l.o.w, l.o.h) : undefined;
+      if (l.o.kind === 'oak' ? hold === undefined : !isLeafy(colour, l.o.w, l.o.h)) continue;
+      // a crown is larger than a bush: its cut is a step of its own
+      if (hold !== undefined) yield;
       const cut = cutClumps(colour, l.o.w, l.o.h, clumpCountOf(l.o.w));
       if (cut.n < 2) continue;
+      if (hold !== undefined) yield;
+      if (!this.windDone.has(wk) || !textures.exists(nk)) return;
       bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks: clumpMasks(cut, l.o.w, l.o.h, CLUMP_BLEED) });
       owner.push(l);
+      holds.push(hold);
     }
     if (!bushes.length) return;
     const WIDE = 2048;
@@ -4329,7 +4336,7 @@ export class PaintedMount {
     const cam = w.cameras.main;
     for (const [b, bush] of bushes.entries()) {
       const l = owner[b]!;
-      const g = meshGeometry(bush, at[b]!, WIDE, high);
+      const g = meshGeometry(bush, at[b]!, WIDE, high, holds[b]);
       const mesh = new Phaser.GameObjects.Mesh2D(w, l.spr.x, l.spr.y, key, g.vertices, [], false);
       mesh.indicesOrdered = g.indices;
       mesh.useOrderedIndices = true;
@@ -4345,7 +4352,7 @@ export class PaintedMount {
       m.setReach(inReach(l.box, cam.worldView));
       l.mesh = m;
       l.clump = { n: bush.masks.length };
-      if (enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
+      if (l.o.kind === 'bush' && enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
       this.meshes.set(l.spr, m);
       // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
       l.spr.setFrame(`${l.o.i}:0`);
