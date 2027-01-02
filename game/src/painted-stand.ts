@@ -317,6 +317,13 @@ export function lightRows(st: PieceStand | undefined, foot: number, w: number, h
   }
 }
 
+/** The rows of a part of a tree that stands at `size` of its full height (it grows again after it was felled): the part hangs that much nearer its tree's foot. */
+export function grownRows(rows: LightRows, size: number): LightRows {
+  const at = (row: number): number => Math.round(row * size);
+  const near = (r: RowReach): RowReach => ({ ...r, g0: at(r.g0), g1: at(r.g1) });
+  return { ...rows, d: rows.d.map(at), all: near(rows.all), reach: rows.reach.map(near), ...(rows.whole !== undefined && { whole: at(rows.whole) }) };
+}
+
 /**
  * The drawn pixels of a piece that may cover somebody, as few rectangles as a greedy sweep finds, each of one ground row: every drawn pixel with a ground row lies in
  * exactly one, and no rectangle holds a drawn pixel of another row or of baked ground. An undrawn pixel may lie in any (it shows nothing), so neighbours that share a

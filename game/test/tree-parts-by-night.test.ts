@@ -83,6 +83,24 @@ describe('a tree of several pieces under a torch', () => {
     expect(oneLevel({ rows: yard })).toBe(false);
   });
 
+  // a felled tree grows again small, its parts drawn at that size about the trunk's foot: at four tenths the leaves hang 33 art px over it, not 82
+  test('the leaves of a tree that grows again are lit from its foot at the size it has', () => {
+    const k = objects.findIndex((q) => q.i === 240);
+    const full = { rows: mount.lightRowsOf(k)! };
+    const grown = new Map<unknown, { size: number }>();
+    const land = Object.assign(Object.create(mount as object) as object, { pieceMapsOf: new Map([[k, full]]), alteredTrees: grown }) as unknown as { pieceMaps(i: number, budget: { left: number }): { rows: LightRows } };
+    const now = (): LightRows => land.pieceMaps(k, { left: 0 }).rows;
+    expect(now()).toBe(full.rows);
+    const tree = trees.find((t) => t.parts.some((o) => o.i === 240))!;
+    grown.set(tree, { size: 0.4 });
+    const small = now();
+    expect([small.whole, small.all.g1, new Set(small.d)]).toEqual([33, 33, new Set([33])]);
+    // kept while the row stays, and the full rows again once the tree is whole
+    expect(now()).toBe(small);
+    grown.clear();
+    expect(now()).toBe(full.rows);
+  });
+
   test('so are the leaves of the two other trees the trees file joins', () => {
     expect([feet(133), feet(227)]).toEqual([[565], [781]]);
   });
