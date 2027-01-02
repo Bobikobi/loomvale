@@ -801,6 +801,36 @@ void main () {
 }`;
 
 
+/** What `layClumps` takes of a piece: its name in the sway (each has its own small beat), its size, its sprite, whether it is a crown on a trunk or a bush, and its pixels when asked. */
+interface ClumpPiece {
+  i: number;
+  w: number;
+  h: number;
+  spr: Phaser.GameObjects.Sprite;
+  crown: boolean;
+  colour: () => Uint8ClampedArray;
+  normal: () => Uint8ClampedArray;
+}
+
+/** A piece that got its mesh: which of the pieces given (`of`), its cut, and the share of its height that stands (a crown's). */
+interface ClumpLaid {
+  of: number;
+  bush: ClumpBush;
+  hold: number | undefined;
+  mesh: BushMesh;
+}
+
+/** The pixels of a part of a texture's own picture. */
+function readPixels(textures: Phaser.Textures.TextureManager, key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('no 2d context');
+  ctx.drawImage(textures.get(key).getSourceImage() as CanvasImageSource, sx, sy, w, h, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h).data;
+}
+
 interface Leaner {
   o: PaintedObject;
   spr: Phaser.GameObjects.Sprite;
@@ -4720,47 +4750,57 @@ export class PaintedMount {
     const want = this.leaners.filter((l) => !l.cover && (l.o.kind === 'bush' || l.o.kind === 'oak') && !l.mesh && !this.treeByPiece.has(l.o.i) &&
       tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
     if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
-    const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      if (!ctx) throw new Error('no 2d context');
-      ctx.drawImage(textures.get(key).getSourceImage() as CanvasImageSource, sx, sy, w, h, 0, 0, w, h);
-      return ctx.getImageData(0, 0, w, h).data;
-    };
-    const bushes: ClumpBush[] = [];
-    const owner: Leaner[] = [];
-    const holds: (number | undefined)[] = [];
-    for (const l of want) {
+    const at = (l: Leaner): readonly number[] => tiles.pieces[this.scene.objects.indexOf(l.o)]!;
+    const laid = yield* this.layClumps(`painted:clumpmesh@${wk}`, want.map((l) => ({
+      i: l.o.i, w: l.o.w, h: l.o.h, spr: l.spr, crown: l.o.kind === 'oak',
+      colour: () => readPixels(textures, ck, at(l)[1]!, at(l)[2]!, l.o.w, l.o.h), normal: () => readPixels(textures, nk, at(l)[1]!, at(l)[2]!, l.o.w, l.o.h),
+    })), () => this.windDone.has(wk), () => textures.exists(ck) && textures.exists(nk));
+    for (const { of, bush, hold, mesh } of laid) {
+      const l = want[of]!;
+      mesh.setReach(inReach(l.box, this.world.cameras.main.worldView));
+      l.mesh = mesh;
+      l.clump = { n: bush.masks.length, lean: hold === undefined ? CLUMP_LEAN : CROWN.lean };
+      if (l.o.kind === 'bush' && enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
+      // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
+      l.spr.setFrame(`${l.o.i}:0`);
+      l.shown = 0;
+    }
+  }
+
+  /**
+   * Cuts pieces into clumps, lays them in one sheet `key` and makes each its mesh in its sprite's place, out of reach until the caller says so: the one way a bush, a painting's oak or a tree of the
+   * woods comes to sway. A piece that is no bush and no crown, or has one clump, gets none. Every piece is a step of its own. `alive` is asked after each step (gone: nothing is left behind), and
+   * `readable` before a piece's pixels are read.
+   */
+  private *layClumps(key: string, pieces: readonly ClumpPiece[], alive: () => boolean, readable: () => boolean): Generator<void, ClumpLaid[], void> {
+    const textures = this.world.textures;
+    const cuts: { of: number; bush: ClumpBush; hold: number | undefined }[] = [];
+    for (const [of, p] of pieces.entries()) {
       yield;
-      if (!this.windDone.has(wk) || !textures.exists(ck) || !textures.exists(nk)) return;
-      const at = tiles.pieces[this.scene.objects.indexOf(l.o)]!;
-      const colour = read(ck, at[1]!, at[2]!, l.o.w, l.o.h);
-      const hold = l.o.kind === 'oak' ? crownHold(colour, l.o.w, l.o.h) : undefined;
-      if (l.o.kind === 'oak' ? hold === undefined : !isLeafy(colour, l.o.w, l.o.h)) continue;
+      if (!alive() || !readable()) return [];
+      const colour = p.colour();
+      const hold = p.crown ? crownHold(colour, p.w, p.h) : undefined;
+      if (p.crown ? hold === undefined : !isLeafy(colour, p.w, p.h)) continue;
       // a crown is larger than a bush: its cut is a step of its own
       if (hold !== undefined) yield;
-      const cut = cutClumps(colour, l.o.w, l.o.h, clumpCountOf(l.o.w));
+      const cut = cutClumps(colour, p.w, p.h, clumpCountOf(p.w));
       if (cut.n < 2) continue;
       if (hold !== undefined) yield;
-      if (!this.windDone.has(wk) || !textures.exists(nk)) return;
-      const masks = clumpMasks(cut, l.o.w, l.o.h, bleedOf(hold === undefined ? CLUMP_LEAN : CROWN.lean));
-      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks, cells: clumpCells(masks, l.o.w, l.o.h) });
-      owner.push(l);
-      holds.push(hold);
+      if (!alive() || !readable()) return [];
+      const masks = clumpMasks(cut, p.w, p.h, bleedOf(hold === undefined ? CLUMP_LEAN : CROWN.lean));
+      cuts.push({ of, hold, bush: { i: p.i, w: p.w, h: p.h, colour, normal: p.normal(), masks, cells: clumpCells(masks, p.w, p.h) } });
     }
-    if (!bushes.length) return;
-    const { at, wide, high } = layoutMesh(bushes);
-    if (high > MESH_SHEET_MAX) return;
+    if (!cuts.length) return [];
+    const { at, wide, high } = layoutMesh(cuts.map((c) => c.bush));
+    if (high > MESH_SHEET_MAX) return [];
     const outC = new Uint8ClampedArray(wide * high * 4);
     const outN = blankRelief(wide, high);
-    for (const [b, bush] of bushes.entries()) {
+    for (const [b, { bush }] of cuts.entries()) {
       paintMesh(bush, at[b]!, outC, outN, wide);
       if (b % 6 === 5) yield;
     }
     yield;
-    if (!this.windDone.has(wk)) return;
+    if (!alive()) return [];
     const canvasOf = (data: Uint8ClampedArray): HTMLCanvasElement => {
       const c = document.createElement('canvas');
       c.width = wide;
@@ -4768,43 +4808,36 @@ export class PaintedMount {
       c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, wide, high), 0, 0);
       return c;
     };
-    const key = `painted:clumpmesh@${wk}`;
     if (textures.exists(key)) textures.remove(key);
     const tex = textures.addCanvas(key, canvasOf(outC));
-    if (!tex) return;
-    // a unit dropped from here on has already had its sheet looked for (dropUnitWind), so the one just added is removed here
+    if (!tex) return [];
+    // land dropped from here on has already had its sheet looked for (dropUnitWind), so the one just added is removed here
     yield;
-    if (!this.windDone.has(wk)) {
+    if (!alive()) {
       textures.remove(key);
-      return;
+      return [];
     }
     tex.setDataSource(canvasOf(outN));
     const w = this.world;
     const cam = w.cameras.main;
-    for (const [b, bush] of bushes.entries()) {
-      const l = owner[b]!;
-      const g = meshGeometry(bush, at[b]!, wide, high, holds[b]);
-      const mesh = new Phaser.GameObjects.Mesh2D(w, l.spr.x, l.spr.y, key, g.vertices, [], false);
+    return cuts.map(({ of, bush, hold }, b) => {
+      const { spr } = pieces[of]!;
+      const g = meshGeometry(bush, at[b]!, wide, high, hold);
+      const mesh = new Phaser.GameObjects.Mesh2D(w, spr.x, spr.y, key, g.vertices, [], false);
       mesh.indicesOrdered = g.indices;
       mesh.useOrderedIndices = true;
       mesh.setScale(1 / ART).setLighting(true);
       w.add.existing(mesh);
       // the mesh takes the sprite's place in the display list, so a depth tie against a piece beside it breaks as it did
-      w.children.moveTo(mesh, w.children.getIndex(l.spr));
+      w.children.moveTo(mesh, w.children.getIndex(spr));
       // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
-      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, this.seeMasks.has(l.spr));
-      m.setDepth(l.spr.depth);
-      m.setAlpha(l.spr.alpha);
-      m.setTint(l.spr.tintTopLeft);
-      m.setReach(inReach(l.box, cam.worldView));
-      l.mesh = m;
-      l.clump = { n: bush.masks.length, lean: holds[b] === undefined ? CLUMP_LEAN : CROWN.lean };
-      if (l.o.kind === 'bush' && enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
-      this.meshes.set(l.spr, m);
-      // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
-      l.spr.setFrame(`${l.o.i}:0`);
-      l.shown = 0;
-    }
+      const m = new BushMesh(mesh as unknown as MeshLike, spr, cam.id, g, this.seeMasks.has(spr));
+      m.setDepth(spr.depth);
+      m.setAlpha(spr.alpha);
+      m.setTint(spr.tintTopLeft);
+      this.meshes.set(spr, m);
+      return { of, bush, hold, mesh: m };
+    });
   }
 
   /** the frames of a wind sheet, from its places: each piece at each lean, and the rest frame its shadow is read from */
