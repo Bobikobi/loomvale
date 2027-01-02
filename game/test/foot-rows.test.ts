@@ -207,7 +207,7 @@ describe('over the whole valley she is sorted as by every foot of it', () => {
 
 describe('each thing that changes a foot reaches the rows', () => {
   /** She has stood in every row of the land; then the thing happens, and she is asked round the feet that came and went. Says how many they are. */
-  const through = (p: Play, happens: () => void, where: (d: Disc) => boolean = () => true): { came: number; went: number } => {
+  const through = (p: Play, happens: () => void, sorts = true): { came: number; went: number } => {
     const before = p.feet();
     // every row of the land is filled from the feet as they are
     for (let y = 0; y < bundle.map.height * ART; y += 8) p.sort(640, y);
@@ -216,10 +216,9 @@ describe('each thing that changes a foot reaches the rows', () => {
     const [had, has] = [new Set(before), new Set(after)];
     const moved = [...before.filter((d) => !has.has(d)), ...after.filter((d) => !had.has(d))];
     expect(moved.length).toBeGreaterThan(0);
-    expect(moved.every(where)).toBe(true);
     // the change is one she can be sorted by: with the rows of before she would stand wrong somewhere
     const stale = [...round(moved.slice(0, 60))].filter(([x, y]) => JSON.stringify(oldSort(x, y, before)) !== JSON.stringify(oldSort(x, y, after)));
-    expect(stale.length).toBeGreaterThan(0);
+    if (sorts) expect(stale.length).toBeGreaterThan(0);
     expect(differs(p, round(some(moved, 300))).finds).toEqual([]);
     return { came: after.filter((d) => !had.has(d)).length, went: before.filter((d) => !has.has(d)).length };
   };
@@ -240,7 +239,8 @@ describe('each thing that changes a foot reaches the rows', () => {
     const p = play();
     const oak = nodeOf((r) => r.solid === true && r.growth_days !== undefined && !r.painted);
     const r = bundle.resources[bundle.instances[oak]!.source]!;
-    through(p, () => nodes(p, oak, 1000, 10));
+    // the stump stands on the trunk's own circles: the list is new, her row beside it is not
+    through(p, () => nodes(p, oak, 1000, 10), false);
     through(p, () => { p.session.tick = 300; p.kitFeet.setGrowth(oak, r.growth![1], 0.5, 1000); });
     through(p, () => { p.session.tick = 400; p.kitFeet.setGrowth(oak, r.growth![1], 0.75, 1000); });
     through(p, () => { p.session.tick = 1000; p.kitFeet.setGrowth(oak, undefined, 1, undefined); });
