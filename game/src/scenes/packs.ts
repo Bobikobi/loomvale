@@ -48,7 +48,7 @@ export class PackLayer {
     const lying = packsAt(state, tick);
     const active = new Set(lying.map((p) => p.id));
     for (const [id, shown] of this.shown) {
-      if (active.has(id)) continue;
+      if (active.has(id) || id < 0) continue;
       this.clear(shown);
       this.shown.delete(id);
     }
@@ -73,6 +73,13 @@ export class PackLayer {
         const drop: Drop = { ...spot, pack: pack.id, index, item };
         const view = this.draw(drop);
         shown.drops.set(index, view);
+      }
+    }
+    // TRIAL, never landed: `?inklay` lays things by the camp for the stills
+    if (new URLSearchParams(window.location.search).has('inklay') && !this.shown.has(-1)) {
+      for (const [i, [item, x, y]] of ([['core/satchel', 16.4, 19.1], ['core/trowel', 16.6, 19.4], ['core/bandage', 18.5, 18.6], ['core/walking-staff', 16.5, 17.7], ['core/whole-bowl', 19.5, 19.2], ['core/stone-blade', 18.5, 19.5]] as const).entries()) {
+        const at: Tile = [Math.floor(x), Math.floor(y)];
+        this.shown.set(-1 - i, { at, until: Infinity, spots: [], drops: new Map([[0, this.draw({ x, y, size: 0.6, pack: -1 - i, index: 0, item })]]) });
       }
     }
   }
