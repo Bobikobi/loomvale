@@ -347,7 +347,7 @@ async function run(page: Page, url: string): Promise<void> {
       .observe(meter, { attributes: true, attributeFilter: ['data-hit'] });
     // the "!" lasts 1.2 game s, and the clock runs fast while a script waits: it is watched every frame
     window.__bang = false;
-    const watch = () => { if (__game.world.bang.visible) window.__bang = true; requestAnimationFrame(watch); };
+    const watch = () => { if (__game.world.wolves.bang.visible) window.__bang = true; requestAnimationFrame(watch); };
     watch();
   })()`);
   await me.step('up');
@@ -368,7 +368,7 @@ async function run(page: Page, url: string): Promise<void> {
   if (home.falls !== before.falls) throw new Error(`the chase ended in a fall: falls ${before.falls} -> ${home.falls}`);
   if (before.hp - home.hp < health.bite) throw new Error(`the chase never bit: health ${before.hp} -> ${home.hp}`);
   // one drawn bite per hurt, and the meter shows each (the telegraph's act)
-  const bites = await page.eval<{ hurts: number; hits: number; drawn: number }>('({ ...window.__bites, drawn: __game.world.bites.count })');
+  const bites = await page.eval<{ hurts: number; hits: number; drawn: number }>('({ ...window.__bites, drawn: __game.world.wolves.bites.count })');
   console.log(`telegraph: ${bites.hurts} predator hurts, ${bites.drawn} bites drawn, ${bites.hits} meter reactions`);
   if (bites.hurts < 1 || bites.drawn !== bites.hurts || bites.hits !== bites.hurts) throw new Error(`bites drawn do not match the hurts: ${JSON.stringify(bites)}`);
   await me.snap('camp-safe');

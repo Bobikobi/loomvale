@@ -72,7 +72,7 @@ test('every bed, call and effect of the world has a row or a reason for none', (
   };
   for (const row of Object.values(place)) expect(row in DISTANCES || row in NO_PLACE, row).toBe(true);
   // and every row is some sound's: by its effect, or named where the sound is made
-  const makers = ['soundscape.ts', 'sign-boards.ts', 'telegraph.ts', 'scenes/world.ts', 'audio/nature-schedule.ts'].map(read).join('\n');
+  const makers = ['soundscape.ts', 'sign-boards.ts', 'telegraph.ts', 'scenes/world.ts', 'scenes/wolves.ts', 'audio/nature-schedule.ts'].map(read).join('\n');
   const used = new Set<string | null>([...Object.values(ROW_OF), ...Object.values(place)]);
   for (const { call, flee } of Object.values(WILD_CARDS)) for (const own of [call, flee]) if (own) expect(place[own.voice], own.voice).toBe(own.row);
   for (const [id] of rows) expect(used.has(id) || makers.includes(`DISTANCES.${id}`) || makers.includes(`'${id}')`), id).toBe(true);
@@ -81,5 +81,5 @@ test('every bed, call and effect of the world has a row or a reason for none', (
 test('no scene sets the side or the way of an effect by itself: it says where the sound stands', () => {
   const own = /sound\.sfx\([^;]*\bpan\b/;
   expect(own.test("sound.sfx('snap', { gain: 0.6, pan: (x - this.player.x) / 40 });")).toBe(true);
-  for (const file of ['scenes/world.ts', 'scenes/room.ts', 'ui/feedback.ts', 'sign-boards.ts']) expect(read(file), file).not.toMatch(own);
+  for (const file of ['scenes/world.ts', 'scenes/wolves.ts', 'scenes/room.ts', 'ui/feedback.ts', 'sign-boards.ts']) expect(read(file), file).not.toMatch(own);
 });
