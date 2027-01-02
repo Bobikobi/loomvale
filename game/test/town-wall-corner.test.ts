@@ -153,11 +153,20 @@ describe('the town wall at its west corner', () => {
     for (const [i, p] of way.slice(1).entries()) expect(over(way[i]!, p), `leg ${i}`).toBe(false);
     // her body comes up to him from before his door and is stopped at his feet, not in him
     const w = new Walker();
-    [w.x, w.y] = [(x + 0.5) * ART_PX, (y - 0.5) * ART_PX];
+    [w.x, w.y] = [feet[0], (y - 0.5) * ART_PX];
     for (let f = 0; f < 240; f++) w.frame([0, 1], 1000 / 60, LIGHT_STEP_MS, walk, discs);
     expect(w.y).toBeGreaterThan((y - 0.5) * ART_PX + 16);
     expect(w.y).toBeLessThan(feet[1] - 14);
     expect(ground.told(w.x, w.y, [13, 7]), 'she is told on his doorstep, beside him').toEqual([]);
+    // down the middle of the tile she goes by his side, into the corner behind the shed, and never over the wall
+    const by = new Walker();
+    [by.x, by.y] = [(x + 0.5) * ART_PX, (y - 0.5) * ART_PX];
+    for (let f = 0; f < 240; f++) {
+      const from = [by.x, by.y];
+      by.frame([0, 1], 1000 / 60, LIGHT_STEP_MS, walk, discs);
+      expect(over(from, [by.x, by.y]), `over the wall at ${by.x},${by.y}`).toBe(false);
+    }
+    expect(inTown([by.x, by.y]), `${by.x},${by.y}`).toBe(true);
   });
 
   test('no step, no jump and no flight of the kernel goes from one side to the other', () => {
