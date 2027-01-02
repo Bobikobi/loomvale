@@ -217,7 +217,7 @@ async function main(): Promise<void> {
     // the dust again on dry ground (the ledge's, and the north ruins' floor), laid by the scene's own landing call, for the frame count whatever the ledge's ground is
     await page.eval(`window.__game.world.dustAt(${HIGH[0]}, ${HIGH[1]}); window.__game.world.dustAt(23, 6);`);
 
-    // the camp fire: lit in the page for a long burn, it stands in place of the kit's look; out, the kit's look returns
+    // the camp fire: lit in the page for a long burn, it stands on the logs that were laid, in place of the kit's look; out, the same logs lie there black
     await page.eval(place(BY_HEARTH, 'right'));
     await page.eval(`(() => { const s = window.__game.session; s.state.player.own = { lit: s.tick, until: s.tick + 400_000_000, at: ${JSON.stringify(OWN_AT)}, log: 100_000 }; window.__game.world.refresh(); })()`);
     await page.waitFor(`window.__game.world.campfireLook('${HEARTH}')?.up === true`, 'the camp fire loop to show over the lit hearth', 5000);
@@ -227,13 +227,14 @@ async function main(): Promise<void> {
       tick();
     })`);
     if (seenFrames.length < 6) throw new Error(`the camp fire loop moved through only ${seenFrames.join(',')}`);
-    const look = await page.eval<{ up: boolean; kitHidden: boolean }>(`window.__game.world.campfireLook('${HEARTH}')`);
+    const look = await page.eval<{ up: boolean; kitHidden: boolean; laidLogs: number }>(`window.__game.world.campfireLook('${HEARTH}')`);
     if (!look.kitHidden) throw new Error('the kit look still shows under the camp fire loop');
+    if (look.laidLogs !== 2) throw new Error(`the camp fire burns on ${look.laidLogs} laid logs, not 2`);
     await page.screenshot(join(OUT, 'effects-2-campfire.png'));
     console.log(`effects: the lit hearth shows the camp fire loop in place of the kit's look, frames ${seenFrames.join(',')}`);
     await page.eval(`(() => { const s = window.__game.session; s.state.player.own.until = s.tick - 1; window.__game.world.refresh(); })()`);
-    await page.waitFor(`window.__game.world.campfireLook('${HEARTH}')?.up === false && window.__game.world.campfireLook('${HEARTH}')?.kitHidden === false`, 'the kit look to come back when the fire is out', 5000);
-    console.log("effects: the fire out, the loop is down and the kit's look is back");
+    await page.waitFor(`(() => { const f = window.__game.world.campfireLook('${HEARTH}'); return f?.up === false && f.kitHidden && f.laidLogs === 2; })()`, 'the two laid logs to lie there when the fire is out', 5000);
+    console.log("effects: the fire out, the loop is down and its two logs lie there");
 
     // the moments the kernel's events start, each told to the session the way the kernel tells it, on the meadow tile
     await page.eval(place(FIELD, 'right'));

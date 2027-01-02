@@ -3,9 +3,10 @@
  * picture a tile, the first thing of the pile by id, so the same save draws the same ground.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type PublicState } from '@game/kernel';
+import { DEFAULT_LOG_LIES, type Bundle, type LogLie, type PublicState } from '@game/kernel';
 import { kitImage, layOnGround } from '../kitart';
 import { T } from '../config';
+import { logCentre } from '../fires';
 
 /** The thing a pick-up on this tile takes first, or undefined with nothing there. */
 export function pileAt(state: PublicState, x: number, y: number): string | undefined {
@@ -46,39 +47,55 @@ export class Piles {
   }
 }
 
-/** What draws `n` laid logs at a spot, at the depth given; a painted ring's fire is smaller than one on open ground (`EffectLayer.laidLogs`). */
-export type DrawLaid = (n: number, x: number, y: number, depth: number, onRing: boolean) => Phaser.GameObjects.Image | undefined;
+/** A ring draws the crossed picture at its painted foot. Open ground draws each log about its own centre. */
+export type DrawLaid = (n: number, x: number, y: number, depth: number, onRing: boolean, turn?: number) => Phaser.GameObjects.Image | undefined;
 
-/** The fire pile is saved apart from the things dropped on the ground. It is drawn as the wood of the fire it becomes, so nothing jumps when it is lit. */
+export function drawFireLies(draw: DrawLaid, at: readonly [number, number], lies: readonly LogLie[], depth: number): Phaser.GameObjects.Image[] {
+  const images: Phaser.GameObjects.Image[] = [];
+  for (const [index, lie] of lies.entries()) {
+    const image = draw(1, ...logCentre(at, lie, T), depth + index * 0.001, false, lie.turn);
+    if (image) images.push(image);
+  }
+  return images;
+}
+
+export function logLiesKey(lies?: readonly LogLie[]): string {
+  return lies?.map(({ x, y, turn }) => `${x},${y},${turn}`).join(';') ?? '';
+}
+
 export class FireLogs {
-  private logs?: Phaser.GameObjects.Image;
+  private logs: Phaser.GameObjects.Image[] = [];
   private drawn?: string;
-  private print?: { img: Phaser.GameObjects.Image; n: number; onRing: boolean };
+  private print?: { img: Phaser.GameObjects.Image; n: number; onRing: boolean; turn?: number };
 
   constructor(private readonly draw: DrawLaid, private readonly depth: number) {}
 
-  /** `foot` is the spot of a ring the land paints; on open ground the logs lie where a fire of one's own burns (`showKindledLogs`). */
-  private spot(at: readonly [number, number], foot?: readonly [number, number]): readonly [number, number] {
-    return foot ?? [(at[0] + 0.5) * T, (at[1] + 1) * T - 1];
-  }
-
   refresh(pile: PublicState['player']['pile'], foot?: readonly [number, number]): void {
-    const drawn = pile ? `${pile.at.join(',')}:${pile.logs.length}:${foot?.join(',') ?? ''}` : undefined;
+    const drawn = pile ? `${pile.at.join(',')}:${pile.logs.length}:${foot?.join(',') ?? ''}:${logLiesKey(pile.lie)}` : undefined;
     if (drawn === this.drawn) return;
     this.drawn = drawn;
-    this.logs?.destroy();
-    this.logs = pile && this.draw(Math.min(2, pile.logs.length), ...this.spot(pile.at, foot), this.depth, foot !== undefined);
+    for (const image of this.logs) image.destroy();
+    this.logs = [];
+    if (!pile) return;
+    const n = Math.min(2, pile.logs.length);
+    if (foot) {
+      const image = this.draw(n, ...foot, this.depth, true);
+      if (image) this.logs.push(image);
+    } else {
+      this.logs = drawFireLies(this.draw, pile.at, pile.lie ?? DEFAULT_LOG_LIES.slice(0, n), this.depth);
+    }
   }
 
-  /** The print of the next log: `lying` is how many lie there already, so the second shows across the first. */
-  showPrint(lying: number, at: readonly [number, number], refused: boolean, foot?: readonly [number, number]): void {
-    const n = Math.min(2, lying + 1);
+  showPrint(lying: number, at: readonly [number, number], refused: boolean, foot?: readonly [number, number], lie?: LogLie): void {
+    const n = foot ? Math.min(2, lying + 1) : 1;
     const onRing = foot !== undefined;
-    const [x, y] = this.spot(at, foot);
-    if (this.print?.n !== n || this.print.onRing !== onRing) {
+    const pose = lie ?? DEFAULT_LOG_LIES[Math.min(1, lying)]!;
+    const turn = onRing ? undefined : pose.turn;
+    const [x, y] = foot ?? logCentre(at, pose, T);
+    if (this.print?.n !== n || this.print.onRing !== onRing || this.print.turn !== turn) {
       this.clearPrint();
-      const img = this.draw(n, x, y, this.depth - 0.01, onRing);
-      this.print = img && { img, n, onRing };
+      const img = this.draw(n, x, y, this.depth - 0.01, onRing, turn);
+      this.print = img && { img, n, onRing, turn };
     }
     this.print?.img.setPosition(x, y).setTint(refused ? 0xff5050 : 0xf4e8c9).setAlpha(refused ? 0.65 : 0.4);
   }

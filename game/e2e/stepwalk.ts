@@ -19,12 +19,14 @@ const server = createServer((req, res) => {
 });
 await new Promise<void>((ok) => server.listen(0, '127.0.0.1', () => ok()));
 const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+/** the page the take is recorded on, kept in rec.json for the meta's `query` (clip:gate, `player-defaults`) */
+const PAGE_QUERY = '?debug&pace=brisk&seed=7&frame=off&painted=valley-v1&base=1&seethrough=1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&cloud=0';
 const browser = await Browser.launch();
 writeFileSync(join(out, 'pid'), String((browser as unknown as { proc: { pid: number } }).proc.pid));
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();` });
-  await page.goto(`${url}?debug&pace=brisk&seed=7&frame=off&painted=valley-v1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&cloud=0`);
+  await page.goto(`${url}${PAGE_QUERY}`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -73,7 +75,7 @@ try {
       if (i % 120 === 0) console.log('frame', i, `${((Date.now() - t0) / 1000).toFixed(0)} s`);
     }
   } finally { await page.key(KEY[DIR]!, 'keyUp'); }
-  writeFileSync(join(out, 'rec.json'), JSON.stringify({ fps: FPS, dt, dir: DIR, columns: ['loop_delta_ms', 'her_x_device', 'her_y_device', 'scroll_x_device', 'scroll_y_device', 'shadow_place_x_device', 'zoom'], rows }));
+  writeFileSync(join(out, 'rec.json'), JSON.stringify({ query: PAGE_QUERY, fps: FPS, dt, dir: DIR, columns: ['loop_delta_ms', 'her_x_device', 'her_y_device', 'scroll_x_device', 'scroll_y_device', 'shadow_place_x_device', 'zoom'], rows }));
   const why = filmOf({ dir: join(out, 'frames'), fps: FPS, out: join(out, 'clip.mp4'), crf: 14, keep: env.KEEP_FRAMES === '1' });
   if (why !== undefined) console.log(`no film was put together (${why}); its pictures are kept`);
   console.log('done', rows.length, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
