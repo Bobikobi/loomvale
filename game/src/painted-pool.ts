@@ -854,6 +854,7 @@ export class PaintedPool {
       // the drawing's start carries the next pictures of a sheet on its way to the card
       try {
         card.begin(again);
+        this.countBodyCard();
         return;
       } catch (e) {
         this.leaveBodyCard(e);
@@ -894,7 +895,14 @@ export class PaintedPool {
       }
       c.cardBodyMs += performance.now() - t0;
     }
-    // what it sent, holds and left to the processor, as it stands after this drawing (a sheet's picture goes at the ask or at the drawing's start, so also in a drawing with no body to draw)
+    this.countBodyCard();
+  }
+
+  /** What the card sent, holds and left to the processor, as it stands now: read after a drawing's run and after its start, where a sheet's pictures go with no body to draw. */
+  private countBodyCard(): void {
+    const card = this.bodyGl;
+    if (!card) return;
+    const c = this.counters;
     const { sent, refused } = card;
     [c.cardBodyBytes, c.cardBodySheetBytes, c.cardBodyDraws, c.cardBodySheets, c.cardBodyHeld, c.cardBodyDropped] = [sent.bytes, sent.sheetBytes, sent.draws, sent.sheets, sent.held, sent.dropped];
     [c.cardBodySendMost, c.cardBodySendMs, c.cardBodyWaitMost] = [sent.sendMost, sent.sendMs, sent.waitMost];

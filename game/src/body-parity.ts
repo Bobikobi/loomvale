@@ -25,7 +25,7 @@ interface Target {
   h: number;
 }
 
-/** The room a body's target has over its raster, as the pool's (painted-pool.ts casterTexFor). */
+/** The room the rig gives a body's target over its raster (its own margin: the pool's targets are roomier, painted-pool.ts bodyTargetOf). */
 const ROOM = 8;
 
 /** A bare WebGL2 context as the bodies' card. */
@@ -178,14 +178,14 @@ export function runBodyParity(cases: readonly CardCase[], passes: number, lutMax
         if (run) for (const { c, t } of group) read(c, t, 'on the card');
       }
     }
-    // a place in the list changes hands as she walks: every case once more into one roomy target, the largest first, so each finds a larger body's texels there. Its own texels
-    // must be the same, and nothing of the last body may be left around them
+    // a place in the list changes hands as she walks: every case once more into one roomy target, the largest first, so each after it finds a larger body's texels there. Its own
+    // texels must be the same, and nothing of the last body may be left around them
     const roomy = d.target(Math.max(...cases.map((c) => c.ask.r.w)) + ROOM, Math.max(...cases.map((c) => c.ask.r.h)) + ROOM);
-    for (const c of [...cases].sort((p, q) => q.ask.r.w * q.ask.r.h - p.ask.r.w * p.ask.r.h)) {
+    for (const [k, c] of [...cases].sort((p, q) => q.ask.r.w * q.ask.r.h - p.ask.r.w * p.ask.r.h).entries()) {
       card.begin();
       if (!card.add(c.ask, roomy, roomy.w, roomy.h)) throw new Error(`body parity: ${c.name} does not fit the card`);
       card.flush(c.grade);
-      read(c, roomy, 'in a place a larger body had');
+      read(c, roomy, k ? 'in a place a larger body had' : 'the first in a roomy place');
     }
     const err = gl.getError();
     if (err !== gl.NO_ERROR) throw new Error(`body parity: gl error ${err}`);
