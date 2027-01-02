@@ -24,7 +24,9 @@ const MOST = { fire: 1.62, candle: 1.85 } as const;
 const RIM = 0.55;
 /** How much of the fire's light its own logs do not take. */
 const BED = 0.6;
-const STONES = 0.3;
+const STONES = 0.35;
+/** How much more the fire gives halfway out in its circle than the night it had. */
+const OUTER = 0.36;
 /** How far to each side of its middle the fire's light leans, art px: the two shades between which the flame sways. */
 const SWAY = 9;
 /** How much the near side of a thing gains and its far side loses of a flame's light. */
@@ -263,6 +265,9 @@ export function bake(d: RoomSheet, cuts: readonly Cut[], floorTop: number, paint
       const ratio = Math.max(1, (was[c]! * (1 + add[c]!) * tone[c]!) / now[c]!);
       for (let n = 0; n < names.length; n++) light[n]![c]!.a[i] = sum > 0 ? (ratio ** (parts[n]! / sum) - 1) / USUAL[kind(n)] : 0;
     }
+    // the objects by the fire keep light off each other, so halfway out in its circle it gives a little more, and nothing where it does not reach
+    const half = Math.min(1, parts[0]! / 0.9);
+    for (let c = 0; c < 3; c++) light[0]![c]!.a[i]! *= 1 + OUTER * 4 * half * (1 - half);
     for (let n = 0; n < names.length; n++) share[n]!.a[i] = sum > 0 ? Math.sqrt(Math.min(1, parts[n]! * 2.2) * (parts[n]! / sum)) : 0;
   }
   // the near side of a thing takes more of each flame, the far side less
@@ -344,7 +349,7 @@ export function bake(d: RoomSheet, cuts: readonly Cut[], floorTop: number, paint
         if (p.stance === 'flat' || p.o.id === s.host || p.o.id === d.candles[n - 1 - Number(!!d.lantern)]?.on || (n === 0 && (p.o.id === d.fire.on || p.host?.o.id === d.fire.on))) continue;
         const mid: Spot = [p.o.at[0] + p.w / 2, p.foot - 4];
         if (Math.hypot(mid[0] - from.at[0], mid[1] - from.at[1]) > from.reach * 1.2) continue;
-        join(f, thrown(p, from, W, H, wide), p, share[n], most * (p.stance === 'on' ? 0.6 : 1));
+        join(f, thrown(p, from, W, H, wide), p, share[n], most * (p.stance === 'on' ? 0.46 : 1));
       }
       shades.set(as, f);
     }
@@ -399,7 +404,7 @@ export function bake(d: RoomSheet, cuts: readonly Cut[], floorTop: number, paint
     while (r?.host) r = r.host;
     const line = r ? (r.stance === 'wall' ? floorTop : r.foot) : Math.max(floorTop, y);
     // what hangs or stands there is before most of that air: it stands out from the boards
-    back.a[i] = Math.max(0, 1 - (line - floorTop) / (H - 30 - floorTop)) * (o < 0 ? 1 : 0.4);
+    back.a[i] = Math.max(0, 1 - (line - floorTop) / (H - 92 - floorTop)) * (o < 0 ? 1 : 0.2);
   }
   const far = soft(back, 1.2);
   small('back', (i) => far.a[i]!, 1, [0, 0, W, H]);

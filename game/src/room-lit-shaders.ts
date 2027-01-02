@@ -52,13 +52,14 @@ vec4 candle (vec2 p) {
   float tall = uFoot.z * uBurn.y;
   float v = (uFoot.y - p.y) / tall;
   float up = clamp(v, 0.0, 1.0);
-  float bend = uBurn.z * 3.4 * up * up + up * (2.6 * (noise(vec2(uTime * 6.1 - up * 1.6, uSeed)) - 0.5) + 0.5 * sin(uTime * 8.3 + uSeed - up * 2.0 + 2.0 * sin(uTime * 1.9 + uSeed)));
+  float bend = uBurn.z * 3.4 * up * up + up * (3.2 * (noise(vec2(uTime * 6.5 - up * 1.6, uSeed)) - 0.5) + 0.85 * sin(uTime * 9.3 + uSeed - up * 2.0 + 2.0 * sin(uTime * 1.9 + uSeed)));
   float x = p.x - uFoot.x - bend;
   // a drop: round at the wick, thin at the tip, thinner the taller it is pulled
   float wide = uFoot.w * 2.05 * sqrt(up) * pow(1.0 - up, 0.72) * mix(1.12, 0.9, clamp(uBurn.y, 0.0, 1.0));
   float in_ = (wide - abs(x)) / uFoot.w;
   float body = v > 0.0 && v < 1.0 ? smoothstep(0.0, 0.3, in_) : 0.0;
-  float core = smoothstep(0.34, 0.6, in_ + 0.18 * (0.5 - abs(up - 0.34)));
+  // its bright heart climbs and sinks as the wick gives it more or less
+  float core = smoothstep(0.34, 0.6, in_ + 0.18 * (0.5 - abs(up - 0.34)) + 0.62 * (noise(vec2(up * 1.7 - uTime * 4.7, uSeed + 7.0)) - 0.5));
   vec3 c = mix(ORANGE, GOLD, smoothstep(0.1, 0.34, in_));
   c = mix(c, PALE, core);
   c = mix(c, vec3(0.55, 0.42, 0.55), (1.0 - smoothstep(0.0, 0.16, up)) * 0.55);
@@ -215,7 +216,7 @@ void main () {
       // warm air climbs in wisps: the light is seen in them
       float rise = tile((p + vec2(way.x * 0.6 + 9.0 * a, uTime * 7.0)) / ${(AIR_TILE * 1.9).toFixed(1)}).b;
       float wisp = smoothstep(0.30, 0.78, 0.62 * rise + 0.38 * cloud);
-      float thick = pow(n, 1.35) * mix(1.0, 0.30 + 1.15 * wisp, min(1.0, q * 2.6)) * f.z * r.w * uNight;
+      float thick = pow(n, 1.35) * mix(1.0, i == 0 ? 0.12 + 1.75 * wisp : 0.55 + 0.8 * wisp, min(1.0, q * (i == 0 ? 2.6 : 1.6))) * f.z * r.w * uNight;
       lit += n * f.z;
       // whitest at the flame, a deeper amber where it thins: light in air, so it only adds
       vec2 pot = (p - uPot.xy) / uPot.zw;
@@ -224,9 +225,10 @@ void main () {
     }
   }
   // the veil: soft, cooler than the boards behind it, gone by the front of the room and where a flame lights the air. By night it is as dark as the place it hangs in, so it softens and lifts nothing
-  float veil = back * (0.35 + 1.3 * cloud) * mix(0.06, 0.23, uNight) * (1.0 - 0.9 * min(1.0, 1.6 * lit));
-  vec3 tone = mix(vec3(0.60, 0.64, 0.68), picture(uDark.xy + p / uSize * uDark.zw).rgb * mix(vec3(0.49, 0.37, 0.27), vec3(0.325, 0.27, 0.27), smoothstep(uWall + 6.0, uWall - 2.0, p.y)), uNight);
-  add += tone * veil;
+  float bank = smoothstep(0.30, 0.68, cloud);
+  float veil = back * mix(0.35 + 1.3 * cloud, 0.25 + 1.5 * bank, uNight) * mix(0.06, 0.29 * smoothstep(0.0, 46.0, p.y), uNight) * (1.0 - 0.9 * min(1.0, 1.6 * lit));
+  vec3 tone = mix(vec3(0.60, 0.64, 0.68), picture(uDark.xy + p / uSize * uDark.zw).rgb * mix(vec3(0.50, 0.345, 0.195), vec3(0.33, 0.25, 0.20), smoothstep(uWall + 6.0, uWall - 2.0, p.y)), uNight);
+  add += tone * (1.0 + 0.40 * uNight * bank) * veil;
   // a stroke outside is seen in the air too, most by the glass
   if (uFlash > 0.0) { float w = max(0.0, 1.0 - length((p - uGlass.xy) * vec2(0.9, 1.0)) / 290.0); add += vec3(0.42, 0.50, 0.66) * uFlash * (0.12 + 0.88 * w * w) * (0.35 + cloud) * 0.24; }
   float keep = 1.0 - veil;

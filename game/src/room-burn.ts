@@ -105,7 +105,7 @@ export function candleAt(out: Burn, i: number, ms: number, motion: boolean, gust
   }
   dip += 0.5 * gust * (0.7 + 0.3 * Math.cos(t * 30));
   out.tall = 1.14 - 0.14 * slow - 0.22 * fine - 0.95 * dip;
-  out.light = held(1 - 0.05 * slow - 0.075 * fine - 0.9 * dip);
+  out.light = held(1 - 0.07 * slow - 0.13 * fine - 0.9 * dip);
   out.lean = Math.max(-1, Math.min(1, 0.55 * (wander(seed + 6, t * 0.8) - 0.5) + 0.6 * (wander(seed + 7, t * 3.3) - 0.5) + sway + 1.1 * way * gust));
   return out;
 }

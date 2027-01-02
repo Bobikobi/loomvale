@@ -54,8 +54,9 @@ describe('a candle', () => {
     for (const c of both) {
       const light = c.map((b) => b.light);
       const seconds = Array.from({ length: 60 }, (_, s) => spread(light.slice(s * 60, s * 60 + 60)));
-      expect(seconds.filter((v) => v < 0.06).length).toBeGreaterThan(20);
-      expect(seconds.filter((v) => v > 0.1).length).toBeGreaterThan(5);
+      // a tenth of the flame's own light is about 5% of the table's, which the hearth lights too
+      expect(seconds.filter((v) => v < 0.1).length).toBeGreaterThan(20);
+      expect(seconds.filter((v) => v > 0.15).length).toBeGreaterThan(5);
       expect(c.slice(1).filter((b, i) => b.tall === c[i]!.tall && b.lean === c[i]!.lean)).toHaveLength(0);
       expect(Math.min(...light)).toBeGreaterThan(0.5);
     }

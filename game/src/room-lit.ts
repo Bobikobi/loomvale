@@ -107,7 +107,7 @@ export class RoomLit {
     if (lantern) lamp('lantern', lantern.at[0] + lantern.lit[2] / 2, lantern.at[1] + lantern.lit[3] * 0.6, [58, 58, 54]);
     this.firstCandle = this.lamps.length;
     candles.forEach((c, i) => lamp(`candle${i}`, c.at[0] + CANDLE.wick[0], c.at[1], [62, 66, 42]));
-    this.lamps.slice(0, AIR_FLAMES).forEach((l, i) => this.uReach.set([l.reach[0], l.reach[1], l.reach[2], [0.31, 0.14, 0.15, 0.15][i]!], 4 * i));
+    this.lamps.slice(0, AIR_FLAMES).forEach((l, i) => this.uReach.set([l.reach[0], l.reach[1], l.reach[2], [0.31, 0.13, 0.12, 0.12][i]!], 4 * i));
 
     // ---- what is alive
     if (open) {
