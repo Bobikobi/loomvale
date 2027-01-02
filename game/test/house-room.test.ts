@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { readPng } from '../../tools/src/pngcache';
 import { HouseRoom, type RoomSheet, breathTo, emberAt, emberTint, houseGlows, houseLights, nextFlame, pictureBox, sparkAt } from '../src/house-room';
+import { CandleFlame, candleWaxLoss } from '../src/room-flames';
 import { CELL, HOUSES, houseBlocked, houseStairsTop } from '../src/room-house';
 import { SHADE_DEPTH, SHADE_FAR, glowUnder, shadeUnder } from '../src/room-shade';
 import { MOTES, type WindowLook } from '../src/room-window';
@@ -234,12 +235,12 @@ describe('the spark of an open hearth', () => {
   });
 });
 
-describe('the shaft of sun in a room', () => {
+describe('the painted room in play', () => {
   /** A drawn picture that keeps what it was told, and counts the times its place was set. */
   const picture = (frame: string) => {
     const it = { frame, visible: true, alpha: 1, depth: 0, blend: 0, moved: 0, x: 0, y: 0 };
     const self: Record<string, unknown> = Object.assign(it, {
-      setOrigin: () => self, setScale: () => self, setRotation: () => self, setTint: () => self, setFrame: () => self,
+      setOrigin: () => self, setScale: () => self, setRotation: () => self, setTint: () => self, setFrame: () => self, setTexture: () => self,
       setDepth: (v: number) => { it.depth = v; return self; }, setBlendMode: (v: number) => { it.blend = v; return self; }, setAlpha: (v: number) => { it.alpha = v; return self; },
       setVisible: (v: boolean) => { it.visible = v; return self; }, setPosition: (x: number, y: number) => { it.moved++; it.x = x; it.y = y; return self; },
     });
@@ -248,8 +249,40 @@ describe('the shaft of sun in a room', () => {
   const build = (sheet: string) => {
     const made: ReturnType<typeof picture>[] = [];
     const d = JSON.parse(readFileSync(join(dir, `${sheet}.json`), 'utf8')) as RoomSheet;
-    const scene = { textures: { get: () => ({ has: () => true }), exists: () => false, createCanvas: (_k: string, w: number, h: number) => ({ getContext: () => ({ createImageData: () => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData() { /* kept nowhere */ } }), refresh() { /* no card */ } }) }, add: { image: (_x: number, _y: number, key: string, frame = key) => { const p = picture(frame); made.push(p); return p; } } };
-    return { made, room: new HouseRoom(scene as unknown as Phaser.Scene, d, 1), of: (frame: string) => made.filter((p) => p.frame === frame) };
+    const png = readPng(join(dir, `${sheet}.png`));
+    const uploads: string[] = [];
+    const scene = {
+      textures: {
+        get: () => ({ has: () => true, getSourceImage: () => png }),
+        exists: () => false,
+        createCanvas: (key: string, w: number, h: number) => {
+          let left = 0, top = 0;
+          return {
+            setFilter() { /* texture sampling needs no browser here */ },
+            getContext: () => ({
+              createImageData: () => ({ data: new Uint8ClampedArray(4 * w * h) }),
+              putImageData() { /* refresh records the upload below */ },
+              clearRect() { /* getImageData reads the crop directly */ },
+              drawImage(_source: unknown, x: number, y: number) { left = x; top = y; },
+              getImageData(_x: number, _y: number, width: number, height: number) {
+                const data = new Uint8ClampedArray(4 * width * height);
+                for (let y = 0; y < height; y++) {
+                  const at = 4 * ((top + y) * png.width + left);
+                  data.set(png.data.subarray(at, at + width * 4), y * width * 4);
+                }
+                return { data };
+              },
+            }),
+            refresh() { if (key.includes(':live:')) uploads.push(key.split(':').at(-1)!); },
+          };
+        },
+      },
+      events: { once() { /* the test holds the room open */ } },
+      add: { image: (_x: number, _y: number, key: string, frame = key) => { const p = picture(frame); made.push(p); return p; } },
+    };
+    const room = new HouseRoom(scene as unknown as Phaser.Scene, d, 1);
+    room.prepareFlames();
+    return { made, room, uploads, of: (frame: string) => made.filter((p) => p.frame === frame) };
   };
   const look = (sun: number, drops = 0): WindowLook => ({ glass: 0xffffff, veil: 0, veilTint: 0, drops, dropTint: 0, mist: 0, mistTint: 0, sun });
 
@@ -283,5 +316,53 @@ describe('the shaft of sun in a room', () => {
     room.step(5000, false, false);
     expect(of('mote').map((m) => [m.x, m.y])).toEqual(at);
     expect(of('mote').some((m) => m.alpha > 0.2)).toBe(true);
+  });
+
+  test('hidden flames send no uploads, and reduced motion holds a pose while wax melts', () => {
+    const { room, uploads } = build('maru-house');
+    room.step(1000, true, true, 1200, false);
+    expect(uploads).toEqual([]);
+    room.step(1100, true, false, 1200);
+    expect(uploads.splice(0)).toEqual(['hearth', 'candle0', 'candle1']);
+    const whole = room.candles.map((c) => c.bytes.slice());
+    const breath = room.breath;
+    room.step(20_000, true, false, 1200);
+    room.step(30_000, true, false, 120, false);
+    expect(uploads).toEqual([]);
+    room.step(40_000, true, false, 120);
+    expect(uploads.splice(0)).toEqual(['candle0', 'candle1']);
+    expect(room.breath).toBe(breath);
+    expect(room.candles.map((c) => [c.lean, c.down])).toEqual([[0, 4], [0, 4]]);
+    expect(room.candles.map((c) => c.bytes)).not.toEqual(whole);
+    room.step(50_000, true, false, 1200);
+    expect(uploads).toEqual(['candle0', 'candle1']);
+    expect(room.candles.map((c) => c.bytes)).toEqual(whole);
+  });
+});
+
+describe('Maru’s room flames', () => {
+  test('the candle is still for most of a minute and moves at its own times', () => {
+    const wax = new Uint8ClampedArray(16 * 19 * 4);
+    const flame = new Uint8ClampedArray(16 * 5 * 4);
+    flame.fill(255);
+    const candles = [new CandleFlame(0, wax, flame), new CandleFlame(1, wax, flame)];
+    const moving = [0, 0];
+    let apart = 0;
+    for (let time = 0; time < 60_000; time += 100) {
+      candles.forEach((c, i) => {
+        c.step(time, 20 * 60, true, true);
+        if (c.lean) moving[i]!++;
+      });
+      if (!!candles[0]!.lean !== !!candles[1]!.lean) apart++;
+    }
+    expect(moving.every((n) => n > 0 && n < 120)).toBe(true);
+    expect(apart).toBeGreaterThan(0);
+  });
+
+  test('the night melts whole rows of wax and the next evening starts whole', () => {
+    expect(candleWaxLoss(120)).toBeGreaterThan(candleWaxLoss(20 * 60));
+    expect(candleWaxLoss(20 * 60)).toBe(0);
+    expect(candleWaxLoss(1440 + 20 * 60)).toBe(0);
+    for (let m = 0; m < 1440; m++) expect(Number.isInteger(candleWaxLoss(m))).toBe(true);
   });
 });

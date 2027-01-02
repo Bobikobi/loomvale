@@ -108,6 +108,7 @@
  ],
  "fire": {
   "on": "stone_hearth",
+  "live": true,
   "at": [456, 214],
   "floor": [470, 252],
   "frames": [
