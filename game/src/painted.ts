@@ -5529,7 +5529,7 @@ export class PaintedMount {
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
       // the painting's own thing where the land has one, else the kit's in the painting's colours
-      if (!this.cuts?.dress(o) && !trees.has(o)) this.bark?.dress(o);
+      if (!this.wearCut(o) && !trees.has(o)) this.bark?.dress(o);
       if (this.wetOn && WET_KIT.test(o.texture.key)) this.wetLies(o);
       const family = familyOf(this.bundle, o.texture.key);
       if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
@@ -5539,6 +5539,14 @@ export class PaintedMount {
     }
     this.stepSeats(true);
     if (this.bark) this.bark.why = 'other';
+  }
+
+  /** The painting's own thing in place of the kit's; a seat read from the kit's picture is read again, for the cut has another shape. */
+  private wearCut(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
+    const was = unseatedKey(o.texture.key);
+    if (!this.cuts?.dress(o)) return false;
+    if (unseatedKey(o.texture.key) !== was && this.seatsOfSprite.get(o)?.at !== undefined) this.seatSprite(o);
+    return true;
   }
 
   /** The trees to fell, each waiting for the copy of its own drawing and of its stump (tree-copies.ts); gives their images. */

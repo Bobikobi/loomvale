@@ -199,8 +199,16 @@ function plantedGround(source: SeatSource, feet: readonly ContactPoint[], ground
   });
   const leaves = soil.filter(([column, row]) => [0, 1, 2].some((d) => leafGreen(...ground.rgb(source.x + column, source.y + row + d + 1)) || paintedLeaf(column, row - d)));
   const planted = new Map<number, number>();
-  for (const [column, row] of soil) {
-    if (leaves.some(([x]) => Math.abs(x - column) <= PLANT_REACH)) planted.set(source.x + column, source.y + row + 1);
+  const near = soil.map(([column]) => leaves.some(([x]) => Math.abs(x - column) <= PLANT_REACH));
+  for (let from = 0; from < soil.length;) {
+    let to = from + 1;
+    while (to < soil.length && near[to] === near[from] && soil[to]![0] === soil[to - 1]![0] + 1) to++;
+    // a short stretch of soil beside planted ones would read as a notch cut in the foot
+    const joins = (i: number, beside: number): boolean => !!near[i] && Math.abs(soil[i]![0] - soil[beside]![0]) === 1;
+    if (near[from] || (to - from < PLANT_REACH && (joins(from - 1, from) || joins(to, to - 1)))) {
+      for (const [column, row] of soil.slice(from, to)) planted.set(source.x + column, source.y + row + 1);
+    }
+    from = to;
   }
   if (!planted.size) return ground;
   return { rgb: ground.rgb, material: (x, y) => (planted.get(x) === y ? 'grass' : ground.material(x, y)) };
