@@ -135,7 +135,7 @@ import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { bleedOf, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, crownSized, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { bleedOf, bushHold, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, crownSized, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
@@ -801,7 +801,7 @@ interface Leaner {
   clump?: { n: number; lean: number };
   mesh?: BushMesh;
   /** a bush she can walk into: its clumps' middles and half widths (world px) and the push each has now (painted-bush-part.ts) */
-  part?: { clumps: PartClump[]; push: number[] };
+  part?: { clumps: PartClump[]; push: number[] }; // push in art px
   /** where it stands in world px: the wind is worked out only for a piece near the view (stepWind) */
   box: LeanBox;
   /** ground cover only: 0 where the foot stands on a wall or in water, how much of the sun is on it (1 to 1 - SHADE_SWAY), and its bend from the walker now (frames, signed) */
@@ -4324,15 +4324,17 @@ export class PaintedMount {
       if (!this.windDone.has(wk) || !textures.exists(ck) || !textures.exists(nk)) return;
       const at = tiles.pieces[this.scene.objects.indexOf(l.o)]!;
       const colour = read(ck, at[1]!, at[2]!, l.o.w, l.o.h);
-      const hold = l.o.kind === 'oak' ? crownHold(colour, l.o.w, l.o.h) : undefined;
-      if (l.o.kind === 'oak' ? hold === undefined : !isLeafy(colour, l.o.w, l.o.h)) continue;
+      const oak = l.o.kind === 'oak';
+      if (!oak && !isLeafy(colour, l.o.w, l.o.h)) continue;
+      const hold = oak ? crownHold(colour, l.o.w, l.o.h) : bushHold(colour, l.o.w, l.o.h);
+      if (oak && hold === undefined) continue;
       // a crown is larger than a bush: its cut is a step of its own
-      if (hold !== undefined) yield;
+      if (oak) yield;
       const cut = cutClumps(colour, l.o.w, l.o.h, clumpCountOf(l.o.w));
       if (cut.n < 2) continue;
-      if (hold !== undefined) yield;
+      if (oak) yield;
       if (!this.windDone.has(wk) || !textures.exists(nk)) return;
-      const masks = clumpMasks(cut, l.o.w, l.o.h, bleedOf(hold === undefined ? CLUMP_LEAN : CROWN.lean));
+      const masks = clumpMasks(cut, l.o.w, l.o.h, bleedOf(oak ? CROWN.lean : CLUMP_LEAN));
       bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks, cells: clumpCells(masks, l.o.w, l.o.h) });
       owner.push(l);
       holds.push(hold);
@@ -4385,7 +4387,7 @@ export class PaintedMount {
       m.setTint(l.spr.tintTopLeft);
       m.setReach(inReach(l.box, cam.worldView));
       l.mesh = m;
-      l.clump = { n: bush.masks.length, lean: holds[b] === undefined ? CLUMP_LEAN : CROWN.lean };
+      l.clump = { n: bush.masks.length, lean: l.o.kind === 'oak' ? CROWN.lean : CLUMP_LEAN };
       if (l.o.kind === 'bush' && enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
       this.meshes.set(l.spr, m);
       // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
@@ -6967,21 +6969,23 @@ export class PaintedMount {
 
   /**
    * A bush she walks into parts (painted-bush-part.ts): while her feet stand in the bush's foot band each clump eases away from her along the across axis, and back when she leaves.
-   * The push (world px) is added to the clump's lean in art px; at rest it is 0, so the picture is the wind's alone. Held off by `nopart`.
+   * The mesh gets the pushes in art px when any clump is moving aside. Held off by `nopart`.
    */
-  private stepPart(l: Leaner, ks: number[], dt: number): void {
+  private stepPart(l: Leaner, dt: number): readonly number[] | undefined {
     const part = l.part!;
     const p = this.world.player;
     const spr = l.spr;
     const inBand = p.visible && Math.abs(p.y - spr.y) <= PART_BAND;
+    let active = false;
     for (let j = 0; j < part.push.length; j++) {
       const target = inBand ? partTarget(part.clumps[j]!, p.x, PART_FIG_HALF) : 0;
       const now = part.push[j]!;
       if (target === 0 && now === 0) continue;
-      const next = easePush(now, target, dt);
+      const next = easePush(now / ART, target, dt) * ART;
       part.push[j] = next;
-      ks[j] = ks[j]! + next * ART;
+      if (next !== 0) active = true;
     }
+    return active ? part.push : undefined;
   }
 
   /** a bush in clumps: each clump's lean now (the gust at its place) and its ripple, set on the mesh's bands */
@@ -6993,8 +6997,8 @@ export class PaintedMount {
       ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind, l.clump!.lean);
       qs[j] = clumpRippleNow(l.o.i, j, this.windTime);
     }
-    if (l.part) this.stepPart(l, ks, dt);
-    l.mesh!.lean(ks, qs);
+    const pushes = l.part ? this.stepPart(l, dt) : undefined;
+    l.mesh!.lean(ks, qs, pushes);
   }
 
   /**

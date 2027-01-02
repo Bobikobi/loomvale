@@ -84,6 +84,12 @@ export function crownHold(rgba: Uint8ClampedArray, w: number, h: number): number
   return hold > CROWN.bare ? undefined : Math.max(CROWN.hold, hold);
 }
 
+/** A bush holds a detected trunk. The crown's minimum on its own does not indicate a trunk. */
+export function bushHold(rgba: Uint8ClampedArray, w: number, h: number): number {
+  const hold = crownHold(rgba, w, h);
+  return hold !== undefined && hold > CROWN.hold ? hold : BUSH_HOLD;
+}
+
 /** whether a piece is leaves (green) or heather (pink): the kinds of bush that get clumps; roots, stumps and brown heather stay whole */
 export function isLeafy(rgba: Uint8ClampedArray, w: number, h: number): boolean {
   let n = 0;

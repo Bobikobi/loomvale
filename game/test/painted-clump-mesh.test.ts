@@ -183,6 +183,19 @@ describe('a lean', () => {
     const area = g.quads.reduce((a, q) => a + (q.right - q.left) * (g.edges[q.edge + 1]! - g.edges[q.edge]!), 0);
     expect(area).toBeLessThan(1.3 * w * h);
   });
+  test('a push uses the develop share at 40% and is zero at edges below 32%', () => {
+    const colour = new Uint8ClampedArray(26 * 26 * 4).fill(255);
+    const masks = [new Uint8Array(26 * 26).fill(1)];
+    const piece = { w: 26, h: 26, colour, masks, cells: clumpCells(masks, 26, 26) };
+    const g = meshGeometry(piece, { x: 0, y: 0 }, 27, 27);
+    leanMesh(g, [0], [0], [2]);
+    const edge = g.edges.indexOf(15);
+    const quad = g.quads.findIndex((q) => q.edge === edge);
+    expect(g.vertices[quad * 16]! - g.quads[quad]!.left).toBeCloseTo(2 * ((0.4 - 0.32) / (1 - 0.32)) ** 1.3, 10);
+    for (const [i, q] of g.quads.entries()) {
+      if (g.edges[q.edge]! >= 17) expect(g.vertices[i * 16]).toBe(q.left);
+    }
+  });
   test('whatever the leans, no pixel between two clumps is left open', () => {
     let worst = 0;
     const cut = cutClumps(b.colour, w, h, 3);
@@ -303,6 +316,30 @@ test('an oak too large for a crown is turned away before its pixels are read', (
   expect(mount.bakeUnitClumps({ ux: 0, uy: 0 }, 0, 'colour', 'normal').next().done).toBe(true);
   Object.assign(o, { w: 80, h: 96 });
   expect(mount.bakeUnitClumps({ ux: 0, uy: 0 }, 0, 'colour', 'normal').next().done).toBe(false);
+});
+
+test('a resting bush hands the mesh only wind, and a walking push is passed separately', () => {
+  const { make, g } = fakes();
+  const mesh = make();
+  const lean = vi.spyOn(mesh, 'lean');
+  const player = { x: 18, y: 30, visible: true };
+  const part = { clumps: [{ cx: 20, half: 3 }, { cx: 22, half: 3 }], push: [0, 0] };
+  const l = { o: { i: 9, fx: 0, fy: 0 }, spr: { y: 20 }, clump: { n: 2, lean: CLUMP_LEAN }, part, mesh };
+  const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
+    world: { player }, clumpLeans: [], clumpRipples: [], windTime: 0,
+    wind: { at: (_x: number, _y: number, out: object) => Object.assign(out, { x: 0, y: 0, strength: 0 }) },
+  }) as { stepClumps(l: unknown, t: number, dt: number): void };
+  const rest = g.vertices.slice();
+  self.stepClumps(l, 0, 16);
+  expect(part.push).toEqual([0, 0]);
+  expect(lean.mock.calls[0]?.[2]).toBeUndefined();
+  expect(g.vertices).toEqual(rest);
+
+  player.y = l.spr.y;
+  self.stepClumps(l, 0, 16);
+  expect(lean.mock.calls[1]?.[0].every((k) => k === 0)).toBe(true);
+  expect(lean.mock.calls[1]?.[2]?.[0]).toBeGreaterThan(0);
+  expect(g.vertices).not.toEqual(rest);
 });
 
 /** the glue in painted.ts, on a plain object in place of the scene */

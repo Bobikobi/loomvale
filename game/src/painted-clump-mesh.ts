@@ -7,7 +7,7 @@
  * the mesh follows its tint, alpha, visibility and depth.
  */
 import { BUSH_HOLD, rippleWeight, rowsOf, shiftWeight, type ClumpBush } from './painted-clumps';
-import { flatNormals } from './painted-wind';
+import { flatNormals, HOLD_SHARE } from './painted-wind';
 
 /** the tallest a mesh sheet may be (a unit with more bushes than this holds keeps its bushes whole): under every GPU's texture limit */
 export const MESH_SHEET_MAX = 4096;
@@ -79,10 +79,11 @@ export interface MeshGeometry {
   /** the opaque rows of the bush: a lean moves none above `top` and none below `foot` */
   top: number;
   foot: number;
-  /** the rows the bands meet at, from the top down, and each one's share of a lean and of the ripple, worked out once */
+  /** the rows the bands meet at, from the top down, and each one's shares of lean, ripple and push, worked out once */
   edges: number[];
   lean: number[];
   ripple: number[];
+  push: number[];
   /** each quad's clump, the edge at its top (the next is at its bottom), and its sides at rest */
   quads: { clump: number; edge: number; left: number; right: number }[];
 }
@@ -126,11 +127,12 @@ export function meshGeometry(b: Pick<ClumpBush, 'w' | 'h' | 'masks' | 'cells' | 
     }
   }
   const share = (f: typeof shiftWeight): number[] => edges.map((r) => f(r, top, foot, hold));
-  return { vertices, indices, top, foot, edges, lean: share(shiftWeight), ripple: share(rippleWeight), quads };
+  const push = edges.map((r) => shiftWeight(r, top, foot, HOLD_SHARE) ** 1.3);
+  return { vertices, indices, top, foot, edges, lean: share(shiftWeight), ripple: share(rippleWeight), push, quads };
 }
 
-/** Moves each clump's bands to its lean and its ripple now (art px, one of each a clump): the edges' x only, in place. */
-export function leanMesh(g: MeshGeometry, ks: readonly number[], qs?: readonly number[]): void {
+/** Moves each clump's bands by its lean, ripple and any walking push (art px): the edges' x only, in place. */
+export function leanMesh(g: MeshGeometry, ks: readonly number[], qs?: readonly number[], pushes?: readonly number[]): void {
   for (let i = 0; i < g.quads.length; i++) {
     const { clump, edge, left, right } = g.quads[i]!;
     const k = ks[clump]!;
@@ -142,6 +144,19 @@ export function leanMesh(g: MeshGeometry, ks: readonly number[], qs?: readonly n
     g.vertices[at + 4] = right + upper;
     g.vertices[at + 8] = left + lower;
     g.vertices[at + 12] = right + lower;
+  }
+  if (!pushes) return;
+  for (let i = 0; i < g.quads.length; i++) {
+    const { clump, edge } = g.quads[i]!;
+    const push = pushes[clump]!;
+    if (push === 0) continue;
+    const upper = push * g.push[edge]!;
+    const lower = push * g.push[edge + 1]!;
+    const at = i * 16;
+    g.vertices[at] = g.vertices[at]! + upper;
+    g.vertices[at + 4] = g.vertices[at + 4]! + upper;
+    g.vertices[at + 8] = g.vertices[at + 8]! + lower;
+    g.vertices[at + 12] = g.vertices[at + 12]! + lower;
   }
 }
 
@@ -224,9 +239,9 @@ export class BushMesh {
     this.apply();
   }
 
-  /** the clumps' leans and ripples now (art px, one each) */
-  lean(ks: readonly number[], qs?: readonly number[]): void {
-    leanMesh(this.geometry, ks, qs);
+  /** the clumps' leans, ripples and any walking pushes now (art px, one each) */
+  lean(ks: readonly number[], qs?: readonly number[], pushes?: readonly number[]): void {
+    leanMesh(this.geometry, ks, qs, pushes);
   }
 
   destroy(): void {

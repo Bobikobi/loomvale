@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { CLUMP_LEAN, clumpCountOf, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, CROWN, crownHold, crownSized, cutClumps, isLeafy, rippleWeight, shiftWeight } from '../src/painted-clumps.js';
+import { bushHold, CLUMP_LEAN, clumpCountOf, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, CROWN, crownHold, crownSized, cutClumps, isLeafy, rippleWeight, shiftWeight } from '../src/painted-clumps.js';
 import { WindField } from '../src/wind-field';
 
 /** Issue #1310: a leafy bush is cut into clumps that sway apart, with no gap and no change at rest. */
@@ -72,6 +72,13 @@ describe("a small oak's trunk stands", () => {
     expect(short).toBe(CROWN.hold);
     expect(long).toBeGreaterThan(0.33);
     expect(long).toBeLessThanOrEqual(CROWN.bare);
+  });
+  test('a bush holds its bare trunk, or the bottom 8% if leafy to the ground', () => {
+    const trunk = tree(70, 80, 0.35);
+    const hold = bushHold(trunk, 70, 80);
+    expect(hold).toBe(crownHold(trunk, 70, 80));
+    expect(hold).toBeGreaterThanOrEqual(0.35);
+    expect(bushHold(tree(70, 80, 0), 70, 80)).toBe(0.08);
   });
   test('a stump, a thing among the leaves, a tree too small or too large keep their baked lean', () => {
     const brown = tree(70, 80, 0.3).map((v, p) => (p % 4 === 3 ? v : [110, 70, 30][p % 4]!));
