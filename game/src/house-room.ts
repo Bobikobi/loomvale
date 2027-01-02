@@ -9,6 +9,7 @@ import { CELL, type House } from './room-house';
 import type { FlameAir, RoomHaze } from './room-air';
 import { type Beam, DROPS, MOTES, type Pane, type PaneInk, type PanePoint, type WindowLook, dropAt, moteAt } from './room-window';
 import { type RoomStrike, STRIKE, laidOver } from './room-strike';
+import { CANDLE_SIZE, CandleFlame, HEARTH_FIELD, HearthFlame } from './room-flames';
 import { type WindowMist, mistPicture } from './room-mist';
 
 type Rect = readonly [x: number, y: number, w: number, h: number];
@@ -68,8 +69,8 @@ export interface RoomSheet {
   /** `stand`: the lantern is a piece of its own that stands before a person; without it, it hangs in the room's picture */
   lantern?: Flame & { on: string; stand?: string; at: Spot; lit: Rect };
   candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect })[];
-  /** `floor`: the middle of the fire on the floor, where every shadow of the room falls away from */
-  fire: Flame & { on: string; at: Spot; floor: Spot; frames: Rect[]; always: true };
+  /** `breath`: how large the flame of each frame is, 0 the smallest to 1, as measured on the frames: its glow follows it. `next`: the frames each one may turn into, all near it in size and shape. `embers`: the glowing wood of an open hearth in patches, its own pixels cut out of the approved picture; a closed stove shows none. `spark`: an open hearth lets one spark go now and then, from the flame's edge (art px), so far up and aside; a closed stove lets none `floor`: the middle of the fire on the floor, where every shadow of the room falls away from */
+  fire: Flame & { on: string; live?: true; at: Spot; floor: Spot; frames: Rect[]; breath: number[]; next: number[][]; embers?: { at: Spot; frame: Rect }[]; spark?: { frame: Rect; from: Spot; rise: number; drift: number }; always: true };
   /** the pot over the fire: the middle of its mouth, where its steam comes out, and what the haze leaves dark, the pot and one who always stands by the flame, as ovals [x, y, half width, half height, and how much of its own dark it keeps where that is not the pot's]; `on`: the piece it stands with; `steam`: how much its steam shows beside the common pot's (over bright wood it needs more); `keeps`: how much of its own dark it keeps under the haze, all of it if not said */
   pot?: { on?: string; at: Spot; spare: (readonly [x: number, y: number, wide: number, high: number, keeps?: number])[]; steam?: number; keeps?: number };
   /** what throws a shadow of the fire on the floor: its foot, how wide and how high it is, and how dark its shadow is beside a person's (room-air.ts) */
@@ -95,6 +96,45 @@ const AIR_DEPTH = { shaft: 4000, dust: 4000.1 } as const;
 const MIST_LIT = 0.7;
 /** The fire's own pace, as the camp fire's. */
 const FIRE_MS = 75;
+
+/** A number of 0 to 1 a count draws for itself, the same every time. */
+const drawOf = (n: number): number => Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1;
+
+/** The frame the flame turns into at a step: one of those near the frame it shows, drawn anew each time, and not the one it has just come from, so no round is seen and nothing jumps. */
+export function nextFlame(near: readonly number[], was: number, step: number): number {
+  const i = Math.floor(drawOf(step) * near.length);
+  return near[i] === was && near.length > 1 ? near[(i + 1) % near.length]! : near[i]!;
+}
+
+/** The glow's own step toward the flame that is drawn: half the way, so the light follows the flame and never jumps with it. */
+export const breathTo = (now: number, drawn: number): number => now + (drawn - now) / 2;
+
+/** How hot a patch of embers is at a time, 0 to 1: it swells and sinks slowly, each patch at a pace of its own that no other shares. */
+export function emberAt(i: number, ms: number): number {
+  const slow = Math.sin(ms / (1450 + 230 * i) + i * 2.4);
+  const quick = Math.sin(ms / (610 + 70 * ((i * 3) % 7)) + i * 4.1);
+  return Math.min(1, Math.max(0, 0.58 + 0.4 * slow + 0.17 * quick));
+}
+
+/** What an ember keeps of its drawn colour from cool to hot: hot it is as it was painted, and it cools to a dark red. A few steps, so its tint is written only when it is another one. */
+const EMBER = { steps: 24, cool: [0.6, 0.38, 0.36] } as const;
+const EMBER_TINTS = Array.from({ length: EMBER.steps + 1 }, (_, n) => EMBER.cool.reduce((t, c) => t * 256 + Math.round(255 * (c + (1 - c) * (n / EMBER.steps))), 0));
+export const emberTint = (heat: number): number => EMBER_TINTS[Math.round(heat * EMBER.steps)]!;
+
+/** A spark's turn, how long one lives in it, ms, and the share of the turns that have one. */
+const SPARK = { every: 3_100, life: 650, share: 0.45, tints: [0xffe08a, 0xffa040, 0xc8501e] } as const;
+
+/** The hearth's one spark at a time, written into `out`: how far it has gone (0 to 1), its sway and how much of it shows; nothing in most turns. The time is all it reads. */
+export function sparkAt(ms: number, out: { t: number; sway: number; a: number }): void {
+  const turn = Math.floor(ms / SPARK.every);
+  // each turn draws for itself whether it has one, and when
+  const draw = drawOf(turn);
+  const t = (ms - turn * SPARK.every - draw * (SPARK.every - SPARK.life)) / SPARK.life;
+  const lives = (draw * 7.3) % 1 < SPARK.share && t >= 0 && t < 1;
+  out.t = lives ? t : 0;
+  out.sway = lives ? 2 * Math.sin(t * 7 + turn) : 0;
+  out.a = lives ? Math.min(1, 1.6 * (1 - t)) : 0;
+}
 
 /** The room's picture in room units, whole. */
 export function pictureBox(d: Pick<RoomSheet, 'px' | 'size' | 'inside'>): RoomBox {
@@ -143,18 +183,27 @@ export function houseLights(d: RoomSheet, h: House): RoomLight[] {
 }
 
 /** The glows of the house's flames, for the one picture that brightens what stands by them (room-shade.ts `roomGlowPicture`). */
-export function houseGlows(d: RoomSheet): RoomGlow[] {
-  return flamesOf(d).flatMap(({ at, glow }) => glow.map((g) => {
+export function houseFlameGlows(d: RoomSheet): RoomGlow[][] {
+  return flamesOf(d).map(({ at, glow }) => glow.map((g) => {
     const p = unit(d, ...(g.at ?? at));
     return roomGlow(p.x, p.y, g.r, g.strength, g.of);
   }));
 }
+
+export const houseGlows = (d: RoomSheet): RoomGlow[] => houseFlameGlows(d).flat();
 
 /** The haze by each of the house's flames, the fire first (room-air.ts). */
 export const houseHazes = (d: RoomSheet): RoomHaze[] => flamesOf(d).map(({ at, air }) => {
   const p = unit(d, ...at);
   return { ...air, x: p.x, y: p.y - (air.lift ?? 0) };
 });
+
+/** A room sprite keeps one small backing image and uploads it only when its drawing changes. */
+interface FlameCanvas {
+  key: string;
+  upload: (bytes: Uint8ClampedArray) => void;
+  read: (frame: Rect) => Uint8ClampedArray;
+}
 
 export class HouseRoom {
   hourlyLight = false;
@@ -166,7 +215,11 @@ export class HouseRoom {
   private readonly shaft?: Phaser.GameObjects.Image;
   private readonly dust: Phaser.GameObjects.Image[] = [];
   private readonly fire: Phaser.GameObjects.Image;
-  private readonly flames: Phaser.GameObjects.Image[] = [];
+  readonly candles: CandleFlame[] = [];
+  private readonly candlePaint: FlameCanvas[] = [];
+  private hearth?: HearthFlame;
+  private hearthPaint?: FlameCanvas;
+  private readonly candleSprites: Phaser.GameObjects.Image[] = [];
   private readonly drops: Phaser.GameObjects.Image[] = [];
   private readonly at = { x: 0, y: 0, h: 0, dx: 0 };
   private readonly mote = { x: 0, y: 0, a: 0 };
@@ -176,6 +229,15 @@ export class HouseRoom {
   /** the stroke in the window now: how much of the panes and of the patch is its light */
   private struck = { pane: 0, patch: 0 };
   private fireFrame = 0;
+  /** the frame before it, and the step of the flame it was set at */
+  private fireWas = 0;
+  private fireStep = 0;
+  private readonly fireNames: readonly string[];
+  private readonly embers: Phaser.GameObjects.Image[] = [];
+  private readonly spark?: Phaser.GameObjects.Image;
+  private readonly flying = { t: 0, sway: 0, a: 0 };
+  /** how far the fire's glow is open now, 0 to 1: it moves on the flame's own step, and holds still where nothing moves */
+  breath: number;
   /** the time the dust was last laid at: without motion it hangs where it is */
   private when = 0;
   private paneLean = 0;
@@ -191,7 +253,10 @@ export class HouseRoom {
     frame('veil', d.window.veil);
     frame('drop', d.window.drop);
     if (d.lantern) frame('lit', d.lantern.lit);
-    d.fire.frames.forEach((f, i) => frame(`fire${i}`, f));
+    this.fireNames = d.fire.frames.map((f, i) => {
+      frame(`fire${i}`, f);
+      return `fire${i}`;
+    });
     d.candles.forEach((c, i) => frame(`flame${i}`, c.frame));
     this.put('room', [0, 0], DEPTH.room);
     this.day = this.put('day', d.daylight.at, DEPTH.day).setBlendMode(this.add);
@@ -220,12 +285,69 @@ export class HouseRoom {
     }
     if (d.lantern) this.lit = this.put('lit', d.lantern.at, d.lantern.stand ? foot.get(d.lantern.stand)! + 0.01 : DEPTH.lantern).setVisible(false);
     this.fire = this.put('fire0', d.fire.at, (foot.get(d.fire.on) ?? DEPTH.lantern) + 0.01);
-    d.candles.forEach((c, i) => this.flames.push(this.put(`flame${i}`, c.at, (foot.get(c.stand) ?? DEPTH.lantern) + 0.01)));
+    this.breath = d.fire.breath[0]!;
+    // on the hearth and under its flame
+    d.fire.embers?.forEach((e, i) => {
+      frame(`ember${i}`, e.frame);
+      this.embers.push(this.put(`ember${i}`, e.at, this.fire.depth - 0.005));
+    });
+    if (d.fire.spark) {
+      frame('spark', d.fire.spark.frame);
+      this.spark = this.put('spark', d.fire.spark.from, this.fire.depth + 0.01).setVisible(false);
+    }
+    d.candles.forEach((c, i) => {
+      this.candleSprites.push(this.put(`flame${i}`, c.at, (foot.get(c.stand) ?? DEPTH.lantern) + 0.01));
+    });
   }
 
   private put(frame: string, [x, y]: Spot, depth: number): Phaser.GameObjects.Image {
     const p = unit(this.data, x, y);
     return this.scene.add.image(p.x, p.y, houseKey(this.data.id), frame).setOrigin(0).setScale(1 / this.data.px).setDepth(depth);
+  }
+
+  /** Reserve the small flame textures during room creation. */
+  prepareFlames(): void {
+    const d = this.data;
+    this.hearthPaint = d.fire.live ? this.flameCanvas('hearth', HEARTH_FIELD.width, HEARTH_FIELD.height) : undefined;
+    if (this.hearthPaint) {
+      this.hearth = new HearthFlame();
+      this.fire.setTexture(this.hearthPaint.key);
+    }
+    for (let i = 0; i < d.candles.length; i++) {
+      const c = d.candles[i]!;
+      const body = d.objects.find((o) => o.id === c.on);
+      const paint = body && this.flameCanvas(`candle${i}`, CANDLE_SIZE.width, CANDLE_SIZE.height);
+      if (!paint || !body) continue;
+      const [x, y] = body.at;
+      const behind = paint.read([d.room[0] + x, d.room[1] + y, CANDLE_SIZE.width, CANDLE_SIZE.height]);
+      this.candles[i] = new CandleFlame(i, paint.read(body.frame), paint.read(c.frame), behind);
+      this.candlePaint[i] = paint;
+      this.candleSprites[i]!.setTexture(paint.key);
+    }
+  }
+
+  private flameCanvas(name: string, width: number, height: number): FlameCanvas | undefined {
+    const sheet = houseKey(this.data.id);
+    const key = `${sheet}:live:${name}`;
+    const tex = this.scene.textures.createCanvas(key, width, height);
+    if (!tex) return undefined;
+    tex.setFilter(1); // Phaser NEAREST, matching the sheet's art pixels
+    const ctx = tex.getContext();
+    const image = ctx.createImageData(width, height);
+    this.scene.events.once('shutdown', () => this.scene.textures.remove(key));
+    return {
+      key,
+      upload: (bytes) => {
+        image.data.set(bytes);
+        ctx.putImageData(image, 0, 0);
+        tex.refresh();
+      },
+      read: ([x, y, w, h]) => {
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(this.scene.textures.get(sheet).getSourceImage() as CanvasImageSource, x, y, w, h, 0, 0, w, h);
+        return ctx.getImageData(0, 0, w, h).data;
+      },
+    };
   }
 
   /** The window as it is outside now; nothing is set while nothing changed. */
@@ -304,20 +426,69 @@ export class HouseRoom {
   get hearthBurning(): boolean { return this.fire.visible; }
 
   /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
-  step(time: number, lantern: boolean, motion: boolean): void {
+  step(time: number, lantern: boolean, motion: boolean, minute = 1200, visible = true): boolean {
+    if (!visible) return false;
     if (this.lit && this.lit.visible !== lantern) this.lit.setVisible(lantern);
-    if (!motion) return;
-    const f = Math.floor(time / FIRE_MS) % this.data.fire.frames.length;
-    if (f !== this.fireFrame) {
-      this.fireFrame = f;
-      this.fire.setFrame(`fire${f}`);
+    let changed = false;
+    if (this.hearth?.step(time, motion, visible)) {
+      this.hearthPaint!.upload(this.hearth.outline.bytes);
+      this.breath = motion ? breathTo(this.breath, this.hearth.height) : this.hearth.height;
+      changed = true;
     }
-    for (let i = 0; i < this.flames.length; i++) this.flames[i]!.setAlpha(0.88 + 0.12 * Math.sin(time / 170 + i * 2) * Math.sin(time / 430 + i));
+    for (let i = 0; i < this.candles.length; i++) {
+      const candle = this.candles[i];
+      if (candle?.step(time, minute, motion, visible)) {
+        this.candlePaint[i]!.upload(candle.bytes);
+        changed = true;
+      }
+    }
+    if (!motion) {
+      if (this.spark?.visible) this.spark.setVisible(false);
+      return changed;
+    }
+    const step = Math.floor(time / FIRE_MS);
+    if (step !== this.fireStep) {
+      this.fireStep = step;
+      this.burn(step);
+    }
+    if (this.spark) this.fly(this.spark, time);
     const dt = this.when > 0 ? Math.min(100, Math.max(0, time - this.when)) : 100;
     this.paneLean += ((this.shown?.dropLean ?? 0) - this.paneLean) * (1 - Math.exp(-dt / 90));
     this.rain(time, this.shown?.drops ?? 0);
     this.when = time;
     if (this.shaft?.visible) this.drift(time);
+    return changed;
+  }
+
+  /** One step of the fire: its next frame, the light that follows it, and the embers under it. */
+  private burn(step: number): void {
+    if (!this.hearth) this.stove(step);
+    for (let i = 0; i < this.embers.length; i++) {
+      const tint = emberTint(emberAt(i, step * FIRE_MS));
+      if (this.embers[i]!.tintTopLeft !== tint) this.embers[i]!.setTint(tint);
+    }
+  }
+
+  private stove(step: number): void {
+    const { breath, next } = this.data.fire;
+    const f = nextFlame(next[this.fireFrame]!, this.fireWas, step);
+    this.fireWas = this.fireFrame;
+    this.fireFrame = f;
+    this.fire.setFrame(this.fireNames[f]!);
+    this.breath = breathTo(this.breath, breath[f]!);
+  }
+
+  /** The hearth's spark at a time: up from the flame's edge, going out as it rises. */
+  private fly(spark: Phaser.GameObjects.Image, time: number): void {
+    sparkAt(time, this.flying);
+    const { t, sway, a } = this.flying;
+    if (spark.visible !== a > 0) spark.setVisible(a > 0);
+    if (a <= 0) return;
+    const { fire, inside, px } = this.data;
+    const { from, rise, drift } = fire.spark!;
+    // on the picture's own pixels
+    spark.setPosition((Math.round(from[0] + drift * t + sway) - inside[0]) / px, (Math.round(from[1] - rise * t) - inside[1]) / px);
+    spark.setTint(SPARK.tints[Math.min(2, Math.floor(t * 3))]!).setAlpha(a);
   }
 
   /** The dust of the shaft at a time, as bright as the sun it hangs in. */
