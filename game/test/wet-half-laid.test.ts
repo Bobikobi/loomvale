@@ -83,7 +83,7 @@ describe('what lies on the wet ground', () => {
   test('a new hour keeps the stone wet, and drying after it gives back the new hour, not the old', () => {
     const { mount, sprites, rain } = land(['rock', 'house']);
     rain(1);
-    mount.shadeObjects({ sun: [0.8, 0.6, 0.5], amb: [0.5, 0.5, 0.6], elev: 1, al: 0.6, warm: [1, 1, 1], cover: 1 });
+    mount.shadeObjects({ sun: [0.8, 0.6, 0.5], amb: [0.5, 0.5, 0.6], elev: 1, al: 0.6, warm: [1, 1, 1], cool: 0, cover: 1 });
     const dry = sprites[1]!.tintTopLeft;
     expect(red(dry)).toBeLessThan(0.95);
     expect(red(sprites[0]!.tintTopLeft)).toBeCloseTo(red(dry) * wetPiece(1)[0], 2);
