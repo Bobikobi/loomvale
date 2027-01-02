@@ -91,8 +91,8 @@ export interface Played {
 export interface PlayOptions {
   /** stop at the first fault (the test wants the first; the long run gathers) */
   stopAtFault?: boolean;
-  /** what an old or a hostile client says beyond its ask, for the kernel to set aside: the tests give it, no tool sends one */
-  claim?: (a: Action, int: (n: number) => number) => Action;
+  /** puts on a gather or a dig what an old or a hostile client says of it (`said`, 0 to 4), for the kernel to set aside: the tests give it, no tool sends it. The walk draws `said` either way, so a seed walks the same with and without. */
+  claim?: (a: Action, said: number) => Action;
 }
 
 /** Everything the walker can reach on foot from where the character stands, with the way back to it. */
@@ -389,12 +389,12 @@ function toward(bundle: Bundle, s: State, random: () => number, claim: NonNullab
     case 2:
     case 3: {
       const [id, inst] = pick(instances.filter(([k, i]) => i.kind === 'resource' && (s.nodes[k]?.readyAt ?? 0) <= s.tick)) ?? [];
-      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => claim({ t: 'gather', node: id, at }, int) };
+      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => claim({ t: 'gather', node: id, at }, int(5)) };
     }
     case 4:
     case 5: {
       const [id, inst] = pick(instances.filter(([k, i]) => i.kind === 'treasure' && spotOpen(bundle, s, k))) ?? [];
-      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => claim({ t: 'dig', spot: id, at }, int) };
+      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => claim({ t: 'dig', spot: id, at }, int(5)) };
     }
     case 6: {
       const id = pick([...appearSlots(bundle).keys()].sort());

@@ -20,7 +20,7 @@ beforeAll(() => {
 });
 
 /** An old client says how well the work was done. It is claimed here: no source outside the tests may send a grade. */
-const claim: PlayOptions['claim'] = (a, int) => (a.t === 'gather' || a.t === 'dig' ? { ...a, grade: int(5) } : a);
+const claim: PlayOptions['claim'] = (a, said) => (a.t === 'gather' || a.t === 'dig' ? { ...a, grade: said } : a);
 
 describe('a player who plays at random', () => {
   test.each([1, 2, 3, 6])('seed %i breaks no rule in 1500 steps', (seed) => {
