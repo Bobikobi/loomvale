@@ -87,7 +87,8 @@ import { FireLogs, Piles, drawFireLies, logLiesKey, pileAt } from './piles';
 import { facedPileOffer, fireLogAim, firePlacementPreview, firePlacementTile, firePointerTile, firstFireLog, layLog } from '../fire-laying';
 import { StoneLayer } from './stones';
 import { type AirTorch, LyingTorches, TORCH_SHEET } from './lying-torches';
-import { burningBranchTargetAt, torchTargetAt } from '../torch-target';
+import { burningBranchTargetAt, hoopOfferAt, torchTargetAt } from '../torch-target';
+import { TORCH_HOOP_SHEET, TorchHoops } from './torch-hoops';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, THROW_RELEASE_MS, flightMs } from '../stone-art';
 import { sound, type FireHearing, type Heard, type Owner } from '../audio';
 import { DISTANCES, type DistanceId } from '../audio/distance';
@@ -122,7 +123,7 @@ import { frontCutOf } from '../painted-front';
 import { CUT_KEY } from '../painted-cuts-core';
 import { perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
-import { FLAME_LEVELS, PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
+import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
 import { BOWL_CRACKLE, type BurningBowl, bowlHiss, burnBowl, stepBowl } from '../bowl-flames';
 import { GATES, NIGHT_LAYERS, FIRE_SIDE_TINT, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, tableOf, wearsBodyLight } from '../light';
@@ -655,6 +656,7 @@ export class WorldScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   /** the decided cast shadows, every caster's own alpha sheared away from the sun */
   private cast: CastLayer | undefined;
+  private torchHoops?: TorchHoops;
   private readonly noCast = new Set<Phaser.GameObjects.GameObject>();
   /** the plain valley's night: one blue veil (the light layer draws the hour's shade when the light group is on) */
   private shade!: Phaser.GameObjects.Rectangle;
@@ -1235,6 +1237,10 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.build(this);
     // lamps painted into the ground have no prop to light them: the land's shine data gives each its pool and its head, for the night pool and the light layer alike
     if (app.painted) for (const l of app.painted.lamps()) this.addLamp(l);
+    const hoopOrigin = app.painted?.torchHoopOrigin();
+    this.torchHoops = hoopOrigin && this.textures.exists(TORCH_HOOP_SHEET)
+      ? new TorchHoops(this, hoopOrigin, this.noCast, (lamp) => this.addLamp(lamp))
+      : undefined;
     performance.mark('boot:painted-built');
     if (RICH.detail) this.buildCasters();
     app.painted?.afterCasters(props);
@@ -3423,6 +3429,7 @@ export class WorldScene extends Phaser.Scene {
     this.fightOn?.dispose();
     this.fightOn = this.b.params.combat.enabled === 1 ? new FightOn(this.b) : undefined;
     this.busyBlows = undefined;
+    this.torchHoops?.reset();
     this.unbind = [
       session.on('busy', ({ verb, ms, what }) => this.startBusy(verb, ms, session.tick, what)),
       session.on('events', (events) => {
@@ -3434,7 +3441,17 @@ export class WorldScene extends Phaser.Scene {
         this.fightWords.play(events, performance.now());
         this.foeBars.play(events, performance.now());
         this.celebrate(events);
-        for (const event of events) if (event.e === 'cue') this.playCue(event);
+        for (const event of events) {
+          if (event.e === 'cue') this.playCue(event);
+          if (event.e === 'torch_taken') this.torchHoops?.take(event.hoop);
+          if (event.e === 'torch_hung' && this.torchHoops && app.painted) {
+            const hand = heldLight(session.facing, ...app.painted.standingSole(this.player), 4, session.state.player.race);
+            const head = this.torchFlame?.visible ? this.torchFlame : { x: hand.x, y: hand.y - hand.hand.high };
+            this.torchHoops.hang(event.hoop, this.time.now, head, hand.y, this.player.depth + 0.001,
+              RICH.motion && document.documentElement.dataset.motion !== 'reduced');
+            this.torchFlame?.setVisible(false);
+          }
+        }
       }),
       session.on('change', () => this.refresh()),
     ];
@@ -4631,6 +4648,7 @@ export class WorldScene extends Phaser.Scene {
     this.playSong(s);
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
+    this.torchHoops?.frame(time, this.cameras.main.worldView, RICH.motion && document.documentElement.dataset.motion !== 'reduced');
     this.placeNightPools(s);
     this.wakeOwed = this.valleyRests ? VALLEY_WAKE : Math.max(0, this.wakeOwed - 1);
     this.placeHalos(s);
@@ -7166,7 +7184,10 @@ export class WorldScene extends Phaser.Scene {
   /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
   private addLamp(l: Lamp): void {
     this.lamps.push(l);
-    this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head }, ground: !app.painted });
+    const head = { x: l.x, y: l.y - l.head };
+    const [r, g, b] = PAINTED_LIGHTS.hoop.lamp;
+    const tint = l.kind === 'hoop' ? Phaser.Display.Color.GetColor(Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)) : undefined;
+    this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { ...head, tint }, ground: !app.painted });
   }
 
   /**
@@ -7925,6 +7946,7 @@ export class WorldScene extends Phaser.Scene {
       ? { ...heldLight(s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'torch', seed: 0 }
       : undefined;
     if (hand) lights.push(hand);
+    else if (isNight(this.b, s.tick) && this.torchHoops?.flightLight) lights.push(this.torchHoops.flightLight);
     if (this.night > 0) {
       // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
       const t = q.get('testlight');
@@ -9413,6 +9435,8 @@ export class WorldScene extends Phaser.Scene {
     if (carriedKind(this.b, s.state) !== undefined) return { label: 'Set the stone down', run: () => this.setDownStone(), tile: [x, y] };
     const [fx, fy] = DIRS[s.facing];
     if (this.layingFire) return this.layingTarget(s, tile, this.layingFire);
+    const hoop = hoopOfferAt(this.b, s.state, s.tick, s.pos);
+    if (hoop) return { label: hoop.label, run: () => void app.ui.hunt(hoop.action), tile: [x, y], mark: false };
     const pile = s.state.player.pile;
     if (pile?.at[0] === tile[0] && pile.at[1] === tile[1] && !(isNight(this.b, s.tick) && burningBranchTargetAt(this.b, s.state, s.tick, s.pos, tile))) {
       const offer = this.fireTarget(s, tile);

@@ -10,7 +10,7 @@ import { LYING_TURN, LyingTorches, TORCH_FLAME_SHEET, TORCH_SHEET, flameFoot } f
 import { StoneLayer } from '../src/scenes/stones';
 import { handAt, handHiddenAt, kitClipFor } from '../src/clips';
 import { stoneMotion } from '../src/stone-art';
-import { torchTargetAt } from '../src/torch-target';
+import { hoopOfferAt, torchTargetAt } from '../src/torch-target';
 import { describe as eventText } from '../src/text';
 
 interface Piece { alive: boolean; x: number; y: number; depth?: number; visible: boolean }
@@ -91,6 +91,24 @@ describe('what A offers for a torch', () => {
     expect(offer(near, near.player.at)).toBeUndefined();
     expect(act(near, offer(near, torch.at)!.action).player.torchLit).toBe(TORCH);
     expect(offer(near, torch.at, torch.until)).toBeUndefined();
+  });
+
+  test('the hoop offers the fire actions on the stairs and stays quiet in town', () => {
+    const valley = loadPixelBundle();
+    const s = holding();
+    const at: Tile = [17, 12];
+    const hoop = 'core/torch-hoop-south';
+    expect(hoopOfferAt(valley, s, s.tick, at)).toEqual({
+      label: 'Light the torch', action: { t: 'feed', fire: hoop, item: TORCH, at },
+    });
+    expect(hoopOfferAt(valley, s, s.tick, [17, 9])).toBeUndefined();
+    s.player.torchLit = TORCH;
+    expect(hoopOfferAt(valley, s, s.tick, at)).toBeUndefined();
+    delete s.player.torchLit;
+    delete s.player.worn.hand;
+    expect(hoopOfferAt(valley, s, s.tick, at)).toEqual({
+      label: 'Take a burning branch', action: { t: 'feed', fire: hoop, item: 'core/burning-branch', at },
+    });
   });
 
   test('its lighting and its going out are said', () => {

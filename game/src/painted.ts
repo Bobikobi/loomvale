@@ -5788,6 +5788,10 @@ export class PaintedMount {
     return paintedLamps(this.lampHeads(), this.origin[0], this.origin[1]);
   }
 
+  torchHoopOrigin(): readonly [number, number] | undefined {
+    return this.scene.id === 'valley-v1' && drawn(true, this.hold, 'walls') ? this.origin : undefined;
+  }
+
   /** The painted houses' chimney tops in world px, each with its house's ground row and the house (its emitters' 'chimney' rows; a land with none has none). */
   private chimneys(): { x: number; y: number; ground: number; house: string }[] {
     const [ox, oy] = this.origin;
