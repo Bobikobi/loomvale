@@ -32,9 +32,9 @@ const abgr = (c: number): number => (0xff000000 | ((c & 255) << 16) | (c & 0xff0
 const [RIM, RED, ORANGE, GOLD, PALE] = FLAME_COLOURS.map(abgr) as [number, number, number, number, number];
 
 /** art px a second the noise climbs in still air */
-const CLIMB = 15;
+export const FLAME_CLIMB = 15;
 /** how much deeper than plain noise the gaps between the tongues are cut */
-const CONTRAST = 1.15;
+export const FLAME_CONTRAST = 1.15;
 /** the longest level run of its edge, art px, plus one */
 const LEVEL = 4;
 /** a shoulder: this many columns side by side whose tops stand within `SHOULDER_STEP` of each other, over this height from the logs */
@@ -44,7 +44,8 @@ const LEAN = 0.9, LEAN_POWER = 1.12;
 /** its foot on the wood, px: how far over a log a tongue may first show, and how far down a log's face one may lick */
 const RISE = 4, LICK = 4;
 /** how far under the field's own foot the flame reaches down to the wood: past it lies a log's far end on the ground, and nothing burns there */
-const REACH = 4;
+export const FLAME_WOOD_REACH = 4;
+const REACH = FLAME_WOOD_REACH;
 const burns = (line: number) => line - WOOD_ROW <= REACH;
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -140,6 +141,23 @@ export interface FlameAir {
   burnt: number;
 }
 
+/** The held field before the small picture's shaping passes. */
+export interface FlameFieldStep {
+  readonly middle: Float32Array;
+  readonly half: Float32Array;
+  time: number;
+  t: number;
+  climb: number;
+  tall: number;
+  top: number;
+  low: number;
+  cool: number;
+  wind: number;
+  eaten: number;
+  windblown: boolean;
+  coreTaper: number;
+}
+
 /** One picture per visible fire. Its clock is independent of the render frame rate. */
 export class FlameOutline {
   readonly bytes = new Uint8ClampedArray(width * height * 4);
@@ -147,6 +165,10 @@ export class FlameOutline {
   /** by the height over the foot: the middle line, half the width, and how much the noise eats at the middle */
   private readonly middle = new Float32Array(height);
   private readonly half = new Float32Array(height);
+  readonly field: FlameFieldStep = {
+    middle: this.middle, half: this.half, time: 0, t: 0, climb: 0, tall: 1, top: -1,
+    low: 0, cool: 0, wind: 0, eaten: 1, windblown: false, coreTaper: 2,
+  };
   private readonly bend = new Float32Array(height);
   /** the row of every column's top, `height` where nothing is lit */
   private readonly tops = new Int16Array(width);
@@ -199,8 +221,8 @@ export class FlameOutline {
     const { gust, wet } = this;
     const wind = Math.abs(gust);
     // a held page or a visit indoors is not a gust that blew all that time
-    this.carried += CLIMB * 0.5 * wind * FLAME_LIFE_LOOK.pace * Math.min(gap, 250) / 1000;
-    const climb = t * CLIMB + this.carried;
+    this.carried += FLAME_CLIMB * 0.5 * wind * FLAME_LIFE_LOOK.pace * Math.min(gap, 250) / 1000;
+    const climb = t * FLAME_CLIMB + this.carried;
 
     const low = Math.max(clamp((air.burnt - 0.08) / 0.6), clamp((0.6 - air.strength) / 0.3));
     const beat = grain(seed + 9, t * 2, 0);
@@ -241,6 +263,18 @@ export class FlameOutline {
     const thick = 2.9 * (1 + 0.45 * wind);
     const tongue = 3.7 * (1 + 0.45 * wind);
     const eaten = 1 + 0.3 * wind + 0.12 * wet;
+    const field = this.field;
+    field.time = time;
+    field.t = t;
+    field.climb = climb;
+    field.tall = tall;
+    field.top = top;
+    field.low = low;
+    field.cool = cool;
+    field.wind = wind;
+    field.eaten = eaten;
+    field.windblown = windblown;
+    field.coreTaper = coreTaper;
     let first = width, last = -1;
     for (let x = 0; x < width; x++) {
       const gate = low > 0 ? low * 2.2 * smooth(clamp(2.4 * grain(seed + 7, (x - centre) / 2.7, t * 0.6) - 0.6)) : 0;
@@ -270,7 +304,7 @@ export class FlameOutline {
         const warp = 0.5 * grain(seed + 6, up / 9 - t * 1.5, off / 6);
         const broad = grain(seed, off / thick + 11 + warp, (up - climb) / 15);
         const fine = grain(seed + 1, off / 1.9 + 3, (up - climb) / 6.5);
-        const heat = Math.max(core, body - rough * (0.82 * clamp(0.5 + CONTRAST * (broad - 0.5)) + 0.18 * fine - 0.12) * 1.42);
+        const heat = Math.max(core, body - rough * (0.82 * clamp(0.5 + FLAME_CONTRAST * (broad - 0.5)) + 0.18 * fine - 0.12) * 1.42);
         if (heat <= 0) continue;
         lit = true;
         const high = up / 27;

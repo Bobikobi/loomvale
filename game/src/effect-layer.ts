@@ -15,6 +15,7 @@ import {
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
 import { mirrorFlame, shapeColdFlame } from './flame-bend';
+import { FlameCard } from './flame-card';
 import { FlameOutline, flameWood, LIVE_FLAME, type FlameWood } from './flame-outline';
 import { keptInPainted } from './idle-air';
 import { SUCCESS_LIGHT } from './jolt';
@@ -172,7 +173,7 @@ export class EffectLayer {
     })));
   }
 
-  liveFlame(seed: number) {
+  liveFlame(seed: number, time: number) {
     const { width: w, height: h } = LIVE_FLAME;
     // under the sheet's own key, so what leaves a camp fire's frames alone leaves this one alone too (world.ts readNear)
     const key = `${EFFECTS.campfire.texture}-live-${this.scene.sys.settings.key}-${this.nextFlame++}`;
@@ -182,11 +183,17 @@ export class EffectLayer {
     const ctx = tex.getContext();
     const image = ctx.createImageData(w, h);
     const outline = new FlameOutline(seed);
-    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.textures.remove(key));
-    return { key, outline, wood: this.campfireWood(), upload: (bytes: Uint8ClampedArray) => {
+    const wood = this.campfireWood();
+    const card = FlameCard.make(this.scene, tex, seed, wood, time);
+    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      card?.destroy();
+      this.scene.textures.remove(key);
+    });
+    return { key, outline, wood, card, upload: (bytes: Uint8ClampedArray) => {
       image.data.set(bytes);
       ctx.putImageData(image, 0, 0);
-      tex.refresh();
+      if (card) card.upload(tex.getCanvas(), outline.field);
+      else tex.refresh();
     } };
   }
 
