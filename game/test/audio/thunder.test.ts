@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, vi } from 'vitest';
 
 import { NEAREST, nextThunderStrike, STRIKE_DISTANCE, THUNDER_CHARGE, type ThunderStrike } from '../../src/audio/nature-schedule';
-import { BLOW_NEAR, PACE, pickTake, RAIN_DIP, RAIN_UNDER, rainWay, REACH_METRES, reachOf, REST, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
+import { BLOW_NEAR, CLAP_ROLL, PACE, pickRoll, pickTake, RAIN_DIP, RAIN_UNDER, rainWay, REACH_METRES, reachOf, REST, ROLL_CUT, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
 
 const strike = (distanceMetres: number, seed = 1): ThunderStrike => ({ atMs: 0, soundAtMs: 0, seed, distanceMetres, leadMs: distanceMetres <= NEAREST.metres ? NEAREST.leadMs : 0, pan: 0.3 });
 const row = (file: string, weight: ThunderTake['weight'], lead?: number): ThunderTake => ({ file, weight, gain: 1, lead });
@@ -94,17 +94,29 @@ test('the farther a strike, the quieter and duller, and its own seed sets its pa
 
 /** A context whose every node keeps what it was given; the sources started are the thunders heard. */
 function stage(answer: (file: string) => boolean = () => true, takes = [row('n', { close: 1 }), row('f', { close: 1 })], rain?: AudioParam) {
-  const started: { buffer: unknown; at: number; playbackRate: { value: number }; stop: ReturnType<typeof vi.fn> }[] = [];
-  const node = () => ({ connect: (to: unknown) => to, disconnect: vi.fn(), frequency: { value: 0 }, gain: { value: 0, setTargetAtTime: vi.fn() }, pan: { value: 0 }, playbackRate: { value: 1 } });
+  const nodes: { disconnect: ReturnType<typeof vi.fn> }[] = [];
+  const node = () => {
+    const made = { connect: (to: unknown) => to, disconnect: vi.fn(), frequency: { value: 0 },
+      gain: { value: 0, setTargetAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() }, pan: { value: 0 }, playbackRate: { value: 1 } };
+    nodes.push(made);
+    return made;
+  };
+  const source = () => {
+    const made = { ...node(), buffer: null as unknown, at: 0, offset: 0, stop: vi.fn(),
+      onended: undefined as (() => void) | undefined,
+      start: (at: number, offset = 0) => { made.at = at; made.offset = offset; started.push(made); } };
+    return made;
+  };
+  const started: ReturnType<typeof source>[] = [];
   const context = {
     currentTime: 0,
     createGain: node, createBiquadFilter: node, createStereoPanner: node,
-    createBufferSource: () => { const s = { ...node(), buffer: null, at: 0, stop: vi.fn(), onended: undefined as (() => void) | undefined, start: (at: number) => { s.at = at; started.push(s); } }; return s; },
+    createBufferSource: source,
     decodeAudioData: (name: unknown) => Promise.resolve({ name, duration: 12 }),
   };
   const fetcher = vi.fn((file: string) => Promise.resolve({ ok: answer(file), status: 404, arrayBuffer: () => Promise.resolve(file) }));
   const sound = new ThunderSound(context as unknown as BaseAudioContext, {} as AudioNode, fetcher as unknown as typeof fetch, takes, rain);
-  return { started, context, fetcher, sound };
+  return { started, context, fetcher, sound, nodes };
 }
 const settled = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
 
@@ -224,4 +236,86 @@ test('every take has its file, small, and its licence line', () => {
     expect(statSync(home + file).size, file).toBeLessThan(200_000);
     expect(licence).toContain(file.replace('sounds/', ''));
   }
+});
+
+test('the strike seed gives about one clap in three a separate roll, only through the near reach', () => {
+  const approved = ['sounds/thunder-near-2.mp3', 'sounds/thunder-far-1.mp3', 'sounds/thunder-far-2.mp3'];
+  for (const [metres, draws] of [[50, true], [700, true], [1_400, true], [2_200, false]] as const) {
+    let rolls = 0;
+    for (let seed = 0; seed < 3_200; seed += 1) {
+      const blow = strike(metres, seed);
+      const clap = pickTake(blow, THUNDER_TAKES)!;
+      const roll = pickRoll(blow, clap);
+      expect(pickRoll(blow, clap)).toBe(roll);
+      if (!roll) continue;
+      expect(approved).toContain(roll.file);
+      expect(roll.file).not.toBe(clap.file);
+      rolls += 1;
+    }
+    if (draws) {
+      expect(rolls / 3_200).toBeGreaterThanOrEqual(0.28);
+      expect(rolls / 3_200).toBeLessThanOrEqual(0.38);
+    } else expect(rolls).toBe(0);
+  }
+});
+
+test('a roll starts under the clap, makes no second rain dip, and both paths disconnect', async () => {
+  const rain = { setTargetAtTime: vi.fn() };
+  const { started, sound, nodes } = stage(undefined, [...THUNDER_TAKES], rain as unknown as AudioParam);
+  sound.near();
+  await settled();
+  const blow = strike(50, 2);
+  sound.strike(blow);
+  expect(started).toHaveLength(2);
+  const [clap, roll] = started;
+  const arrival = clap!.at + TEAR.lead! / clap!.playbackRate.value;
+  expect(roll!.at - arrival).toBeCloseTo(CLAP_ROLL.startsSeconds);
+  expect(roll!.at).toBeLessThan(clap!.stop.mock.calls[0]![0]);
+  expect(roll!.offset).toBeGreaterThan(0);
+  expect(roll!.stop.mock.calls[0]![0] - arrival).toBeCloseTo(CLAP_ROLL.endsSeconds);
+  expect(rain.setTargetAtTime).toHaveBeenCalledTimes(2);
+  expect(clap!.onended).toBeTypeOf('function');
+  expect(roll!.onended).toBeTypeOf('function');
+  clap!.onended!();
+  roll!.onended!();
+  expect(nodes.every(({ disconnect }) => disconnect.mock.calls.length === 1)).toBe(true);
+});
+
+test('a selected roll that has not loaded falls back to the clap and a cellar only plays the clap', async () => {
+  const blow = strike(50, 2);
+  const tail = pickRoll(blow, TEAR)!;
+  for (const cellar of [false, true]) {
+    const { started, sound } = stage((file) => cellar || file !== tail.file, [...THUNDER_TAKES]);
+    sound.near();
+    await settled();
+    sound.strike(blow, undefined, cellar);
+    expect(started.map(({ buffer }) => (buffer as { name: string }).name)).toEqual([TEAR.file]);
+  }
+});
+
+test('another strike can start while the previous roll sounds without stacking the two rolls', async () => {
+  const { context, started, sound } = stage(undefined, [...THUNDER_TAKES]);
+  sound.near();
+  await settled();
+  sound.strike(strike(350, 6));
+  expect(started).toHaveLength(2);
+  context.currentTime = 4;
+  expect(context.currentTime).toBeLessThan(started[1]!.stop.mock.calls[0]![0]);
+  sound.strike(strike(350, 2));
+  expect(started).toHaveLength(4);
+  expect(started[1]!.stop).toHaveBeenLastCalledWith(started[2]!.at + ROLL_CUT);
+});
+
+test('leaving the storm before the clap cancels both sources, and the sleep cue plays a single far take', async () => {
+  const { started, sound } = stage(undefined, [...THUNDER_TAKES]);
+  sound.near();
+  await settled();
+  const blow = strike(350, 6);
+  sound.strike(blow);
+  expect(started).toHaveLength(2);
+  sound.drop();
+  for (const source of started) expect(source.stop).toHaveBeenLastCalledWith();
+  await sound.farRoll(blow, {} as AudioNode, new AbortController().signal);
+  expect(started).toHaveLength(3);
+  expect((started[2]!.buffer as { name: string }).name).toBe(pickTake(strike(STRIKE_DISTANCE[1], blow.seed), THUNDER_TAKES)!.file);
 });
