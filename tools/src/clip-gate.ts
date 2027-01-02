@@ -45,6 +45,7 @@
  *                                clip in which no body walks. If neither the meta nor `--body` names it, the comparison
  *                                still requires the measured block for a body clip.
  *   load                         owed by `figure-carry`: { carries, weight, might, race? }, what made the walk heavy (clip-gate-load.ts)
+ *   query, url                   the page the clip was recorded on (each a whole page); a clip with no game page says `studio` instead (`player-defaults`)
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
@@ -92,6 +93,7 @@ import { PNG } from 'pngjs';
 
 import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
+import { presenceOf } from '../../game/src/painted-presence';
 import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
@@ -364,6 +366,34 @@ export function checkTickHold(meta: ClipMeta | undefined): Check[] {
   const frozen = TICK_HOLDS.filter((h) => named.has(h));
   if (frozen.length === 0) return [];
   return [{ id: 'tick-hold', pass: false, value: frozen.map((h) => `hold=${h}`).join(', '), bar: 'no hold that freezes the session tick: what eases or burns on the tick never moves in the clip', source: at('game/src/painted.ts', 'afterAdvance(tick: number)') }];
+}
+
+/**
+ * A film must be recorded in the game a player has. A page that names `painted=` keeps its own query whole and loses the game's defaults
+ * (`paintedQuery`, game/src/trial.ts), so it has to carry `seethrough=1` itself, and `base=1` when its land is valley-v1 (another land stands on
+ * no map of its own; a page that names no land is valley-v1). A page without `painted=` gets both, unless its own value comes first and turns it off.
+ * A meta says its page in `query` or `url`; a clip with no game page in it says so in `studio`, the word `checkSky` reads. A meta with neither fails:
+ * a film whose page is unknown is the one this check is for.
+ */
+export function checkPlayerDefaults(meta: ClipMeta | undefined): Check[] {
+  if (!meta) return [];
+  const texts = [meta.query, meta.url].filter(nonBlank);
+  const source = `${at('game/src/trial.ts', 'export const PAINTED_DEFAULT')}, presenceOf`;
+  const bar = 'the page a player has: the see-through on, and on valley-v1 the valley as the land (base=1)';
+  const line = (pass: boolean, value: unknown, info?: true): Check[] => [{ id: 'player-defaults', pass, value, bar, source, ...(info ? { info } : {}) }];
+  if (texts.length === 0) return nonBlank(meta.studio) ? line(true, { studio: meta.studio }, true)
+    : line(false, 'no page in the meta: write `query` (or `url`) as the page the clip was recorded on, or `studio` when no game page is in it');
+  const add = new Set<string>();
+  for (const text of texts) {
+    const page = text.split('#')[0]!; // the game reads location.search, which has no hash
+    const search = page.includes('?') ? page.slice(page.indexOf('?')) : page;
+    const q = new URLSearchParams(search);
+    const { seeThrough, base } = presenceOf(search);
+    if (!seeThrough && (q.has('painted') || q.has('seethrough'))) add.add('seethrough=1');
+    const valley = (q.get('painted') || 'valley-v1') === 'valley-v1';
+    if (!base && valley && (q.has('painted') || q.has('base'))) add.add('base=1');
+  }
+  return line(add.size === 0, add.size === 0 ? 'as a player has it' : `add ${[...add].join(' and ')} to the page's query (before any other value of the same key)`);
 }
 
 /** The sky words the page takes (`?sky=`, scenes/world.ts). */
@@ -1076,7 +1106,7 @@ export function main(argv: string[]): number {
   const shippedStepsPassed = today !== undefined && feet.some((c) => c.id === 'step-slip' && c.pass);
   const checks = derived ? derived.checks : [
     ...checkMeta(filled, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }, shippedStepsPassed),
-    ...feet, ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
+    ...feet, ...checkTickHold(meta), ...checkPlayerDefaults(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
     ...compared, ...checkClip(info, meta?.kind), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
