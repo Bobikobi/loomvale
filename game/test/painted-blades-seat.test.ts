@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 import { PaintedBlades } from '../src/painted-blades';
+import type { SeatRequest } from '../src/painted-seat-bake';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : stub), apply: () => stub });
@@ -64,5 +65,88 @@ test('a stump takes its cached contact shade on the turn frame and bakes a missi
     expect(shade).toHaveBeenCalledTimes(2);
   } finally {
     app.painted = old;
+  }
+});
+
+function spriteSeatRig(value?: string) {
+  const postMessage = vi.fn<(request: SeatRequest, transfer?: Transferable[]) => void>();
+  const has = vi.fn(() => false);
+  const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
+    seatsEnabled: true, tiles: {}, hold: { has }, baseMode: true,
+    world: { textures: {} }, bakeWorker: { postMessage }, x0: 0, y0: 0,
+    scene: { width: 120, height: 120 }, bundle: { sprites: {}, resources: {} }, seatSequence: 0,
+    seatsOfSprite: new WeakMap(), seatWaiting: new Map(), seatSprites: new Map(),
+    seatArt: new Map(), seatsOfPiece: new Map([[1, {}]]), treeByPiece: new Map(),
+  }) as PaintedMount;
+  const getData = vi.fn((key: string) => key === value ? 'round' : undefined);
+  const sprite = {
+    x: 10, y: 10, originX: 0, originY: 0, displayWidth: 5, displayHeight: 5,
+    rotation: 0, flipX: false, active: true, texture: { key: 'rock' },
+    frame: { name: '__BASE', cutWidth: 20, cutHeight: 20, source: { image: {} } },
+    once: vi.fn(), getData,
+  };
+  return { mount, sprite, getData, has, postMessage, image: sprite as unknown as Parameters<PaintedMount['seatSprite']>[0] };
+}
+
+test('caster seat queries reuse the availability checked at setup', () => {
+  const { mount, has } = spriteSeatRig();
+  const tree = { name: 'woods-tree' } as Parameters<PaintedMount['spriteHasSeat']>[0];
+  vi.stubGlobal('Worker', class {});
+  vi.stubGlobal('OffscreenCanvas', class {});
+  vi.stubGlobal('createImageBitmap', vi.fn());
+  try {
+    expect(mount.spriteHasSeat(tree)).toBe(true);
+    expect(mount.pieceHasSeat(1)).toBe(true);
+    expect(has).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('stationary sprite refreshes skip reading the source and building placement strings', async () => {
+  const { mount, sprite, image, getData, postMessage } = spriteSeatRig();
+  const key = vi.spyOn(String.prototype, 'replace');
+  const textureKeyReads = () => key.mock.calls.filter(([pattern]) => String(pattern) === '/^seat[\\da-f]+:/').length;
+  vi.stubGlobal('Worker', class {});
+  vi.stubGlobal('OffscreenCanvas', class {});
+  vi.stubGlobal('createImageBitmap', async () => ({}));
+  try {
+    mount.seatSprite(image);
+    await Promise.resolve();
+    await Promise.resolve();
+    const calls = textureKeyReads();
+    expect(calls).toBe(1);
+    mount.seatSprite(image);
+    mount.seatSprite(image);
+    expect(textureKeyReads()).toBe(calls);
+    expect(getData).toHaveBeenCalledTimes(2);
+    const outside = { ...sprite, x: 300 } as unknown as typeof image;
+    mount.seatSprite(outside);
+    expect(textureKeyReads()).toBe(calls);
+    expect(postMessage.mock.calls.filter(([msg]) => 'seatChange' in msg)).toHaveLength(1);
+  } finally {
+    key.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each(['lain', 'seatGroundOnly'])('keeps the original art for a pick-up (%s) and still seats its ground', async (marker) => {
+  const { mount, image, postMessage } = spriteSeatRig(marker);
+  vi.stubGlobal('Worker', class {});
+  vi.stubGlobal('OffscreenCanvas', class {});
+  vi.stubGlobal('createImageBitmap', async () => ({}));
+  try {
+    mount.seatSprite(image);
+    await Promise.resolve();
+    await Promise.resolve();
+    const request = postMessage.mock.calls.find(([msg]) => 'seatChange' in msg)?.[0];
+    const source = request && 'seatChange' in request ? request.seatChange.source : undefined;
+    expect(source).toMatchObject({ movable: true, art: 'sprite:rock:__BASE' });
+    expect(source?.kitTint).toBeUndefined();
+    expect(mount.spriteHasSeat(image)).toBe(true);
+    mount.seatSprite(image, false);
+    expect(postMessage).toHaveBeenLastCalledWith({ seatChange: { id: source?.id, off: true, forget: false } });
+  } finally {
+    vi.unstubAllGlobals();
   }
 });

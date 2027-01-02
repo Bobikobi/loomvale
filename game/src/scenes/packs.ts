@@ -166,6 +166,7 @@ export class PackLayer {
     const y = drop.y * T;
     const image = kitImage(this.scene, x, y, app.painted?.skinOf(ref, x, y) ?? ref).setOrigin(0.5)
       .setDisplaySize(info.w * scale, info.h * scale).setDepth(y + drop.size * T / 2);
+    image.setData('seatGroundOnly', true);
     app.painted?.seatSprite(image);
     return { drop, image };
   }

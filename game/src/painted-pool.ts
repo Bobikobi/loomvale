@@ -903,7 +903,7 @@ export class PaintedPool {
     const landOx = world.standing?.ox ?? 0;
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
-    const keys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
+    const keys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy, c.seated));
     const slots = casters.length ? casterSlots(keys, this.casterSlot) : [];
     const pl = this.pieceLights(lights);
     const rows = lights.map((l) => lightNow(PAINTED_LIGHTS[l.kind], 0));
@@ -989,7 +989,7 @@ export class PaintedPool {
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
     const rooms = world.rooms ?? [];
-    const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
+    const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy, c.seated));
     const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lasting.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')};${this.flameKey}`;
     // her night shadows, each from the light that casts it (her-shadow.ts herSuns, on this frame's lights): laid in that light's box (ruling A)
     const her = this.noHerShade ? -1 : casters.findIndex((c) => c.her && c.at);
@@ -1004,8 +1004,7 @@ export class PaintedPool {
     // the ground's row under her gait: her idle may arrive in the middle of a walk and move it under the same frame
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
-    const seats = casters.map((c) => c.seated ? '1' : '0').join('');
-    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};s${seats};${lightsKey}${lasting.some((l) => l.lean) ? `;o${lasting.map((l) => l.lean ?? 0).join(',')}` : ''};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
+    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey}${lasting.some((l) => l.lean) ? `;o${lasting.map((l) => l.lean ?? 0).join(',')}` : ''};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
     // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
     this.orderBoxes(lights);
     // the land changed after a steady light's box was filled: one box a frame is compared, and filled again where it did, though nothing else asks for a drawing. A light that comes back into

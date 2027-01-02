@@ -201,30 +201,34 @@ export function makeSeat(pose: SeatPose, feet: readonly ContactPoint[], ground: 
 export function tintSeat(rgba: Uint8ClampedArray, stride: number, x: number, y: number, seat: Seat, shift?: (row: number) => number): void {
   for (const c of seat.columns) {
     if (c.material === 'grass') continue;
-    const local = c.ground[2]!;
-    const mean = Math.floor((local[0] + local[1] + local[2]) / 3);
-    for (let d = 0; d < c.depth + c.reach; d++) {
-      if (c.row < d) break;
+    for (let d = 0; d < c.depth + c.reach && d <= c.row; d++) {
       const row = c.row - d;
       const q = ((y + row) * stride + x + c.column + (shift?.(row) ?? 0)) * 4;
-      if (rgba[q + 3]! < 128) continue;
-      if (d >= c.depth) {
-        const weight = Math.floor(25 * (c.depth + c.reach - d) / c.reach);
-        const value = Math.floor((rgba[q]! + rgba[q + 1]! + rgba[q + 2]!) / 3);
-        for (let k = 0; k < 3; k++) {
-          const target = clampByte(value + local[k]! - mean);
-          rgba[q + k] = (rgba[q + k]! * (100 - weight) + target * weight + 50) / 100 | 0;
-        }
-      } else {
-        let keep = c.material === 'sand' ? 85 + Math.floor(9 * d / Math.max(1, c.depth - 1))
-          : c.material === 'paving' ? 71 + 9 * (d % 2) : 89 - Math.floor(23 * d / c.depth);
-        if (seat.heap) keep = Math.min(keep, 72);
-        for (let k = 0; k < 3; k++) {
-          const ground = c.ground[d]![k]!;
-          const colour = seat.blendsInk ? Math.floor((ground * 4 + rgba[q + k]!) / 5) : ground;
-          rgba[q + k] = (colour * keep + 50) / 100 | 0;
-        }
-      }
+      tintSeatPixel(rgba, q, seat, c, d);
+    }
+  }
+}
+
+/** Tint one source pixel using the seat row it covers in the drawn pose. */
+export function tintSeatPixel(rgba: Uint8ClampedArray, q: number, seat: Seat, c: SeatColumn, d: number): void {
+  if (c.material === 'grass' || d < 0 || d >= c.depth + c.reach || rgba[q + 3]! < 128) return;
+  if (d >= c.depth) {
+    const local = c.ground[2]!;
+    const mean = Math.floor((local[0] + local[1] + local[2]) / 3);
+    const weight = Math.floor(25 * (c.depth + c.reach - d) / c.reach);
+    const value = Math.floor((rgba[q]! + rgba[q + 1]! + rgba[q + 2]!) / 3);
+    for (let k = 0; k < 3; k++) {
+      const target = clampByte(value + local[k]! - mean);
+      rgba[q + k] = (rgba[q + k]! * (100 - weight) + target * weight + 50) / 100 | 0;
+    }
+  } else {
+    let keep = c.material === 'sand' ? 85 + Math.floor(9 * d / Math.max(1, c.depth - 1))
+      : c.material === 'paving' ? 71 + 9 * (d % 2) : 89 - Math.floor(23 * d / c.depth);
+    if (seat.heap) keep = Math.min(keep, 72);
+    for (let k = 0; k < 3; k++) {
+      const ground = c.ground[d]![k]!;
+      const colour = seat.blendsInk ? Math.floor((ground * 4 + rgba[q + k]!) / 5) : ground;
+      rgba[q + k] = (colour * keep + 50) / 100 | 0;
     }
   }
 }

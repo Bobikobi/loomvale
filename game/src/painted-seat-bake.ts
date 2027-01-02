@@ -1,7 +1,7 @@
 import type { GroundKinds } from './painted-kinds';
 import { plantsOf, type PaintedPlant } from './painted-grass-edge';
 import { leanRow } from './painted-wind';
-import { footprintOfSeat, makeSeat, meetsSeat, seatMaterial, seatOverlap, SEAT_REACH, shadeSeats, stampSeat, tintSeat, type Seat, type SeatBox, type SeatGround, type SeatMaterial, type SeatPose } from './painted-seat';
+import { footprintOfSeat, makeSeat, meetsSeat, seatMaterial, seatOverlap, SEAT_REACH, shadeSeats, stampSeat, tintSeat, tintSeatPixel, type Seat, type SeatBox, type SeatGround, type SeatMaterial, type SeatPose } from './painted-seat';
 
 export interface SeatUnit extends SeatBox {
   key: string;
@@ -185,17 +185,6 @@ export function seatGround(land: Pick<SeatLand, 'kinds'>, reads: readonly UnitRe
 
 const MATERIALS: readonly SeatMaterial[] = ['grass', 'earth', 'sand', 'paving', 'water'];
 
-function rescaleSeat(image: ImageData, w: number, h: number, flip = false): ImageData {
-  const out = new ImageData(w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const ix = Math.floor((flip ? w - 1 - x : x) * image.width / w);
-    const iy = Math.floor(y * image.height / h);
-    const p = (iy * image.width + ix) * 4;
-    out.data.set(image.data.subarray(p, p + 4), (y * w + x) * 4);
-  }
-  return out;
-}
-
 export class SeatBake {
   readonly sources = new Map<string, SeatSource>();
   private readonly silhouettes = new Map<string, ImageData>();
@@ -347,60 +336,22 @@ export class SeatBake {
     const art = this.silhouettes.get(source.art);
     const seat = art && await this.seat(source);
     if (!art || !seat?.columns.some((c) => c.material !== 'grass')) return undefined;
-    if (source.turn) return this.turnedVariant(source, art, seat, source.turn);
-    const img = rescaleSeat(art, source.w, source.h, source.flip);
-    const base = new ImageData(new Uint8ClampedArray(img.data), img.width, img.height);
-    tintSeat(img.data, img.width, 0, 0, seat);
-    const picture = rescaleSeat(img, art.width, art.height, source.flip);
-    const original = rescaleSeat(base, art.width, art.height, source.flip);
-    // Preserve the source silhouette, including its soft edge, when resampling the colour.
-    let hash = 2166136261;
-    let differs = false;
-    const fixed = new Set(seat.columns.filter((c) => c.material === 'grass').map((c) => {
-      const x = source.flip ? source.w - 1 - c.column : c.column;
-      return Math.floor(x * art.width / source.w);
-    }));
-    for (let i = 0; i < art.width * art.height; i++) {
-      const p = i * 4;
-      for (let c = 0; c < 3; c++) {
-        if (fixed.has(i % art.width) || picture.data[p + c] === original.data[p + c]) {
-          picture.data[p + c] = art.data[p + c]!;
-        }
-        if (picture.data[p + c] !== art.data[p + c]) differs = true;
-        hash = Math.imul(hash ^ picture.data[p + c]!, 16777619);
-      }
-      picture.data[p + 3] = art.data[p + 3]!;
-    }
-    return differs ? { skin: (hash >>> 0).toString(16), pair: await seatBitmaps(picture) } : undefined;
-  }
-
-  private async turnedVariant(source: SeatSource, art: ImageData, seat: Seat, turn: NonNullable<SeatSource['turn']>): Promise<SeatSkin | undefined> {
-    const pose = new ImageData(source.w, source.h);
-    for (let y = 0; y < pose.height; y++) for (let x = 0; x < pose.width; x++) {
-      const dx = source.x + x + 0.5 - turn.left, dy = source.y + y + 0.5 - turn.top;
-      const u = Math.floor((dx * turn.cos + dy * turn.sin) * art.width / turn.w);
-      const v = Math.floor((dy * turn.cos - dx * turn.sin) * art.height / turn.h);
-      if (u < 0 || v < 0 || u >= art.width || v >= art.height) continue;
-      const i = (v * art.width + (source.flip ? art.width - 1 - u : u)) * 4;
-      pose.data.set(art.data.subarray(i, i + 4), (y * pose.width + x) * 4);
-    }
-    const original = new Uint8ClampedArray(pose.data);
-    tintSeat(pose.data, pose.width, 0, 0, seat);
+    const { turn } = source;
+    const columns = new Array<Seat['columns'][number]>(source.w);
+    for (const column of seat.columns) columns[column.column] = column;
     const picture = new ImageData(new Uint8ClampedArray(art.data), art.width, art.height);
     let hash = 2166136261;
     let differs = false;
     for (let y = 0; y < art.height; y++) for (let x = 0; x < art.width; x++) {
-      const u = ((source.flip ? art.width - 1 - x : x) + 0.5) * turn.w / art.width;
-      const v = (y + 0.5) * turn.h / art.height;
-      const px = Math.floor(turn.left - source.x + u * turn.cos - v * turn.sin);
-      const py = Math.floor(turn.top - source.y + u * turn.sin + v * turn.cos);
+      const u = ((source.flip ? art.width - 1 - x : x) + 0.5) * (turn?.w ?? source.w) / art.width;
+      const v = (y + 0.5) * (turn?.h ?? source.h) / art.height;
+      const px = Math.floor(turn ? turn.left - source.x + u * turn.cos - v * turn.sin : u);
+      const py = Math.floor(turn ? turn.top - source.y + u * turn.sin + v * turn.cos : v);
       const p = (y * art.width + x) * 4;
-      const q = (py * pose.width + px) * 4;
+      const column = columns[px];
+      if (column && py >= 0 && py < source.h) tintSeatPixel(picture.data, p, seat, column, column.row - py);
       for (let c = 0; c < 3; c++) {
-        if (px >= 0 && py >= 0 && px < pose.width && py < pose.height && pose.data[q + c] !== original[q + c]) {
-          picture.data[p + c] = pose.data[q + c]!;
-          differs ||= picture.data[p + c] !== art.data[p + c];
-        }
+        differs ||= picture.data[p + c] !== art.data[p + c];
         hash = Math.imul(hash ^ picture.data[p + c]!, 16777619);
       }
     }
