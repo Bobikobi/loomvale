@@ -111,7 +111,7 @@ export const FROZEN_WARMUP_STEPS = 600;
 /**
  * The steps a frozen run takes between starting her standing loop again and the first picture. The flame in her hand is placed a step behind her frame and the night pool draws her
  * again for three steps after her frame changed, so the picture taken one step after the start showed the frame each side stood on before it: a side under a `--b-hold` lever that
- * asks the clock another number of times stands on another frame there (2027-01-02: woods by night with the torch, 262 px on her in the first picture, up to 72 levels, 0 in the
+ * asks the clock another number of times stands on another frame there (2027-01-02: woods by night with the torch, 553 px on her in the first picture, up to 45 levels, 0 in the
  * other five; 0 in all six with the loop settled). Both sides take the same steps from the same start, so what they show after them is the same loop.
  */
 export const REST_SETTLE_STEPS = 6;
