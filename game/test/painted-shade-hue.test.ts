@@ -7,13 +7,14 @@ const river = lightRowsOf({ id: 'valley', hourset: 'river' });
 
 const worlds = Object.keys((tables as unknown as { worlds: Record<string, unknown> }).worlds);
 
-test('a shade deeper than a quarter is never greener than it is red, in every world and with its warmth, so pale stone does not turn green under it', () => {
+test('a shade deeper than a quarter is never greener than it is red, unless it is the sky\'s own and has more blue than green, so pale stone does not turn green under it', () => {
   for (const hourset of worlds) {
     const rows = lightRowsOf({ id: hourset, hourset });
     for (let m = 0; m < 1440; m += 10) {
       const l = litAt(rows, m);
-      const [r, g] = shadeTint(l, 1 - l.al);
-      if (g <= 0.75) expect(r, `${hourset} at ${m}`).toBeGreaterThan(g);
+      const [r, g, b] = shadeTint(l, 1 - l.al);
+      if (l.cool > 0 && r <= g) expect(b, `${hourset} at ${m}: blue over green`).toBeGreaterThan(g * 1.03);
+      else if (g <= 0.75) expect(r, `${hourset} at ${m}`).toBeGreaterThan(g);
     }
   }
 });
@@ -73,4 +74,14 @@ test('where the hour has no evening warmth a shaded leaf keeps the tint of the g
       was = apart;
     }
   }
+});
+
+test('from noon to four the river shade is cooler than the sunlit ground beside it, and the evening keeps its warmth', () => {
+  const blueOverRed = (m: number): number => {
+    const l = litAt(river, m);
+    const [r, , b] = shadeTint(l, 1 - l.al);
+    return b / r;
+  };
+  for (const [m, least] of [[690, 1.05], [780, 1.1], [870, 1.35], [960, 1.4]] as const) expect(blueOverRed(m), `${m}`).toBeGreaterThan(least);
+  for (const m of [1020, 1050, 1110]) expect(blueOverRed(m), `${m}`).toBeLessThan(0.9);
 });

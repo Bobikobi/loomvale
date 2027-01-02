@@ -32,7 +32,8 @@ export function shadeTint(l: Lit, v: number): [number, number, number] {
   // the sun takes mostly red away, which turns pale stone green under a shadow: the shade keeps a little more red than green (SHADE_RED), as the painter's own shaded stones do. Its green, and so
   // its depth, is the light table's; a lit surface and the night (no sun to take) come out as before
   // the step over green fades out as the shade itself does (under a quarter of depth), so a faint shade near white does not swing its hue from one minute to the next
-  const red = Math.max(f(0), g * (1 + (SHADE_RED - 1) * Math.min(1, 4 * (1 - g))));
+  // a row with `cool` lets the red fall to what the sky gives: that shade has more blue than green, so pale stone turns blue under it, not green
+  const red = mix(Math.max(f(0), g * (1 + (SHADE_RED - 1) * Math.min(1, 4 * (1 - g)))), f(0), l.cool);
   const warm = (c: 0 | 1 | 2): number => 1 + (l.warm[c] - 1) * s;
   return [red * warm(0), g * warm(1), f(2) * warm(2)];
 }
@@ -176,6 +177,7 @@ export function litAt(rows: readonly LightRow[], minute: number, hold = false, s
     // a row with no number takes the rule's at its own height, so a line between a named row and an unnamed one is a line between two numbers
     cover: a.cover === undefined && b.cover === undefined ? undefined : mix(a.cover ?? coverDeep(a.elev), b.cover ?? coverDeep(b.elev), t),
     warm: mix3(a.warm ?? NO_WARM, b.warm ?? NO_WARM, t),
+    cool: mix(a.cool ?? 0, b.cool ?? 0, t),
     waterTwilight: a.waterTwilight || b.waterTwilight ? mix3(a.waterTwilight ?? twilightOf(a), b.waterTwilight ?? twilightOf(b), t) : undefined,
     wind: windBetween(a.wind, b.wind, t, season),
   };
