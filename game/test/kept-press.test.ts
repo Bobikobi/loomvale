@@ -265,6 +265,67 @@ describe('a press a moment early', () => {
     expect(r.played.a).toBe(1);
   });
 
+  describe('while an account\'s server answers for a thing taken in passing', () => {
+    const offer = (label: string, tile: [number, number], r: Rig) => ({ label, tile, run: () => { r.played.a++; } });
+    /** The press comes 50 ms into an answer that takes `ms`; `on` is what is offered at the press, `then` what is offered once the answer is here. */
+    const answered = async (ms: number, button: Button, on = '', then = on, between?: () => void): Promise<Rig> => {
+      const r = rig();
+      await r.init();
+      const session = r.session as typeof r.session & { taking?: boolean };
+      const show = (label: string) => Object.assign(r.world, { target: () => (label === '' ? undefined : offer(label, [13, 12], r)) });
+      show(on);
+      Object.assign(session, { waiting: true, taking: true });
+      for (let i = 0; i < 3; i++) await r.frame();
+      r.press(button);
+      if (button === 'b') r.world.throwRelease();
+      between?.();
+      for (let t = 50; t < ms; t += FRAME) await r.frame();
+      expect([r.played.a, r.played.jump, r.played.b], 'nothing is sent before the answer').toEqual([0, 0, 0]);
+      Object.assign(session, { waiting: false, taking: false });
+      show(then);
+      for (let i = 0; i < 40; i++) await r.frame();
+      return r;
+    };
+
+    test('a press on the next thing waits for the answer, quick or slow, and then takes it once', async () => {
+      for (const ms of [150, 600, 3000]) expect((await answered(ms, 'a', 'Pick up axe')).played.a, `an answer after ${ms} ms`).toBe(1);
+    });
+
+    test('it acts on what it was pressed on, and on nothing that came in its place', async () => {
+      expect((await answered(600, 'a', 'Pick up axe', 'Go in')).played.a).toBe(0);
+      expect((await answered(600, 'a', 'Pick up axe', '')).played.a).toBe(0);
+      // a turn meanwhile does not undo it while the thing is still the one offered
+      expect((await answered(600, 'a', 'Pick up axe', 'Pick up axe', () => { way = [0, 1]; })).played.a).toBe(1);
+    });
+
+    test('a jump and a throw wait for it too, for no longer than a second', async () => {
+      for (const button of ['jump', 'b'] as const) {
+        expect((await answered(600, button)).played[button], button).toBe(1);
+        way = [0, 0];
+        expect((await answered(1600, button)).played[button], `${button}, a late answer`).toBe(0);
+      }
+    });
+
+    test('the offer stays up; work that holds her, and a window, take it down as before', async () => {
+      const r = rig();
+      await r.init();
+      const shown: string[] = [];
+      Object.assign(ui, { setPrompt: (label: string) => shown.push(label) });
+      const world = Object.assign(r.world, { prompt: '', drawRings: () => undefined }) as unknown as { updatePrompt(s: unknown): void };
+      const look = () => { world.updatePrompt(r.session); return shown.at(-1); };
+      expect(look()).toBe('test');
+      Object.assign(r.session, { waiting: true, taking: true });
+      expect(look()).toBe('test');
+      expect(shown).toHaveLength(1);
+      Object.assign(r.session, { taking: false });
+      expect(look()).toBe('');
+      Object.assign(r.session, { taking: true });
+      expect(look()).toBe('test');
+      ui.blocking = true;
+      expect(look()).toBe('');
+    });
+  });
+
   test('a click on a pack, on her own tile or with no stone throws nothing and leaves a waiting jump alone', async () => {
     const clicks: [string, [number, number], (r: Rig) => void][] = [
       ['a pack', [14, 12], (r) => { r.world.packs = { tap: () => ({ t: 'takepackitem' }) }; }],

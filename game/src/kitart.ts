@@ -6,11 +6,11 @@
  */
 import type * as Phaser from 'phaser';
 import { app } from './app';
-import { type ClipSprite, type CreatureSprite, isGaitSheet } from './clips';
+import { type ClipSprite, isGaitSheet } from './clips';
 import { BODY_ART_PX, bottomRow, feetBelowAnchor, topRow, isBodyPath } from './contact';
 import { BASE_FRAME } from './figure-base';
 import { untorched } from './held-torch';
-import { castFactor, groundFit } from './painted-scale';
+import { castFactor, groundFit, spriteFit } from './painted-scale';
 import { standingFrame } from './work';
 
 type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
@@ -106,8 +106,7 @@ export function feetBelowSheet(ref: string, tex: Phaser.Textures.Texture): numbe
 
 /** The factor a clip sheet shows at on top of its density (kit `clip.fit_permille`, #742; a creature's sheet names it on `creature_clip`, one value per sheet; a painted land names one for a 16 px person, painted-scale.ts): 1 for every other texture. */
 export function fitOf(ref: string): number {
-  const info = app.bundle?.sprites[ref] as (ClipSprite & CreatureSprite & { stand_fit_permille?: number }) | undefined;
-  return (info?.clip?.fit_permille ?? info?.creature_clip?.fit_permille ?? info?.stand_fit_permille ?? 1000) / 1000;
+  return spriteFit(app.bundle?.sprites[ref]);
 }
 
 /** Whether this texture is a sheet she walks by (clips.ts isGaitSheet). */

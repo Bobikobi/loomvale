@@ -338,7 +338,7 @@ it('keeps each multipart tree shadow for the full step over 100 refreshes', () =
     x0: 0, y0: 0, sprites: casters.map((c) => c.image), spriteObj: objects,
     world: { cast: { of: (image: Caster['image']) => casters.find((c) => c.image === image) } },
     paintedTrees: new Map(trees.map((tree, i) => [`${i},0`, tree])),
-    felled: new Set(), alteredTrees: new Map(), fallBoxes: [], meshes: new Map(),
+    felled: new Set(), alteredTrees: new Map(), fallBoxes: [], meshes: new Map(), seatsOfPiece: new Map(),
   }) as unknown as Pick<PaintedMount, 'growTree'>;
 
   const generated = new Set<Shadow>();

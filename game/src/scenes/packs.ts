@@ -83,6 +83,7 @@ export class PackLayer {
     if (!pack || pack.burstAt !== undefined) return;
     pack.burstAt = now;
     for (const view of pack.drops.values()) {
+      if (view.image) app.painted?.seatSprite(view.image, false);
       view.motion = dropMotion(pack.at, view.drop);
     }
     this.frame(now);
@@ -99,6 +100,7 @@ export class PackLayer {
           .setRotation(pose.spin * 2 / 3);
         if (!pose.done) continue;
         view.motion = undefined;
+        if (view.image) app.painted?.seatSprite(view.image);
       }
     }
   }
@@ -127,6 +129,11 @@ export class PackLayer {
       if (tick >= pack.until || pack.at[0] !== tile[0] || pack.at[1] !== tile[1]) continue;
       for (const view of pack.drops.values()) if (!view.motion) return view.drop;
     }
+  }
+
+  /** One drop of a pack as it lies now: what it is, and its picture. */
+  lyingAt(pack: number, index: number): { readonly drop: Drop; readonly image?: Phaser.GameObjects.Image } | undefined {
+    return this.shown.get(pack)?.drops.get(index);
   }
 
   /** The settled drops, for their halos (ground-halo.ts): the key takes one from the pack's tile, not from where its picture landed. */
@@ -164,6 +171,8 @@ export class PackLayer {
     const y = drop.y * T;
     const image = kitImage(this.scene, x, y, app.painted?.skinOf(ref, x, y) ?? ref).setOrigin(0.5)
       .setDisplaySize(info.w * scale, info.h * scale).setDepth(y + drop.size * T / 2);
+    image.setData('seatGroundOnly', true);
+    app.painted?.seatSprite(image);
     return { drop, image };
   }
 }

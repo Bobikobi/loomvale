@@ -28,6 +28,7 @@
     "bundle": "node tools/src/game-build.mjs bundle",
     "schemas": "tsx schema/src/emit.ts",
     "dev": "pnpm bundle && pnpm --filter game dev",
+    "seats:build": "node --import tsx tools/src/seat-build.ts",
     "build": "pnpm bundle && pnpm --filter game build && pnpm site",
     "test": "vitest run",
     "test:changed": "tsx tools/src/test-changed.ts",

@@ -514,7 +514,7 @@ describe('the land during work', () => {
       fireCasts: () => false, campfireFlame: () => undefined, piles: none, stones: none, snares: none, packs: none,
       carcasses: { refresh(state: PublicState, tick: number) { lain.splice(0, lain.length, ...carcassLooks(b, state, tick).map(({ id, scale }) => ({ id, scale }))); } },
     }) as unknown as { refresh(): void; fires: Map<string, { stage: string }>; campLit: Set<string>; fireLights(s: Session): unknown[] };
-    app.painted = { placesRestored: (ids: string[]) => { restored.splice(0, restored.length, ...ids); }, hearthBuilt: () => undefined, holdsWalk: () => false, hold: new Set() } as unknown as typeof app.painted;
+    app.painted = { placesRestored: (ids: string[]) => { restored.splice(0, restored.length, ...ids); }, hearthBuilt: () => undefined, seatSprite: () => undefined, holdsWalk: () => false, hold: new Set() } as unknown as typeof app.painted;
     r.session.on('change', () => world.refresh());
     return () => {
       // the beat of a quarter second, and whatever the state's own changes redrew

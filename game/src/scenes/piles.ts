@@ -22,7 +22,13 @@ export class Piles {
     private readonly b: Bundle,
     private readonly depth: number,
     private readonly fallback: string,
+    private readonly seat?: (img: Phaser.GameObjects.Image) => void,
   ) {}
+
+  /** The picture of what lies on a tile now. */
+  pictureAt(key: string): Phaser.GameObjects.Image | undefined {
+    return this.shown.get(key)?.img;
+  }
 
   refresh(state: PublicState): void {
     const want = new Map<string, string>();
@@ -42,6 +48,8 @@ export class Piles {
       const img = kitImage(this.scene, (x + 0.5) * T, (y + 1) * T - 2, ref).setOrigin(0.5, 1).setDepth(this.depth);
       // what is lifted as it lies keeps its size from the ground to the hand (the stones); everything else is a find on the ground
       if (!Object.values(this.b.params.liftables).some((l) => l.sprite === ref)) layOnGround(img);
+      img.setData('seatGroundOnly', true);
+      this.seat?.(img);
       this.shown.set(k, { ref, img });
     }
   }
@@ -68,7 +76,7 @@ export class FireLogs {
   private drawn?: string;
   private print?: { img: Phaser.GameObjects.Image; n: number; onRing: boolean; turn?: number };
 
-  constructor(private readonly draw: DrawLaid, private readonly depth: number) {}
+  constructor(private readonly draw: DrawLaid, private readonly depth: number, private readonly seat?: (img: Phaser.GameObjects.Image) => void) {}
 
   refresh(pile: PublicState['player']['pile'], foot?: readonly [number, number]): void {
     const drawn = pile ? `${pile.at.join(',')}:${pile.logs.length}:${foot?.join(',') ?? ''}:${logLiesKey(pile.lie)}` : undefined;
@@ -83,6 +91,10 @@ export class FireLogs {
       if (image) this.logs.push(image);
     } else {
       this.logs = drawFireLies(this.draw, pile.at, pile.lie ?? DEFAULT_LOG_LIES.slice(0, n), this.depth);
+    }
+    for (const image of this.logs) {
+      image.setData('seatGroundOnly', true);
+      this.seat?.(image);
     }
   }
 

@@ -1,5 +1,5 @@
 import { OWN_FIRE, campTile, newState } from '@game/kernel';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { campAir, WIND_DRIFT, type AirSource } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
@@ -34,7 +34,7 @@ vi.mock('phaser', () => {
   const phaser = new Proxy(class {}, { get: (target, key) => key === 'GameObjects' ? gameObjects : key === 'prototype' ? target.prototype : stub });
   return new Proxy({ default: phaser } as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
 });
-vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, spriteFit: () => 1, castFactor: new Map() }));
 
 /** how high a fire burns at the wood each stage has in the middle of it */
 const LEVEL: Record<FireStage, number> = { out: 0, embers: 0.36, low: 0.62, steady: 0.9, full: 1 };
@@ -426,6 +426,8 @@ describe('a map fire’s pictures', () => {
 });
 
 describe('the scene’s fire response', () => {
+  let valley: ReturnType<typeof loadBundle>;
+  beforeAll(() => { valley = loadBundle(); }, 60_000);
   it.each([
     ['kindle delivered after another step', OWN_FIRE, 1300, 700, false],
     ['log into an existing burn in the same tick', hearth, 2500, 500, true],
@@ -557,7 +559,7 @@ describe('the scene’s fire response', () => {
 
   it('hisses at the built camp fire in a heavy rain, as near as the fire itself sounds, and is quiet there when dry, in a pause and out of earshot', () => {
     const { world, session } = scene();
-    const b = loadBundle();
+    const b = valley;
     const [fx, fy] = campTile(b, 'fire')!;
     const id = Object.entries(b.camps).find(([, c]) => c.slot === 'fire')![0];
     // the camp of a new player, its fire built and no other fire burning
@@ -844,7 +846,7 @@ describe('the scene’s fire response', () => {
     RICH.motionFull = motionFull;
     const { world, step } = coolingFire();
     const source = step(9750)!;
-    app.painted = { hold: new Set() } as unknown as PaintedMount;
+    app.painted = { hold: new Set(), seatSprite: () => undefined } as unknown as PaintedMount;
     const cover = { covered: vi.fn(() => false) };
     const smokeDraws = new Map();
     const painted = Object.assign(Object.create(PaintedAir.prototype), { scene: world, sourced: new Map(), sourcesHere: new Set(), smokeDraws, cover });
@@ -959,7 +961,7 @@ describe('the scene’s fire response', () => {
 
   it('uses the saved burnout time and remembers rain that shortened cooling', () => {
     const { fire, step } = coolingFire();
-    app.painted = { hold: new Set() } as unknown as PaintedMount;
+    app.painted = { hold: new Set(), seatSprite: () => undefined } as unknown as PaintedMount;
     fire.spr.x = 1000;
     expect(step(12000)).toBeUndefined();
     fire.spr.x = 32;
