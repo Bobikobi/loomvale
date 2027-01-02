@@ -9,6 +9,8 @@ import type { Rings } from './form';
 const GAP = 1;
 /** Clear px between two things that are worth two pictures. */
 const APART = 10;
+/** A ring is lit no more than this beside the flat light: the brightest place of a round thing is on its body. */
+const RING_MOST = 1.3;
 
 type Box = readonly [x: number, y: number, w: number, h: number];
 /** The boxes of what is in a box, cut again and again where a clear strip runs all the way through it. */
@@ -35,10 +37,10 @@ export function sheetWith(sheet: PNG, formed: Formed, names: readonly string[], 
   /** What a pixel is by the flames' light: its own colour as far as the light finds it; the ring of the lit side is the thing's own colour in its shade, and that of the far side stays nearly as dark as it was drawn. */
   const night = (i: number): number[] => {
     const c = painted(i % W, Math.floor(i / W));
-    const k = takes[at(i)]!;
+    const ring = rings?.ring[i] ?? 0;
+    const k = takes[at(i)]! - ring * Math.max(0, takes[at(i)]! - RING_MOST);
     // the side turned to a flame has a little more of its yellow; the far side keeps its own colour
     const tone = [1, 1 - 0.05 * Math.min(1, Math.max(0, k - 1)), 1 - 0.2 * Math.min(1, Math.max(0, k - 1))];
-    const ring = rings?.ring[i] ?? 0;
     if (!ring) return c.map((v, n) => v * k * tone[n]!);
     const f = found[at(i)]!;
     const [mix, deep] = [Math.min(0.95, Math.max(0.35, 0.45 + 0.6 * (f - 0.45))), Math.min(0.85, Math.max(0.34, 0.36 + 0.32 * f))];

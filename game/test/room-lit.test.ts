@@ -12,7 +12,7 @@ const d = JSON.parse(readFileSync(join(__dirname, '..', 'painted', 'rooms', 'mar
 type Said = (name: string, value: unknown) => void;
 interface Drawn { frame: string; x: number; y: number; depth: number; blend: number; alpha: number; visible: boolean; tintTopLeft: number; config?: { setupUniforms(set: Said): void } }
 
-function build(sheet: RoomSheet = d, tall = 700) {
+function build(sheet: RoomSheet = d, tall = Math.max(...Object.values(d.formed!.frames).map(([, y, , h]) => y + h)) + 1) {
   const made: Drawn[] = [];
   const thing = (frame: string, x: number, y: number, config?: Drawn['config']): Drawn => {
     const it: Record<string, unknown> & Drawn = { frame, x, y, depth: 0, blend: 0, alpha: 1, visible: true, tintTopLeft: 0xffffff, ...(config && { config }) };

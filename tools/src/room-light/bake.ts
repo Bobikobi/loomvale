@@ -25,7 +25,7 @@ const MOST = { fire: 1.62, candle: 1.85 } as const;
 const RIM = 0.55;
 /** How much of the fire's light its own logs do not take. */
 const BED = 0.6;
-const STONES = 0.75;
+const STONES = 0.82;
 /** How much more the fire gives halfway out in its circle than the night it had. */
 const OUTER = 0.36;
 /** How far to each side of its middle the fire's light leans, art px: the two shades between which the flame sways. */
@@ -33,6 +33,8 @@ const SWAY = 9;
 /** The most of a flame's light a thing keeps off another one, by the flame, and off the boards right behind it: the far side of a thing is dim and never black, and keeps its own colour. */
 const OFF = { fire: 0.5, lantern: 0, candle: 0.8 } as const;
 const OFF_WALL = 0.34;
+/** And off a thing that stands close among others: one whose light and dark sides are set apart in its row (`strength`). */
+const CLOSE = 0.82;
 /** What stands under a table is in its shade already. */
 const UNDER = 0.45;
 /** The fire lies lower than a table's top and its hood throws its light down again: for what stands high it is this much higher, art px. */
@@ -375,7 +377,7 @@ export function bake(d: RoomSheet, { all, seen, shaped, shown }: Laid, floorTop:
       if (!off.a[i]) continue;
       const on = shaped[shown[i]!];
       if (!on || on.stance === 'flat') { if (i >= floorTop * W) continue; }
-      const v = off.a[i]! * share[n]!.a[i]! * (on && on.stance !== 'flat' ? most * (on.stance === 'floor' && on.host ? UNDER : 1) : OFF_WALL);
+      const v = off.a[i]! * share[n]!.a[i]! * (on && on.stance !== 'flat' ? ((on.o.strength?.[1] ?? 1) === 1 ? most : Math.max(CLOSE, most)) * (on.stance === 'floor' && on.host ? UNDER : 1) : OFF_WALL);
       for (const name of n === 0 ? ['fire:left', 'fire:right', 'fire:low'] : [names[n]!]) { const into = shades.get(name)!; into.a[i] = Math.max(into.a[i]!, v); }
     }
   });
@@ -426,6 +428,8 @@ export function bake(d: RoomSheet, { all, seen, shaped, shown }: Laid, floorTop:
       const got = mine.reduce((v, i) => v + grey(colour[i]!) * flat[i]! * left(i) * takesLight[i]!, 0);
       bring = Math.min(EVEN[1], Math.max(EVEN[0], bring * (want / got)));
     }
+    const [level, depth] = p.o.strength ?? [1, 1];
+    for (const i of mine) takesLight[i] = level * takesLight[i]! ** depth;
   });
 
   // ---- cut to their boxes, half the size

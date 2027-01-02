@@ -78,6 +78,22 @@ describe.each(lit)('the light of %s', (id) => {
     }
   });
 
+  test('things that stand close have a light side and a dark side a stop apart, a board or a table half a stop', () => {
+    const now = PNG.sync.read(readFileSync(join(root, 'game/painted/rooms', `${id}.formed.png`)));
+    const light = (x: number, y: number): number => [0.2126, 0.7152, 0.0722].reduce((v, k, c) => v + k * now.data[(y * now.width + x) * 4 + c]!, 3);
+    const lit = new Float32Array(d.size[0] * d.size[1]);
+    for (const [x, y, w, h, atX, atY] of Object.values(d.formed!.frames)) for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) {
+      if (now.data[((y + v) * now.width + x + u) * 4 + 3]) lit[(atY + v) * d.size[0] + atX + u] = light(x + u, y + v) / light(1 + atX + u, 1 + atY + v);
+    }
+    const seen = place(cuts, floorTopOf(d));
+    for (const p of seen.filter((q) => (q.o.strength?.[1] ?? 1) !== 1)) {
+      const takes: number[] = [];
+      p.mask.forEach((on, i) => { const k = lit[(p.o.at[1] + Math.floor(i / p.w)) * d.size[0] + p.o.at[0] + (i % p.w)]; if (on && k) takes.push(k); });
+      takes.sort((a, b) => a - b);
+      expect(Math.log2(takes[Math.floor(takes.length * 0.9)]! / takes[Math.floor(takes.length * 0.1)]!), p.o.id).toBeGreaterThan(p.o.form === 'box' ? 0.5 : 1);
+    }
+  });
+
   test('every object has its own shape, and one rule says how each is held', () => {
     for (const c of cuts) expect(c.mask.some((v) => v > 0), c.o.id).toBe(true);
     const held = new Map(place(cuts, floorTopOf(d)).map((p) => [p.o.id, p.stance]));

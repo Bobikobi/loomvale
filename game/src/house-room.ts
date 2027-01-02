@@ -30,6 +30,8 @@ export interface RoomObject {
   tall?: number;
   /** what kind of body it is, for how the flames light it (tools/src/room-light/form.ts). Left out, it is as flat as it is painted. `mouth`: the opening of a round one: its row, half its width and half its depth */
   form?: 'round' | 'iron' | 'box' | 'seat' | 'bed' | 'pan' | 'post' | 'stone' | 'logs' | 'balls' | 'rod' | 'soft';
+  /** how much light a thing keeps as a whole beside what its form gives it, and how far its light and dark sides stand apart: 1 and 1 when left out. For things that stand close and keep light off each other */
+  strength?: readonly [level: number, depth: number];
   mouth?: readonly [row: number, across: number, deep: number];
   from: string;
 }

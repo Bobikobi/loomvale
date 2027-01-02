@@ -87,7 +87,10 @@
  "lantern": {
   "on": "hand_lantern",
   "at": [192, 79],
-  "lit": [157, 385, 12, 29]
+  "lit": [157, 385, 12, 29],
+  "light": {"heart": 1, "reach": 47},
+  "glow": [{"r": 12, "strength": 0.15}],
+  "air": {"wide": 12, "up": 12, "down": 12, "strength": 0.1, "of": [1, 0.66, 0.28]}
  },
  "candles": [
   {
@@ -95,9 +98,9 @@
    "stand": "maru_desk",
    "at": [166, 125],
    "frame": [690, 385, 16, 5],
-   "light": {"at": [168, 132], "heart": 8, "reach": 38},
-   "glow": [{"at": [158, 132], "r": 28, "strength": 0.31}],
-   "air": {"wide": 16, "up": 17, "down": 11, "strength": 0.26, "of": [1, 0.7, 0.32]}
+   "light": {"at": [165, 141], "heart": 3, "reach": 41},
+   "glow": [{"at": [145, 138], "r": 14, "strength": 0.56}],
+   "air": {"wide": 16, "up": 17, "down": 11, "strength": 0.2, "of": [1, 0.7, 0.32]}
   },
   {
    "on": "candle:low_wall",
@@ -527,6 +530,7 @@
    "frame": [361, 130, 21, 23],
    "foot": [8, 23],
    "form": "iron",
+   "strength": [0.61, 1.66],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -539,6 +543,7 @@
    "foot": [8, 14],
    "form": "round",
    "mouth": [5, 7.5, 3.5],
+   "strength": [0.41, 2.01],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -550,6 +555,7 @@
    "frame": [397, 145, 10, 12],
    "foot": [4, 12],
    "form": "round",
+   "strength": [0.86, 1.43],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -562,6 +568,7 @@
    "foot": [4, 13],
    "form": "iron",
    "mouth": [3, 4, 1.8],
+   "strength": [1.06, 1.12],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -574,6 +581,7 @@
    "foot": [11, 25],
    "form": "round",
    "mouth": [4, 7, 2.4],
+   "strength": [0.83, 1.53],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -586,6 +594,7 @@
    "foot": [6, 12],
    "form": "round",
    "mouth": [2.5, 3.4, 1.6],
+   "strength": [0.7, 1.44],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -598,6 +607,7 @@
    "foot": [15, 15],
    "form": "box",
    "tall": 4,
+   "strength": [0.98, 2.36],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -610,6 +620,7 @@
    "foot": [35, 59],
    "form": "box",
    "tall": 40,
+   "strength": [0.66, 3.24],
    "fixed": true,
    "from": "approved"
   },
@@ -621,6 +632,7 @@
    "foot": [12, 18],
    "form": "iron",
    "mouth": [5, 8, 3],
+   "strength": [0.89, 1.16],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -633,6 +645,7 @@
    "foot": [8, 19],
    "form": "iron",
    "mouth": [5, 9, 3],
+   "strength": [0.83, 1.33],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -644,6 +657,7 @@
    "frame": [350, 175, 10, 19],
    "foot": [7, 19],
    "form": "iron",
+   "strength": [0.36, 1.72],
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -656,6 +670,7 @@
    "foot": [8, 23],
    "form": "round",
    "mouth": [5, 7.5, 3.5],
+   "strength": [1.24, 0.85],
    "fixed": false,
    "from": "approved"
   },
@@ -667,6 +682,7 @@
    "foot": [12, 24],
    "form": "round",
    "mouth": [7, 10, 5],
+   "strength": [0.99, 1.1],
    "fixed": false,
    "from": "approved"
   },
@@ -711,6 +727,7 @@
    "foot": [18, 44],
    "form": "round",
    "mouth": [18, 15, 5],
+   "strength": [0.97, 1.62],
    "fixed": true,
    "from": "approved"
   },
@@ -853,6 +870,7 @@
    "foot": [72, 75],
    "form": "box",
    "tall": 46,
+   "strength": [1.06, 1],
    "fixed": true,
    "from": "older"
   },
@@ -1058,6 +1076,6 @@
    "from": "approved"
   }
  ],
- "light": {"of":"34eaab31d6c412dc","wall":169,"frames":{"dark":[3,3,253,191,0,0],"glow:fire":[515,3,145,191,216,0],"glow:lantern":[492,197,179,154,18,0],"glow:candle0":[674,197,147,154,18,0],"glow:candle1":[946,197,59,104,388,174],"shade:touch":[3,197,245,179,10,10],"shade:touch@stair_rail":[946,379,41,5,12,260],"shade:touch@low_wall_front":[563,379,73,36,348,296],"shade:touch@stone_hearth":[857,379,17,8,456,210],"shade:touch@broom":[845,379,9,12,308,330],"shade:fire:left":[251,197,118,179,270,10],"shade:fire:left@low_wall_side":[117,379,9,62,332,244],"shade:fire:left@low_wall_front":[199,379,73,42,348,284],"shade:fire:left@egg_basket":[738,379,6,13,350,198],"shade:fire:left@stone_hearth":[877,379,20,6,454,262],"shade:fire:left@split_logs":[765,379,17,12,458,264],"shade:fire:left@broom":[169,379,12,43,308,280],"shade:fire:right":[372,197,117,179,270,10],"shade:fire:right@low_wall_side":[129,379,9,62,332,244],"shade:fire:right@low_wall_front":[275,379,73,42,348,284],"shade:fire:right@egg_basket":[747,379,6,13,350,198],"shade:fire:right@stone_hearth":[900,379,20,6,454,262],"shade:fire:right@split_logs":[785,379,17,12,458,264],"shade:fire:right@broom":[184,379,12,43,308,280],"shade:fire:low":[663,3,121,181,264,6],"shade:fire:low@low_wall_side":[141,379,9,62,332,244],"shade:fire:low@low_wall_front":[351,379,73,42,348,284],"shade:fire:low@egg_basket":[756,379,6,13,350,198],"shade:fire:low@stone_hearth":[923,379,20,6,454,262],"shade:fire:low@split_logs":[805,379,17,12,458,264],"shade:fire:low@broom":[153,379,13,43,306,280],"shade:candle0":[824,197,119,134,20,16],"shade:candle0@stool":[639,379,16,17,132,188],"shade:candle0@water_bucket":[722,379,13,13,190,162],"shade:candle0@stair_rail":[677,379,42,13,56,256],"shade:candle1":[3,379,42,80,422,208],"shade:candle1@low_wall_front":[482,379,53,41,388,286],"shade:candle1@stone_hearth":[538,379,22,41,450,192],"shade:candle1@split_logs":[825,379,17,12,458,262],"back":[259,3,253,191,0,0],"before":[427,379,52,42,448,194],"noise":[48,379,66,66,0,0],"speck":[658,379,16,16,0,0]}},
- "formed": {"of":"82a721390f101f62","frames":{"form:fire/0":[1,686,23,14,53,246],"form:fire/1":[1,474,177,211,316,15],"form:fire/2":[883,474,27,28,285,340],"form:fire@low_wall_side/0":[446,474,17,123,332,245],"form:fire@low_wall_front/0":[464,474,145,89,349,279],"form:fire@egg_basket/0":[983,474,25,24,350,199],"form:fire@stone_hearth/0":[682,474,34,49,459,172],"form:fire@split_logs/0":[948,474,34,25,458,262],"form:fire@broom/0":[610,474,25,87,307,280],"form:lantern/0":[739,474,84,37,24,18],"form:lantern/1":[356,474,89,127,187,19],"form:lantern/2":[911,474,36,28,289,21],"form:candle0/0":[717,474,21,42,93,62],"form:candle0/1":[179,474,176,134,13,123],"form:candle0@stool/0":[824,474,30,34,133,188],"form:candle0@water_bucket/0":[855,474,27,31,190,156],"form:candle1@stone_hearth/0":[636,474,45,66,449,207]}}
+ "light": {"of":"b1efe1432cfbee21","wall":169,"frames":{"dark":[3,3,253,191,0,0],"glow:fire":[515,3,147,191,212,0],"glow:lantern":[654,197,182,159,14,0],"glow:candle0":[492,197,159,161,4,0],"glow:candle1":[3,379,59,104,388,174],"shade:touch":[3,197,245,179,10,10],"shade:touch@stair_rail":[3,486,41,5,12,260],"shade:touch@low_wall_front":[625,379,73,36,348,296],"shade:touch@stone_hearth":[931,379,17,8,456,210],"shade:touch@broom":[919,379,9,12,308,330],"shade:fire:left":[251,197,118,179,270,10],"shade:fire:left@low_wall_side":[179,379,9,62,332,244],"shade:fire:left@low_wall_front":[261,379,73,42,348,284],"shade:fire:left@egg_basket":[812,379,6,13,350,198],"shade:fire:left@stone_hearth":[951,379,20,6,454,262],"shade:fire:left@split_logs":[839,379,17,12,458,264],"shade:fire:left@broom":[231,379,12,43,308,280],"shade:fire:right":[372,197,117,179,270,10],"shade:fire:right@low_wall_side":[191,379,9,62,332,244],"shade:fire:right@low_wall_front":[337,379,73,42,348,284],"shade:fire:right@egg_basket":[821,379,6,13,350,198],"shade:fire:right@stone_hearth":[974,379,20,6,454,262],"shade:fire:right@split_logs":[859,379,17,12,458,264],"shade:fire:right@broom":[246,379,12,43,308,280],"shade:fire:low":[665,3,121,181,264,6],"shade:fire:low@low_wall_side":[203,379,9,62,332,244],"shade:fire:low@low_wall_front":[413,379,73,42,348,284],"shade:fire:low@egg_basket":[830,379,6,13,350,198],"shade:fire:low@stone_hearth":[997,379,20,6,454,262],"shade:fire:low@split_logs":[879,379,17,12,458,264],"shade:fire:low@broom":[215,379,13,43,306,280],"shade:candle0":[839,197,147,141,4,12],"shade:candle0@stool":[758,379,16,17,132,188],"shade:candle0@water_bucket":[796,379,13,13,190,162],"shade:candle0@stair_rail":[701,379,54,19,32,256],"shade:candle1":[65,379,42,80,422,208],"shade:candle1@low_wall_front":[544,379,53,41,388,286],"shade:candle1@stone_hearth":[600,379,22,41,450,192],"shade:candle1@split_logs":[899,379,17,12,458,262],"back":[259,3,253,191,0,0],"before":[489,379,52,42,448,194],"noise":[110,379,66,66,0,0],"speck":[777,379,16,16,0,0]}},
+ "formed": {"of":"f3b9e6fee8ac0193","frames":{"form:fire/0":[1,474,177,211,316,15],"form:fire/1":[883,474,27,28,285,340],"form:fire@low_wall_side/0":[446,474,17,123,332,245],"form:fire@low_wall_front/0":[464,474,145,89,349,279],"form:fire@egg_basket/0":[983,474,25,24,350,199],"form:fire@stone_hearth/0":[682,474,34,49,459,172],"form:fire@split_logs/0":[948,474,34,25,458,262],"form:fire@broom/0":[610,474,25,87,307,280],"form:lantern/0":[739,474,84,37,24,18],"form:lantern/1":[356,474,89,127,187,19],"form:lantern/2":[911,474,36,28,289,21],"form:candle0/0":[717,474,21,42,93,62],"form:candle0/1":[179,474,176,137,13,123],"form:candle0@stool/0":[824,474,30,34,133,188],"form:candle0@water_bucket/0":[855,474,27,31,190,156],"form:candle1@stone_hearth/0":[636,474,45,66,449,207]}}
 }

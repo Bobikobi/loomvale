@@ -1,7 +1,7 @@
 ## 2027-01-02 ✅ The things of a lit room are lit by their own form, under the people
-- Chosen: each row of a sheet's `objects` says what kind of body the thing is (`form`: round, iron, box, pan, post, stone, logs, balls, rod, seat, bed, soft), and `tools/src/room-light/form.ts` works out from that and its painted lights how its flames find every pixel. The result is `<sheet>.formed.png`: the painted sheet with these things under it, loaded in its place by a lit house. What one thing keeps off another goes into the shades `<sheet>.light.png` already had.
-- The ring of near-black round each thing gives way: by night to the thing's own colour on its lit side, by day a little all round. The row `"outline": "soft"` turns it on; take the row out and run the tool again, and the rings are as they were painted. `<sheet>.png` itself is never touched.
-- Why not in the dark and the glows: those lie over people, and a jug's round side would show on whoever stands before it. Why one factor for all three colours: a side that lost its glow alone took the dark's cold and turned green.
-- Held by numbers: as a whole each thing keeps the light it had (within a quarter), a lit piece stops short of white by its soft picture, so its drawing stays, and a round thing turns by degrees (`tools/test/room-light.test.ts`).
-- Retry when: a thing with a form is to be carried or moved: its picture here is of the place it stands in.
+- Chosen: a row's `form` says what body a thing is; `tools/src/room-light/form.ts` works out how its flames find each pixel, and `<sheet>.formed.png` holds the painted sheet with these things under it. `<sheet>.png` is never touched.
+- The dark ring round a thing gives way to its own colour. `"outline": "soft"` is the switch: take the row out, run the tool, and the rings are as painted.
+- Not in the dark and the glows: those lie over people. One factor for all three colours, or a dim side turns green.
+- Things that stand close have `strength`: how much light each keeps, and how far its light and dark sides stand apart (brightest and darkest tenth within 5% of the picked still).
+- Retry when: a thing with a form is to be moved: its picture is of the place it stands in.
 - Model: Claude Opus 5.6. Link: the pull request of `feat/maru-house-depth`.

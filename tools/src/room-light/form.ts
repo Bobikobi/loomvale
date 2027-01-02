@@ -63,7 +63,7 @@ function dome(m: Patch, cap: number, k = 1): [number, number][] {
   return s.map(([x, y], i) => { const own = inner.a[i]! > 0; return [-(own ? x : sx!.a[i]!) * k, (own ? y : sy!.a[i]!) * k]; });
 }
 
-/** Turned round its upright middle, as a jar on a wheel: out to the sides by where it stands across, up or down by how its side opens. What sticks out of that body (a handle, a spout, a feather) is round by itself. */
+/** Turned round its upright middle, as a jar on a wheel: out to the sides by where it stands across, up or down by how its side opens. What sticks out of that body (a handle, a spout, a feather) is round by itself, on the side of the body where it is. */
 function turned(m: Patch, mouth?: Three): Three[] {
   const { w, h } = m;
   const on = (x: number, y: number): boolean => x >= 0 && x < w && m.a[y * w + x]! > 0;
@@ -94,7 +94,7 @@ function turned(m: Patch, mouth?: Three): Three[] {
       if (u * u + v * v < 1) return unit(-0.5 * u, 0.7, held(0.45 + 0.3 * v));
     }
     const u = (x - c) / Math.max(1, wide[y]!);
-    if (Math.abs(u) > 1.12) return unit(by[i]![0], by[i]![1], 1);
+    if (Math.abs(u) > 1.12) return unit(by[i]![0] * 0.6 + 1.3 * held(u, -1, 1), by[i]![1] * 0.6, 1);
     const s = (wide[Math.min(h - 1, y + 1)]! - wide[Math.max(0, y - 1)]!) / 2;
     const k = held(u, -0.96, 0.96);
     return unit(k, held(s, -0.9, 0.9), Math.sqrt(1 - k * k));
@@ -297,7 +297,9 @@ export function outlines(all: readonly Placed[], seen: Int16Array, W: number, H:
       t[at] = Math.max(k, stray);
       rings[at] = stray > k ? 0 : k;
       if (stray > k) { own.set(back, at * 3); continue; }
-      bodies.set(mine, at * 3);
+      // a pale thing before a dark wall would grow by its ring: by night too it is no lighter than what is behind it
+      const most = open.a[i]! > 0.01 ? Math.min(1, (1.6 * light(back)) / Math.max(1, b)) : 1;
+      bodies.set(mine.map((v, n) => v * most * 0.75 + (most < 1 ? 0.25 * back[n]! * 1.6 : 0.25 * v)), at * 3);
       const beside1 = m.a[i] ? [0, 0] : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].find(([u, v]) => has(x + u!, y + v!) && m.a[held(y + v!, 0, h - 1) * w + held(x + u!, 0, w - 1)]);
       of[at] = beside1 ? (y0 + y + beside1[1]!) * W + x0 + x + beside1[0]! : -1;
       const dim = Math.min(0.5, light(back) / Math.max(1, b));
