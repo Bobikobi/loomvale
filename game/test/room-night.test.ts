@@ -112,6 +112,33 @@ test("everyone in a room is held under white by its fire at night, and drawn in 
   expect([near.tintTopLeft, keeper.tintTopLeft]).toEqual([0xffffff, 0xffffff]);
 });
 
+describe('the light of a room by the dark outside', () => {
+  const at = (darkness: number, [shade, sun, lamp]: readonly [number, number, number], isLit = true) => {
+    const got = { lit: undefined as { night: number; dark: number } | undefined, air: NaN };
+    const inside = { lanternUp: 1, heat: 1, points: [], candles: [], breath: 1, hearthBurning: true, data: { px: 2, fire: {} }, step: () => false };
+    const room = Object.assign(Object.create(RoomScene.prototype) as object, {
+      b: { params: { day_length_ms: 1_200_000 } }, world: { darkness, roomWeather: { shade, sun, lamp } }, house: { room: inside }, seen: {}, nextLook: Infinity, candleGlows: [], glowMost: 1, flash: 0,
+      sys: { settings: { visible: true } }, litNow: {}, air: { step: (_time: number, night: number) => { got.air = night; }, fireAt() { /* shadows */ } },
+      lit: isLit ? { hearth: { level: 1, light: 1 }, step: (f: { night: number; dark: number }) => { got.lit = { night: f.night, dark: f.dark }; } } : undefined,
+    }) as unknown as { daylight(s: unknown, time: number): void };
+    room.daylight({ tick: 0 }, 1000);
+    return { ...got, lantern: inside.lanternUp };
+  };
+  const CLEAR = [0, 1, 0] as const;
+  const STORM = [0.4, 0, 1] as const;
+
+  test('a storm by day lays the flames of a lit house as far as its own dark, and other rooms keep their lamp', () => {
+    expect(at(0, STORM)).toEqual({ lit: { night: 0.4, dark: 0.4 }, air: 0.4, lantern: 1 });
+    expect(at(0, STORM, false)).toEqual({ lit: undefined, air: 1, lantern: 1 });
+  });
+
+  test('a full night is laid whole under any sky, and a clear evening by its own dark', () => {
+    for (const sky of [CLEAR, STORM]) expect(at(1, sky)).toEqual({ lit: { night: 1, dark: 1 }, air: 1, lantern: 1 });
+    for (const dark of [0.55, 0.7, 0.9]) expect(at(dark, CLEAR)).toEqual({ lit: { night: dark, dark }, air: dark, lantern: 1 });
+    expect(at(0.3, CLEAR)).toMatchObject({ lit: { night: 0, dark: 0.3 }, air: 0, lantern: 0 });
+  });
+});
+
 describe('the night heard from bed', () => {
   function sleeper({ rain = 0, thunder = undefined as ThunderStrike | undefined, muted = false, slept = true, light = true } = {}) {
     vi.stubGlobal('window', new EventTarget());

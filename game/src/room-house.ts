@@ -37,6 +37,8 @@ export interface HousePiece {
 export interface House {
   /** its painting: game/painted/rooms/<sheet>.json and .png (house-room.ts) */
   sheet: string;
+  /** lit by its flames from pictures worked out beforehand, `<sheet>.light.png` (room-lit.ts); without it the room is lit as the others */
+  lit?: true;
   /** inside the beams, in cells */
   cols: number;
   rows: number;
@@ -61,6 +63,7 @@ export interface House {
 export const HOUSES: Readonly<Record<string, House>> = {
   'core/elder': {
     sheet: 'maru-house',
+    lit: true,
     cols: 15,
     rows: 11,
     wall: 5,

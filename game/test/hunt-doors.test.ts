@@ -103,7 +103,7 @@ it('leave no listener and no texture more than the first pass did', async () => 
   const room = Object.assign(new RoomScene(), shop.on);
   let open = false;
   const stop = () => { open = false; shop.on.events.emit('shutdown'); };
-  Object.assign(room, { scene: { key: 'room', stop } });
+  Object.assign(room, { scene: { key: 'room', stop }, sys: { settings: { visible: true } } });
   const world = Object.assign(Object.create(WorldScene.prototype) as object, valley.on, {
     b: bundle, session, air: new DayAir(bundle), entering: false, rings: { hide() {} }, labels: { style: {} }, placePlayer() {}, faceFrame() {},
     playerFrame: () => ({ key: 'core/base-kit:chars/none', flip: false }),

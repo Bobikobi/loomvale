@@ -6,6 +6,7 @@
  * One small picture for a room, made on its first visit and kept, holds every piece. The haze and the specks lie at one depth over the glows and the shadows at one depth on the floor, so each is one
  * run of the renderer. By day none of it is drawn.
  */
+import type { CandleFlame } from './room-flames';
 import type * as Phaser from 'phaser';
 import type { RoomSheet } from './house-room';
 import { type RoomBox, type Share, GLOW_DEPTH } from './room-shade';
@@ -191,6 +192,9 @@ export class RoomAir {
   private readonly nightPictures: readonly Phaser.GameObjects.Image[];
   private readonly potAt?: Spot;
   private night = 0;
+  /** how dark each person's shadow is at the fire's full light, and that light now */
+  private readonly fell = [0, 0];
+  private glow = 1;
   private tick = -1;
   private readonly at = { x: 0, y: 0, a: 0 };
   private readonly puff = { t: 0, a: 0 };
@@ -268,9 +272,17 @@ export class RoomAir {
   person(who: 0 | 1, x: number, soles: number, tall: number, frame: number, night: number, faces: boolean): { left: Share; right: Share } {
     // it begins under the soles, inside the patch the feet have
     const most = this.lay(this.thrown[who], x, soles - tall / 32, CAST_WIDE * tall, tall * 0.96);
-    this.people[who].setAlpha(night * most);
+    this.fell[who] = night * most;
+    this.people[who].setAlpha(this.fell[who]! * this.glow);
     const side = Math.max(-1, Math.min(1, (this.fire[0] - x) / (tall / 3)));
     return sideShare((faces ? FACED : 1) * side * night * Math.min(1, 1.6 * most), BODY_WIDE * tall, frame);
+  }
+
+  /** The fire's light now, 0 to 1: the shadows it throws of people are as strong. */
+  fireAt(glow: number): void {
+    if (glow === this.glow) return;
+    this.glow = glow;
+    for (let i = 0; i < 2; i++) if (this.fell[i]! > 0) this.people[i]!.setAlpha(this.fell[i]! * glow);
   }
 
   private sun = false;
@@ -286,13 +298,15 @@ export class RoomAir {
   }
 
   /** One frame. `night`: how far the night is laid while the flames are lit, 0 by day. Without motion everything hangs where it is. */
-  step(time: number, night: number, motion: boolean, fire: boolean): void {
+  step(time: number, night: number, motion: boolean, fire: boolean, candles?: readonly CandleFlame[], breath?: number, flameChanged = false): void {
     const now = motion ? time : 0;
     const tick = Math.floor(now / STEP_MS);
     const steaming = fire && this.steam.length > 0;
     const steamChanged = steaming !== (this.steam[0]?.visible ?? false);
+    const nightChanged = night !== this.night;
+    const advance = steamChanged || nightChanged || (tick !== this.tick && (night > 0 || steaming));
     if (steamChanged) for (const puff of this.steam) puff.setVisible(steaming);
-    if (night !== this.night) {
+    if (nightChanged) {
       const lit = night > 0;
       if (lit !== this.night > 0) {
         for (const p of this.nightPictures) p.setVisible(lit);
@@ -300,10 +314,27 @@ export class RoomAir {
       }
       for (const t of this.things) t.it.floor.setAlpha(night * t.most);
       this.night = night;
-    } else if (!steamChanged && (tick === this.tick || (night <= 0 && !steaming))) return;
+    }
+    if (!advance && !flameChanged) return;
+    if (night > 0) {
+      const firstCandle = 1 + Number(!!this.d.lantern);
+      for (let i = 0; i < this.haze.length; i++) {
+        const haze = this.haze[i]!;
+        const candle = candles?.[i - firstCandle];
+        if (candle) {
+          // it stays where it was cut: moved, it would open a dark line toward the haze beside it
+          haze.setAlpha(night * 0.96 * candle.strength);
+        } else if (advance || (i === 0 && breath !== undefined)) {
+          const open = i === 0 && breath !== undefined
+            ? 0.92 + 0.08 * breath
+            : 0.96 + 0.04 * Math.sin(tick * 0.44 + i * 2) * Math.sin(tick * 0.17 + i);
+          haze.setAlpha(night * open);
+        }
+      }
+    }
+    if (!advance) return;
     this.tick = tick;
     if (night > 0) {
-      for (let i = 0; i < this.haze.length; i++) this.haze[i]!.setAlpha(night * (0.96 + 0.04 * Math.sin(tick * 0.44 + i * 2) * Math.sin(tick * 0.17 + i)));
       const px = this.d.px;
       for (let i = 0; i < this.specks.length; i++) {
         const s = this.specks[i]!;
