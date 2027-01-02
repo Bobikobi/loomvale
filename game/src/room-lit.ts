@@ -6,6 +6,7 @@
 import type * as Phaser from 'phaser';
 import { type RoomSheet, houseKey } from './house-room';
 import type { HourLight } from './room-hours';
+import type { PoolRenderer } from './pool-gl';
 import { type Burn, burning, candleAt, draughtAt, hearthAt, woodAt } from './room-burn';
 import { COVER_DEPTH } from './room-air';
 import { candleWaxLoss } from './room-flames';
@@ -39,15 +40,27 @@ const SPECKS = { count: 34, size: 2.6, night: 0xffc98a, day: 0xfff0d2 } as const
 const RIM = 8;
 const SPARKS = { count: 6, every: 2_900, life: 620, size: 1.15, tints: [0xffe2a0, 0xffb050, 0xe0602a] } as const;
 
+/** The darkness a room's lamp is lit from, and how much more of it there is when a lit house's flames give their whole light: 24 minutes of the clock at dusk and at dawn. */
+export const LAMP_LIT = 0.3;
+const LAMP_RAMP = 0.2;
+/** How far a lit house's lamps are up, 0 at the darkness they are lit from to 1. `lamp`: the darkness they answer, the night's or a storm's by day. */
+export const lampUp = (lamp: number): number => {
+  const t = Math.min(1, Math.max(0, (lamp - LAMP_LIT) / LAMP_RAMP));
+  return t * t * (3 - 2 * t);
+};
+/** How far the flames' light is laid: never further than the dark it was worked out to lie on (`dark`), or a storm by day would leave the room brighter than the sun does. */
+export const flamesLaid = (dark: number, lamp: number): number => dark * lampUp(lamp);
+
 /** The pictures no lit room is drawn without. */
 const NEEDS = ['dark', 'back', 'noise', 'speck'] as const;
 
 type Loader = { texture: Phaser.Textures.Texture; frames: NonNullable<RoomSheet['light']>['frames'] };
 interface Lamp { burn: Burn; glow?: Phaser.GameObjects.Image; x: number; y: number; far: number; way: number; reach: readonly [number, number, number]; at: readonly [number, number] }
+type Quad = Phaser.GameObjects.Shader['renderNode'];
 interface Form { image: Phaser.GameObjects.Image; of: number }
 interface Shade { image: Phaser.GameObjects.Image; of: 'touch' | 'left' | 'right' | 'low' | number }
 
-/** What the room knows this frame. `night`: how far the flames' light is laid, 0 by day; `dark`: how far the room's dark is; `flash`: a stroke outside, 0 to 1; `look`: the sun on the floor. */
+/** What the room knows this frame. `night`: how far the flames' light is laid (`flamesLaid`), 0 by day; `dark`: how far the room's dark is; `flash`: a stroke outside, 0 to 1; `look`: the sun on the floor. */
 export interface LitFrame { time: number; minute: number; night: number; dark: number; flash: number; motion: boolean; look?: HourLight | undefined }
 
 const drawn = (n: number): number => Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1;
@@ -84,8 +97,8 @@ export class RoomLit {
   private readonly uSun = new Float32Array(4);
   private readonly uLow = new Float32Array(4);
 
-  /** Undefined where the room has no such pictures or the page cannot draw them: the room is then lit as any other. `gain`: the blend that brightens a thing in its own colour; `footOf`: the depth of a piece that stands apart. */
-  static make(scene: Phaser.Scene, d: RoomSheet, gain: number | undefined, blends: { multiply: number; add: number; normal: number }): RoomLit | undefined {
+  /** Undefined where the room has no such pictures or the page cannot draw them: the room is then lit as any other. `gain`: the blend that brightens a thing in its own colour; `byDoor`: who comes in opened the door to the street, and its air blows on the flames. */
+  static make(scene: Phaser.Scene, d: RoomSheet, gain: number | undefined, blends: { multiply: number; add: number; normal: number }, byDoor = true): RoomLit | undefined {
     const key = litKey(d.id);
     if (gain === undefined || !d.light || !scene.textures.exists(key)) return undefined;
     // rows of an older file than this code, kept by a browser: the room is lit as the others, and its door still opens
@@ -93,10 +106,10 @@ export class RoomLit {
     const texture = scene.textures.get(key);
     texture.setFilter(0); // smooth: 0 is Phaser.Textures.FilterMode.LINEAR, this file loads no Phaser
     for (const [name, [x, y, w, h]] of Object.entries(d.light.frames)) if (!texture.has(name)) texture.add(name, 0, x, y, w, h);
-    return new RoomLit(scene, d, { texture, frames: d.light.frames }, gain, blends);
+    return new RoomLit(scene, d, { texture, frames: d.light.frames }, gain, blends, byDoor);
   }
 
-  private constructor(private readonly scene: Phaser.Scene, private readonly d: RoomSheet, private readonly pictures: Loader, gain: number, blends: { multiply: number; add: number; normal: number }) {
+  private constructor(private readonly scene: Phaser.Scene, private readonly d: RoomSheet, private readonly pictures: Loader, gain: number, blends: { multiply: number; add: number; normal: number }, private readonly byDoor: boolean) {
     const { px, size, fire, lantern, candles, pot } = d;
     const foot = new Map(d.stand.map((s) => [s.id, (s.foot - d.inside[1]) / px]));
     this.dark = this.lay('dark', SHADE_DEPTH).setBlendMode(blends.multiply).setVisible(false);
@@ -177,6 +190,9 @@ export class RoomLit {
     } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig, ...this.unit(0, 0), size[0] / px, size[1] / px, [texture(pictures)]).setOrigin(0).setDepth(AIR_DEPTH).setBlendMode(blends.normal);
     for (let i = 0; i < SPECKS.count; i++) this.specks.push(this.speck(blends.add, SPECKS.size * (0.75 + 0.5 * drawn(i + 90))));
     if (open) for (let i = 0; i < SPARKS.count; i++) this.sparks.push(this.speck(blends.add, SPARKS.size));
+    // taken now: a shader lets go of its quad before the room hears that it closes
+    const quads = [this.air, ...this.flames].map((s) => s.renderNode);
+    scene.events.once('shutdown', () => freeQuads(scene.renderer as unknown as PoolRenderer, quads));
   }
 
   private candleLamp(i: number): number { return 1 + Number(!!this.d.lantern) + i; }
@@ -232,7 +248,7 @@ export class RoomLit {
     this.now = f;
     const { time, motion, night, dark } = f;
     if (this.opened < 0) this.opened = time;
-    const since = (time - this.opened) / 1000;
+    const since = this.byDoor ? (time - this.opened) / 1000 : Infinity;
     this.clock = motion ? (time / 1000) % 4096 : 4;
     this.gust = motion ? draughtAt(since, 0) : 0;
     this.burn(f, since);
@@ -309,9 +325,11 @@ export class RoomLit {
   }
 
   /** The specks: by night each in the light of one flame, carried up by its warmth and gone at the edge of the light; by day in the sun's ray, sinking slowly. */
-  private drift({ night, look, motion, time }: LitFrame): void {
+  private drift({ night, dark, look, motion, time }: LitFrame): void {
     const t = motion ? time : 20_000;
     const ray = this.uSun[3]!;
+    // the ray's own are gone by the time the lamps are lit: the same specks then hang by the flames
+    const day = Math.max(0, 1 - dark / LAMP_LIT);
     const { glass, at } = this.d.window;
     for (let i = 0; i < this.specks.length; i++) {
       const s = this.specks[i]!;
@@ -341,7 +359,7 @@ export class RoomLit {
         const half = glass[2] * 0.42 + (0.5 * (this.uLow[2]! - this.uLow[0]!) - glass[2] * 0.42) * s0;
         x = mid + (r1 * 2 - 1) * 0.8 * half + 4 * Math.sin(t / 2600 + i * 2.4);
         y = at[1] + glass[3] / 2 + (this.uLow[1]! - at[1] - glass[3] / 2) * s0 + 3 * Math.sin(t / 1900 + i);
-        a = fade * Math.min(1, ray * 4) * 0.17 * (1 - 0.4 * s0);
+        a = day * fade * Math.min(1, ray * 4) * 0.17 * (1 - 0.4 * s0);
       }
       // none of them leaves the room: a fire by a wall would send half of its own out on the dark round the picture
       a *= Math.min(1, Math.max(0, (Math.min(x, y, this.d.size[0] - x, this.d.size[1] - y) - RIM) / RIM));
@@ -380,6 +398,20 @@ export class RoomLit {
 }
 
 const texture = (p: Loader): string => p.texture.key;
+
+/** The engine keeps the corners and the vertex array of every shader it ever made (Phaser 4.2.1): a room's own go with the visit, as pool-gl.ts frees its. The programs are shared and stay. */
+function freeQuads(r: PoolRenderer, quads: readonly Quad[]): void {
+  // nothing of the engine's is bound while they go
+  r.glWrapper.updateVAO({ vao: null });
+  for (const q of quads) {
+    for (const { vao } of Object.values(q.programManager.programs) as { vao: PoolRenderer['glVAOWrappers'][number] }[]) {
+      const k = r.glVAOWrappers.indexOf(vao);
+      if (k >= 0) r.glVAOWrappers.splice(k, 1);
+      vao.destroy();
+    }
+    r.deleteBuffer(q.vertexBufferLayout.buffer);
+  }
+}
 
 /** How much of a picture shows; at none it is not drawn at all. */
 function show(p: Phaser.GameObjects.Image, alpha: number): void {

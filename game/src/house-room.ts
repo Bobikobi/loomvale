@@ -238,8 +238,12 @@ export class HouseRoom {
   readonly candles: CandleFlame[] = [];
   private readonly candlePaint: FlameCanvas[] = [];
   private hearth?: HearthFlame;
-  /** its flames, its glow and its sparks are the lit room's (room-lit.ts) */
+  /** its candles' flames and its glow are the lit room's (room-lit.ts) */
   private drawnApart = false;
+  /** and its fire with its sparks, where the sheet says how an open one burns (`fire.open`); any other fire keeps its painted frames */
+  private fireApart = false;
+  /** how far its lantern's flame is up, 0 to 1, while it is lit */
+  lanternUp = 1;
   /** how large the fire is by its wood, for its embers */
   heat = 1;
   private hearthPaint?: FlameCanvas;
@@ -333,8 +337,9 @@ export class HouseRoom {
   prepareFlames(lit = false): void {
     const d = this.data;
     this.drawnApart = lit;
-    if (lit) this.fire.setVisible(false);
-    this.hearthPaint = d.fire.live && !lit ? this.flameCanvas('hearth', HEARTH_FIELD.width, HEARTH_FIELD.height) : undefined;
+    this.fireApart = lit && !!d.fire.open;
+    if (this.fireApart) this.fire.setVisible(false);
+    this.hearthPaint = d.fire.live && !this.fireApart ? this.flameCanvas('hearth', HEARTH_FIELD.width, HEARTH_FIELD.height) : undefined;
     if (this.hearthPaint) {
       this.hearth = new HearthFlame();
       this.fire.setTexture(this.hearthPaint.key);
@@ -448,12 +453,13 @@ export class HouseRoom {
     this.day.setTint(lit.tint).setAlpha(lit.alpha).setVisible(lit.alpha > 0);
   }
 
-  get hearthBurning(): boolean { return this.drawnApart || this.fire.visible; }
+  get hearthBurning(): boolean { return this.fireApart || this.fire.visible; }
 
   /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
   step(time: number, lantern: boolean, motion: boolean, minute = 1200, visible = true): boolean {
     if (!visible) return false;
     if (this.lit && this.lit.visible !== lantern) this.lit.setVisible(lantern);
+    if (this.lit && this.lit.alpha !== this.lanternUp) this.lit.setAlpha(this.lanternUp);
     let changed = false;
     if (this.hearth?.step(time, motion, visible)) {
       this.hearthPaint!.upload(this.hearth.outline.bytes);
@@ -476,7 +482,7 @@ export class HouseRoom {
       this.fireStep = step;
       this.burn(step);
     }
-    if (this.spark && !this.drawnApart) this.fly(this.spark, time);
+    if (this.spark && !this.fireApart) this.fly(this.spark, time);
     const dt = this.when > 0 ? Math.min(100, Math.max(0, time - this.when)) : 100;
     this.paneLean += ((this.shown?.dropLean ?? 0) - this.paneLean) * (1 - Math.exp(-dt / 90));
     this.rain(time, this.shown?.drops ?? 0);
@@ -487,7 +493,7 @@ export class HouseRoom {
 
   /** One step of the fire: its next frame, the light that follows it, and the embers under it. */
   private burn(step: number): void {
-    if (!this.hearth && !this.drawnApart) this.stove(step);
+    if (!this.hearth && !this.fireApart) this.stove(step);
     for (let i = 0; i < this.embers.length; i++) {
       const tint = emberTint(emberAt(i, step * FIRE_MS) * (0.35 + 0.65 * this.heat));
       if (this.embers[i]!.tintTopLeft !== tint) this.embers[i]!.setTint(tint);

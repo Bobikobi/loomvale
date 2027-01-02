@@ -19,7 +19,7 @@ import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, ho
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, glowUnder, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowPool } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { RoomAir } from '../room-air';
-import { type LitFrame, RoomLit, formedUrl, litKey, litUrl } from '../room-lit';
+import { LAMP_LIT, type LitFrame, RoomLit, flamesLaid, formedUrl, lampUp, litKey, litUrl } from '../room-lit';
 import { HouseRoom, type RoomSheet, houseFlameGlows, houseHazes, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
 import { strikeGain, strikeOf, STRIKE_TEXEL } from '../room-strike';
 import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
@@ -76,10 +76,8 @@ const GLOW_ADDED = 0.42;
 const STRIKE_ADDED = 0.12;
 /** The window of the plain home, the middle of its glass. */
 const HOME_WINDOW = windowPool(13.4, 23);
-/** The darkness a room's lamp is lit from. */
-const LAMP_LIT = 0.3;
-/** Where someone stood, and how dark it was, when their share of the fire's light was last worked out. */
-interface Held { day?: HourLight; x: number; y: number; dark: number; flip: boolean; wide: number; faces: boolean }
+/** Where someone stood, and how dark it was, how far the glows were laid, when their share of the fire's light was last worked out. */
+interface Held { day?: HourLight; x: number; y: number; dark: number; glow?: number; flip: boolean; wide: number; faces: boolean }
 /** What a person's skin is held under white in: the room's lights and glows, and where the player and the character stood last. */
 interface Burns { lights: readonly RoomLight[]; glows: readonly RoomGlow[]; adds: boolean; held: readonly [Held, Held] }
 /** How often a room's window looks outside, ms. */
@@ -548,7 +546,7 @@ export class RoomScene extends Phaser.Scene {
     this.body = new Walker(CELL * (ART_PX / T));
     const room = new HouseRoom(this, data, Phaser.BlendModes.ADD, this.world.roomPoints(map.outside.piece, data.window.panes));
     const { MULTIPLY, ADD, NORMAL } = Phaser.BlendModes;
-    this.lit = RICH.light ? RoomLit.make(this, data, gainBlend(this), { multiply: MULTIPLY, add: ADD, normal: NORMAL }) : undefined;
+    this.lit = RICH.light ? RoomLit.make(this, data, gainBlend(this), { multiply: MULTIPLY, add: ADD, normal: NORMAL }, this.came === 'door') : undefined;
     room.prepareFlames(!!this.lit);
     for (const k of houseBlocked(map)) this.solid.add(k);
     // what the character's content gives (room-home.ts) is offered by the house's own pieces
@@ -703,6 +701,8 @@ export class RoomScene extends Phaser.Scene {
     }
     const lampStrength = Math.max(night, lamp);
     const lit = lampStrength > LAMP_LIT;
+    // a lit house's light comes up from nothing and lies on the dark it was worked out for; the other rooms' goes by their lamp
+    const flames = this.lit ? flamesLaid(night + (1 - night) * shade, lampStrength) : lit ? lampStrength : 0;
     this.lamp?.setFrame(lit ? 1 : 0);
     const room = this.house?.room;
     let flameChanged = false;
@@ -720,13 +720,14 @@ export class RoomScene extends Phaser.Scene {
           room.window(windowLook(now, shade), room.points.map((p, i) => paneInk(now, shade, shares[i]!, p.house === undefined)));
         }
       }
+      if (this.lit) room.lanternUp = lampUp(lampStrength);
       flameChanged = room.step(time, lit, RICH.motion, minute, this.sys.settings.visible);
     }
     if (this.lit && room) {
       const now = this.litNow;
       now.time = time;
       now.minute = minute;
-      now.night = lit ? lampStrength : 0;
+      now.night = flames;
       now.dark = dark;
       now.flash = this.flash > 0 ? strikeOf(this.flash, dark).room : 0;
       now.motion = RICH.motion;
@@ -735,7 +736,7 @@ export class RoomScene extends Phaser.Scene {
       room.heat = this.lit.hearth.level;
       this.air?.fireAt(this.lit.hearth.light);
     }
-    this.air?.step(time, lit ? lampStrength : 0, RICH.motion, room?.hearthBurning ?? false,
+    this.air?.step(time, flames, RICH.motion, room?.hearthBurning ?? false,
       room?.candles, room?.data.fire.live ? room.breath : undefined, flameChanged);
     // a painted fire's glow opens with its flame; a plain room's lantern has a flicker of its own
     const flicker = this.house?.room.breath ?? 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
@@ -766,14 +767,17 @@ export class RoomScene extends Phaser.Scene {
 
   /** One of them, worked out again only when they moved or the night did: a room where all stand still makes nothing new. */
   private holdOne(by: Burns, who: 0 | 1, spr: Phaser.GameObjects.Sprite): void {
-    const dark = this.world.darkness;
+    // in a house lit by its flames both go by what is laid there now
+    const dark = this.lit ? this.litNow.dark : this.world.darkness;
+    const glow = this.lit ? this.litNow.night : dark > LAMP_LIT ? dark : 0;
     const was = by.held[who];
     const day = this.roomDay?.hour.look;
     const faces = who === 0 ? this.facing === 'down' : (this.hostLife?.mind.view ?? 'front') === 'front';
-    if (was.x === spr.x && was.y === spr.y && was.dark === dark && was.day === day && was.faces === faces && was.flip === spr.flipX && was.wide === spr.displayWidth) return;
+    if (was.x === spr.x && was.y === spr.y && was.dark === dark && was.glow === glow && was.day === day && was.faces === faces && was.flip === spr.flipX && was.wide === spr.displayWidth) return;
     was.x = spr.x;
     was.y = spr.y;
     was.dark = dark;
+    was.glow = glow;
     was.day = day;
     was.faces = faces;
     was.flip = spr.flipX;
@@ -781,11 +785,11 @@ export class RoomScene extends Phaser.Scene {
     // in a room of kit pieces the player's soles stand above the sprite's foot, and the keeper is as tall as a human there
     const tall = who === 0 ? this.tall : this.house ? BODY : PLAYER_ROOM_ART_H / 4;
     const soles = who === 0 && !this.house ? spr.y - SOLE_UP : spr.y;
-    const night = { dark, glow: dark > LAMP_LIT ? this.glowMost * dark : 0, adds: by.adds };
+    const night = { dark, glow: this.glowMost * glow, adds: by.adds };
     const red = who === 0 ? skinRed(app.session?.state.player.race ?? 'core/human') : SKIN_RED;
     const share = skinShare({ x: spr.x - tall / 4, y: soles - tall, w: tall / 2, h: tall }, by.lights, by.glows, night, red) * personDay(day, spr.x, soles);
     // the side turned from the fire goes down from that share, and no corner is ever over it: this is the one place a person's tint is written
-    const sides = this.air?.person(who, spr.x, soles, tall, spr.displayWidth, night.glow > 0 ? dark : 0, faces);
+    const sides = this.air?.person(who, spr.x, soles, tall, spr.displayWidth, glow, faces);
     const [left, right] = sides ? [sideTint(share, sides.left), sideTint(share, sides.right)] : [shareTint(share), shareTint(share)];
     // a picture that is turned over takes its corners with it
     const [l, r] = spr.flipX ? [right, left] : [left, right];

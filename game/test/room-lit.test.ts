@@ -3,33 +3,42 @@ import { join } from 'node:path';
 import type * as Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
+import { readPng } from '../../tools/src/pngcache';
 import type { RoomSheet } from '../src/house-room';
 import { COVER_DEPTH } from '../src/room-air';
-import { type LitFrame, RoomLit, glowTint, lowShade } from '../src/room-lit';
+import { burning, hearthAt, woodAt } from '../src/room-burn';
+import { roomHour } from '../src/room-hours';
+import { LAMP_LIT, type LitFrame, RoomLit, flamesLaid, glowTint, lampUp, lowShade } from '../src/room-lit';
 import { GLOW_DEPTH, SHADE_DEPTH, STRIKE_DEPTH } from '../src/room-shade';
 
 const d = JSON.parse(readFileSync(join(__dirname, '..', 'painted', 'rooms', 'maru-house.json'), 'utf8')) as RoomSheet;
 type Said = (name: string, value: unknown) => void;
-interface Drawn { frame: string; x: number; y: number; depth: number; blend: number; alpha: number; visible: boolean; tintTopLeft: number; config?: { setupUniforms(set: Said): void } }
+interface Quad { programManager: { programs: Record<string, { vao: unknown }> }; vertexBufferLayout: { buffer: unknown } }
+interface Drawn { renderNode: Quad | null; frame: string; x: number; y: number; depth: number; blend: number; alpha: number; visible: boolean; tintTopLeft: number; config?: { setupUniforms(set: Said): void } }
 
-function build(sheet: RoomSheet = d, tall = Math.max(...Object.values(d.formed!.frames).map(([, y, , h]) => y + h)) + 1) {
+function build(sheet: RoomSheet = d, tall = Math.max(...Object.values(d.formed!.frames).map(([, y, , h]) => y + h)) + 1, byDoor = true) {
   const made: Drawn[] = [];
   const thing = (frame: string, x: number, y: number, config?: Drawn['config']): Drawn => {
-    const it: Record<string, unknown> & Drawn = { frame, x, y, depth: 0, blend: 0, alpha: 1, visible: true, tintTopLeft: 0xffffff, ...(config && { config }) };
+    const it: Record<string, unknown> & Drawn = { frame, x, y, depth: 0, blend: 0, alpha: 1, visible: true, tintTopLeft: 0xffffff, renderNode: config ? { programManager: { programs: {} }, vertexBufferLayout: { buffer: {} } } : null, ...(config && { config }) };
     const say = (key: string, as = key) => (v: unknown) => { it[as] = v; return it; };
     Object.assign(it, { setOrigin: () => it, setDisplaySize: () => it, setDepth: say('depth'), setBlendMode: say('blend'), setAlpha: say('alpha'), setVisible: say('visible'), setTint: say('tint', 'tintTopLeft'), setY: say('y') });
     made.push(it);
     return it;
   };
   const texture = { key: 'light', source: [{ width: 1024, height: tall }], setFilter: () => undefined, has: () => false, add: () => undefined };
+  let close = (): void => undefined;
+  const vaos: unknown[] = [];
+  const freed: unknown[] = [];
   const scene = {
+    events: { once: (_name: string, run: () => void) => void (close = run) },
+    renderer: { glVAOWrappers: vaos, glWrapper: { updateVAO: () => undefined }, deleteBuffer: (b: unknown) => void freed.push(b) },
     textures: { exists: () => true, get: () => texture },
     add: { image: (x: number, y: number, _k: string, frame: string) => thing(frame, x, y), shader: (c: { name: string; setupUniforms(set: Said): void }, x: number, y: number) => thing(c.name, x, y, c) },
   };
-  const lit = RoomLit.make(scene as unknown as Phaser.Scene, sheet, 17, { multiply: 2, add: 1, normal: 0 })!;
+  const lit = RoomLit.make(scene as unknown as Phaser.Scene, sheet, 17, { multiply: 2, add: 1, normal: 0 }, byDoor)!;
   const frame = (f: Partial<LitFrame>): LitFrame => ({ time: 9000, minute: 1260, night: 1, dark: 1, flash: 0, motion: true, ...f });
   const told = (it: Drawn): Record<string, unknown> => { const out: Record<string, unknown> = {}; it.config!.setupUniforms((k, v) => { out[k] = ArrayBuffer.isView(v) ? [...(v as Float32Array)] : v; }); return out; };
-  return { made, lit, frame, told, of: (f: string) => made.filter((p) => p.frame.startsWith(f)) };
+  return { made, lit, frame, told, vaos, freed, close: () => close(), of: (f: string) => made.filter((p) => p.frame.startsWith(f)) };
 }
 
 describe('a room lit by its flames', () => {
@@ -120,5 +129,88 @@ describe('a room lit by its flames', () => {
       const { [gone]: _, ...frames } = d.light!.frames;
       expect(build({ ...d, light: { ...d.light!, frames } }).lit, gone).toBeUndefined();
     }
+  });
+
+  test('a storm by day leaves the floor darker than a clear day, however high the lamps are', () => {
+    const painted = readPng(join(__dirname, '..', 'painted', 'rooms', 'maru-house.png'));
+    const light = readPng(join(__dirname, '..', 'painted', 'rooms', 'maru-house.light.png'));
+    // a picture of the file at a place of the room, which it is laid on at twice its size: its colour as far as it covers
+    const at = (name: string, x: number, y: number, c: number): number => {
+      const [fx, fy, w, h, atX, atY] = d.light!.frames[name]!;
+      const [u, v] = [Math.floor((x - atX) / 2), Math.floor((y - atY) / 2)];
+      if (u < 0 || v < 0 || u >= w || v >= h) return 0;
+      const i = 4 * ((fy + v) * light.width + fx + u);
+      return (light.data[i + c]! * light.data[i + 3]!) / 255 ** 2;
+    };
+    const veil = (x: number, y: number): number => light.data[4 * ((d.light!.frames.dark![1] + Math.floor(y / 2)) * light.width + d.light!.frames.dark![0] + Math.floor(x / 2)) + 3]! / 255;
+    const glows = Object.keys(d.light!.frames).filter((n) => n.startsWith('glow:'));
+    // every flame at its fullest and no shade of a thing counted, so the room is never brighter than this
+    const floor = (dark: number, laid: number): number => {
+      const all: number[] = [];
+      for (let y = d.light!.wall; y < d.size[1] - 1; y += 3) for (let x = 0; x < d.size[0] - 1; x += 3) {
+        let [now, day] = [0, 0];
+        [0.2126, 0.7152, 0.0722].forEach((part, c) => {
+          const own = part * painted.data[4 * ((d.room[1] + y) * painted.width + d.room[0] + x) + c]!;
+          day += own;
+          now += glows.reduce((v, n) => v * (1 + laid * at(n, x, y, c)), own * (1 - dark * veil(x, y) + dark * at('dark', x, y, c)));
+        });
+        if (day > 0) all.push(now / day);
+      }
+      return all.sort((a, b) => a - b)[all.length >> 1]!;
+    };
+    expect(floor(0.4, flamesLaid(0.4, 1))).toBeLessThan(1);
+    // laid by the lamps alone, as it was
+    expect(floor(0.4, 1)).toBeGreaterThan(1);
+  });
+
+  test('no step shows at dusk or at dawn: between two minutes nothing in the room comes or goes at once, and a full night is as it was', () => {
+    const { lit, frame, made } = build();
+    let was: number[] | undefined;
+    // a minute of the clock is 1/120 of the dark
+    for (let i = 0; i <= 120; i++) {
+      const dark = i / 120;
+      lit.step(frame({ dark, night: flamesLaid(dark, dark), minute: 1140 + i, look: roomHour(1080, { x: 0, y: 60, w: 240, h: 120 }, { x: 100, y: 40 }, 1, dark) }));
+      const now = made.map((p) => (p.visible ? p.alpha : 0));
+      if (was) expect(Math.max(...now.map((v, k) => Math.abs(v - was![k]!))), `${dark}`).toBeLessThan(0.04);
+      was = now;
+    }
+    expect([flamesLaid(LAMP_LIT, LAMP_LIT), lampUp(0.5 + 1e-9)]).toEqual([0, 1]);
+    for (const dark of [0.6, 0.775, 1]) expect(flamesLaid(dark, dark)).toBe(dark);
+  });
+
+  test('the street door blows on the flames, and the way up from the cellar does not', () => {
+    const gusts = (byDoor: boolean): number => {
+      const { lit, frame, of, told } = build(d, undefined, byDoor);
+      let most = 0;
+      for (let time = 9000; time < 12_000; time += 50) {
+        lit.step(frame({ time }));
+        most = Math.max(most, told(of('room-air')[0]!).uGust as number);
+        if (!byDoor) expect({ ...lit.hearth }).toEqual(hearthAt(burning(), time, woodAt(d.fire.open!.wood, 1260), true));
+      }
+      return most;
+    };
+    expect(gusts(true)).toBeGreaterThan(0.5);
+    expect(gusts(false)).toBe(0);
+  });
+
+  test('what the engine made for its small programs goes with the visit, and nobody else’s does', () => {
+    const { made, vaos, freed, close } = build();
+    const shaders = made.filter((p) => p.config);
+    expect(shaders).toHaveLength(5);
+    const other = {};
+    vaos.push(other);
+    const buffers = shaders.map((p) => p.renderNode!.vertexBufferLayout.buffer);
+    let gone = 0;
+    for (const p of shaders) {
+      const vao = { destroy: () => gone++ };
+      vaos.push(vao);
+      p.renderNode!.programManager.programs.drawn = { vao };
+    }
+    // the engine destroys the shaders first
+    for (const p of shaders) p.renderNode = null;
+    close();
+    expect(vaos).toEqual([other]);
+    expect(gone).toBe(5);
+    expect(new Set(freed)).toEqual(new Set(buffers));
   });
 });

@@ -246,9 +246,10 @@ describe('the painted room in play', () => {
     });
     return it;
   };
-  const build = (sheet: string) => {
+  const build = (sheet: string, lit = false, open = true) => {
     const made: ReturnType<typeof picture>[] = [];
     const d = JSON.parse(readFileSync(join(dir, `${sheet}.json`), 'utf8')) as RoomSheet;
+    if (!open) delete d.fire.open;
     const png = readPng(join(dir, `${sheet}.png`));
     const uploads: string[] = [];
     const scene = {
@@ -281,7 +282,7 @@ describe('the painted room in play', () => {
       add: { image: (_x: number, _y: number, key: string, frame = key) => { const p = picture(frame); made.push(p); return p; } },
     };
     const room = new HouseRoom(scene as unknown as Phaser.Scene, d, 1);
-    room.prepareFlames();
+    room.prepareFlames(lit);
     return { made, room, uploads, of: (frame: string) => made.filter((p) => p.frame === frame) };
   };
   const look = (sun: number, drops = 0): WindowLook => ({ glass: 0xffffff, veil: 0, veilTint: 0, drops, dropTint: 0, mist: 0, mistTint: 0, sun });
@@ -316,6 +317,13 @@ describe('the painted room in play', () => {
     room.step(5000, false, false);
     expect(of('mote').map((m) => [m.x, m.y])).toEqual(at);
     expect(of('mote').some((m) => m.alpha > 0.2)).toBe(true);
+  });
+
+  test('a lit house hides its painted fire only where its sheet has an open one to draw in its place', () => {
+    const shown = (sheet: string, open: boolean) => { const { room, of } = build(sheet, true, open); room.step(1000, true, true); return [of('fire0')[0]!.visible, room.hearthBurning]; };
+    expect(shown('maru-house', true)).toEqual([false, true]);
+    expect(shown('maru-house', false)).toEqual([true, true]);
+    expect(shown('pell-shop', false)).toEqual([true, true]);
   });
 
   test('hidden flames send no uploads, and reduced motion holds a pose while wax melts', () => {
