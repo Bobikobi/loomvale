@@ -187,6 +187,15 @@ export function cutCrown(o: { y0: number; w: number; h: number }, under: { fy: n
   return { parts };
 }
 
+/**
+ * The night light's reading of piece `o` of a painted tree that stands on `trunk` (the land's trees file: leaves the cut made a piece of their own): lit from the tree's foot row, as the crown round it.
+ * From its own last row the clump at the lake stood 82 art px nearer the torch than its oak, a bright patch with a hard edge. None for the trunk, and none for a part that ends where the tree
+ * does (a root): it stands there itself.
+ */
+export function treePart(o: { y0: number; w: number; h: number; fy: number }, trunk: { fy: number }): PieceStand | undefined {
+  return Math.abs(trunk.fy - o.fy) > SAME_FACE ? cutCrown(o, trunk) : undefined;
+}
+
 /** The reading the night's light takes for piece `id`: none for a piece the file does not name, or one of LIT_FROM_FOOT. */
 export function litStand(stands: Stands | undefined, id: string | undefined): PieceStand | undefined {
   return id === undefined || LIT_FROM_FOOT.has(id) ? undefined : stands?.pieces[id];
