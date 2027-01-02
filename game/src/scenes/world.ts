@@ -7869,7 +7869,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Whether the valley shows this hour's shadows and lights again after a rest: its owed updates have run and no piece waits for its first light. */
   get valleyReady(): boolean {
-    return !(this.wakeOwed > 0) && !this.pool?.darkOwed;
+    return this.wakeOwed === 0 && !this.pool?.darkOwed;
   }
 
   private placeNightPools(s: GameSession): void {
@@ -7921,10 +7921,11 @@ export class WorldScene extends Phaser.Scene {
     if (this.valleyRests) {
       // no twin may stand for a person who goes while nobody looks; they are made again on the way out
       this.twinLifts?.clear();
-      if (given.length) return;
       // no light has its hour: the pool is put out as ever, and what the lamps' first frame needs is still made ahead
-      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, clock: 0 });
-      this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
+      if (!given.length) {
+        this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, clock: 0 });
+        this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
+      }
       return;
     }
     // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
