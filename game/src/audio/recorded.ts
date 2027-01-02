@@ -77,6 +77,8 @@ export const RECORDED = {
   blow: { file: 'sounds/blow.mp3', gain: 0.1158, pace: 0.05, takes: [[0.1, 0.42], [0.65, 0.36], [1.15, 0.34]] },
   /** a wolf bites */
   snap: { file: 'sounds/bite.mp3', gain: 0.1562, pace: 0.1, swell: 0.15, takes: [[0.1, 0.4]] },
+  pickup: { file: 'sounds/pickup.mp3', gain: 0.2338, pace: 0.06, swell: 0.1, takes: [[0.1, 0.24], [0.5, 0.24]] },
+  'pickup-tool': { file: 'sounds/pickup-tool.mp3', gain: 0.3524, pace: 0.06, swell: 0.1, takes: [[0.1, 0.27], [0.5, 0.26]] },
   /** the bag is full: a leather bag, then a packed backpack */
   bag: { file: 'sounds/bag.mp3', gain: 0.75, pace: 0.05, takes: [[0.1, 1.513], [1.75, 1.589], [3.45, 1.705], [5.3, 1.513], [6.95, 1.749], [8.8, 1.589]] },
   /** a piece of clothing goes on or comes off */

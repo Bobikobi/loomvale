@@ -59,7 +59,8 @@ Quieter (the target is the peak at the speaker):
 | Effect | Today | Target | How |
 |---|---|---|---|
 | all jingles | -4.0 to -5.8 dBFS | -9 to -11 dBFS | the jingle voices' gains times 0.55 (lead 0.24 to 0.13) |
-| `pickup` | -11.6 | -17 | base gain 0.55 |
+| `pickup` / `pickup-tool` | −22.4 dBFS material, −19.0 dBFS tool | Owner judges the level on a film | Both approved gains doubled (+6 dB). Peaks measured at the speaker with nominal take gain and default effects and master levels, before the stereo panner. |
+| `journal` | −22.4 dBFS material, −19.0 dBFS tool | Owner judges the level on a film | The same recording at the same gain, followed by the page tick (−33.1 dBFS in an offline render). |
 | `perfect` | -11.3 | -17 | base gain 0.5 |
 | `thud` (a blow) | -13.4 | -18 | gain 0.6 on a blow; the tree's landing keeps 1 |
 | `strike` (a blow) | -14.5 | -18 | gain 0.65 |
@@ -77,8 +78,8 @@ Shorter:
 | `dig` | 0.22 s | 0.14 s |
 
 Merged into one:
-- **A batch speaks once.** A batch with a jingle plays that jingle alone (level, then found, then quest); a batch without one plays at most two small cues, in the order journal, coin, task, perfect, pickup. Every toast still shows.
-- **The journal gets its own sound, and it is short.** A first-of-kind item plays a new short `journal` effect (the pickup's three notes with a page tick, 0.2 s, -17 dBFS) in place of the pickup, not the found jingle. The found jingle stays for a rare dig, a recipe scrap and a riddle solved: 18 in this run becomes 1.
+- **A batch speaks once.** A batch with a jingle plays that jingle alone (level, then found, then quest); a batch without one plays at most two small cues, in the order journal, coin, task, perfect, pickup. Tools, weapons, torches and wearables use the leather recording. Other items use the grab. When a batch includes both kinds, only the tool pickup sounds. Every toast still shows.
+- **The journal gets its own sound, and it is short.** A first-of-kind item plays its own pickup recording followed by a soft page tick. When both kinds are gained together, the batch plays the tool recording and adds the tick if the tool is a first-of-kind item. The found jingle stays for a rare dig, a recipe scrap and a riddle solved: 18 in this run becomes 1.
 - **One coin per gold.** The coin of the toast and the coin of the purse landing are one sound: the landing's, when coins fly.
 - **One sound per blow.** On stone, a blow past the middle plays the crack in place of the strike, not both. On wood every blow is the axe (26.12).
 
@@ -149,7 +150,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 `game/test/audio/distance.test.ts` holds it: an effect without a row does not compile, nearer is never quieter, past its end a sound is silent, and the loud carry further than the soft. The howl's end is also `howl_tiles` in the params, and a test keeps the two equal.
 
-**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`axe`, `shovel`, `thud`, `strike`, `dig`, `crack`) has the rows the player's own has: a chop nearby is heard, one 24 tiles away is not. No call passes `other` yet; it waits for the server to send other players' beats.
+**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `pickup-tool`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`axe`, `shovel`, `thud`, `strike`, `dig`, `crack`) has the rows the player's own has: a chop nearby is heard, one 24 tiles away is not. No call passes `other` yet; it waits for the server to send other players' beats.
 
 **Today's cases.** The wolf's growl when it sees the player is placed at the wolf (`hazardHeard`, in both doors), its snarl, bite and landing where it stands, the whisper at its ruin tile, the birds and the fish at theirs. The far bell rings 42 tiles off. The player's own axe and pick are placed too, and stand within the near range. No NPC makes a blow sound today; when one does, its call passes `owner: 'world'` and its place, and the table does the rest.
 

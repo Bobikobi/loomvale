@@ -95,6 +95,7 @@ import { ARMS_STONE_KIND, HAND_STONE_KIND, THROW_RELEASE_MS, flightMs } from '..
 import { sound, type FireHearing, type Heard, type Owner } from '../audio';
 import { DISTANCES, type DistanceId } from '../audio/distance';
 import { NightBell, atOldLantern, bellDip, dippedLight } from '../audio/night-bell';
+import { pickupSound } from '../audio/pickup';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { DIG_SPOT_SPRITE, RICH, T } from '../config';
@@ -3446,11 +3447,12 @@ export class WorldScene extends Phaser.Scene {
         this.celebrate(events);
         for (const event of events) {
           if (event.e === 'cue') this.playCue(event);
-          if (event.e === 'torch_taken') this.torchHoops?.take(event.hoop);
+          if (event.e === 'torch_taken') this.torchHoops?.take(event.hoop, this.b.items[BURNING_BRANCH]);
           if (event.e === 'torch_hung' && this.torchHoops && app.painted) {
             const hand = heldLight(session.facing, ...app.painted.standingSole(this.player), 4, session.state.player.race);
             const head = this.torchFlame?.visible ? this.torchFlame : { x: hand.x, y: hand.y - hand.hand.high };
-            this.torchHoops.hang(event.hoop, event.item !== BURNING_BRANCH, this.time.now, head, hand.y, this.player.depth + 0.001);
+            const own = event.item === BURNING_BRANCH ? undefined : this.b.items[event.item];
+            this.torchHoops.hang(event.hoop, own, this.time.now, head, hand.y, this.player.depth + 0.001);
             this.torchFlame?.setVisible(false);
           }
         }
@@ -8306,6 +8308,8 @@ export class WorldScene extends Phaser.Scene {
       this.firePromptTurn = turnLog;
       app.ui.setPrompt(label, turnLog);
       if (t && this.doors.has(key(...t.tile))) sound.near('latch');
+      // whatever is offered may end in a thing gained: both recordings (7 KB each) are asked for once, before the press
+      if (t) sound.near('pickup', 'pickup-tool');
     }
     this.drawRings(s, t);
   }
@@ -8519,7 +8523,7 @@ export class WorldScene extends Phaser.Scene {
         app.ui.toast(r.error, 'bad');
         return;
       }
-      sound.sfx('pickup');
+      sound.sfx(pickupSound(this.b.items[kind]));
       sound.near('stone-wood', 'stone-stone', 'stone-ground');
       // the loose stone leaves the ground on this frame, not on the 250 ms timer (else two stones show: the lying one and the lift clip's own)
       this.redrawStones();

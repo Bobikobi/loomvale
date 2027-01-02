@@ -54,6 +54,8 @@ A fish drawn out: "coming out of water- woosh" and "water splash- small" by morg
 https://freesound.org/people/morganveilleux/sounds/389987/ and 390005/ - CC0 1.0
 
 The files below are takes cut from the named recordings, faded and their levels set. CC0 1.0 unless said otherwise.
+pickup-tool.mp3: "handleSmallLeather.ogg", "handleSmallLeather2.ogg" (RPG sounds) by Kenney, https://opengameart.org/content/50-rpg-sound-effects - CC0 1.0
+pickup.mp3: "Grab 2", "Grab 3" by ihitokage, https://freesound.org/people/ihitokage/sounds/395333/ and https://freesound.org/people/ihitokage/sounds/395332/ - CC0 1.0
 
 step-stone.mp3: "paving_17c_boots_run.wav" by sturmankin, https://freesound.org/people/sturmankin/sounds/273116/
 step-earth.mp3: "soil_17c_boots_run.wav" by sturmankin, https://freesound.org/people/sturmankin/sounds/278930/

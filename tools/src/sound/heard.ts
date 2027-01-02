@@ -7,7 +7,8 @@
  * What this cannot see: that the line still runs, that the sound reaches the ear (gain, distance, a muted place), that it sounds like the
  * thing, and a call site that plays for another thing than the one it names.
  */
-import { resourceKind, type Bundle, type WorkKind } from '@game/kernel';
+import { BURNING_BRANCH, resourceKind, type Bundle, type WorkKind } from '@game/kernel';
+import { pickupSound, type PickupSound } from '../../../game/src/audio/pickup';
 import { VOICES } from '../../../game/src/audio/recorded';
 import { RECORDED_ONLY, SFX_IDS, type SfxId } from '../../../game/src/audio/sfx';
 import { STEP_BODIES, STEP_VOICE, STEP_VOICES } from '../../../game/src/audio/steps';
@@ -45,10 +46,10 @@ const blow = (kind: string, id: SfxId): Site => line(WORLD, `w\\.kind === '${kin
 export const SITES = {
   torchLands: { file: WORLD, has: /if \(torch\) \{\s*sound\.sfx\('step'\)/ },
   hoopFlame: cue('torch_lit', 'sizzle'),
-  hoopTaken: line('game/src/scenes/torch-hoops.ts', `take\\([\\s\\S]{0,220}?${sfx('pickup')}`),
+  hoopTaken: line('game/src/scenes/torch-hoops.ts', `take\\([\\s\\S]{0,280}?sound\\.sfx\\(pickupSound\\(`),
   hoopHung: line('game/src/scenes/torch-hoops.ts', `private land\\([\\s\\S]{0,220}?${sfx('latch')}`),
-  pickup: cue('gain', 'pickup'),
-  journal: cue('discover', 'journal'),
+  pickup: { file: FEEDBACK, has: /case 'gain':\s*cue = \{ sfx: pickupSound\(/ },
+  journal: { file: FEEDBACK, has: /case 'discover':\s*cue = \{ sfx: 'journal'/ },
   drop: cue('drop', 'drop'),
   hurt: cue('hurt', 'thud'),
   fall: cue('fall', 'bell'),
@@ -75,7 +76,7 @@ export const SITES = {
   hammer: line(WORLD, `this\\.busyBlows = blows;\\s*sound\\.sfx\\(this\\.hammer\\)`),
   latch: line(WORLD, `private enter\\(npcId: string\\)[\\s\\S]{0,300}?sound\\.sfx\\('latch'\\)`),
   setStone: line(WORLD, `t: 'setdown'[\\s\\S]{0,200}?${sfx('step')}`),
-  liftStone: line(WORLD, `t: 'lift'[\\s\\S]{0,300}?sound\\.sfx\\('pickup'\\)`),
+  liftStone: line(WORLD, `t: 'lift'[\\s\\S]{0,300}?sound\\.sfx\\(pickupSound\\(`),
   jump: line(WORLD, `e\\.e === 'jump'\\)[\\s\\S]{0,600}?${sfx('step')}`),
   footsteps: line(WORLD, `sound\\.footsteps\\(`),
   boards: line('game/src/room-sound.ts', `sound\\.boards\\(`),
@@ -189,19 +190,28 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   }
   for (const ref of bowlSprites(source('game/src/bowl-flames.ts'))) onSprite(ref, 'lives', 'fire', 'bowls');
 
-  // every item is picked up with the one cue and dropped with the one drop
+  const itemPickups = new Map<string, Set<PickupSound>>();
+  for (const item of Object.values(b.items)) {
+    if (item.sprite.startsWith(`${BASE_KIT}:`) && !item.id.startsWith('core/')) continue;
+    const sounds = itemPickups.get(item.sprite) ?? new Set<PickupSound>();
+    sounds.add(pickupSound(item));
+    itemPickups.set(item.sprite, sounds);
+  }
+  // Items are picked up by their own data and dropped with the one drop.
   for (const kit of kits) {
     for (const [name, s] of Object.entries(kit.sprites)) {
       if (!name.startsWith('items/')) continue;
       for (const kind of kindsOfSprite(name, s)) {
-        add(kit.id, kind, 'acted', 'sfx:pickup', 'pickup');
+        for (const id of itemPickups.get(`${kit.id}:${name}`) ?? ['pickup']) {
+          add(kit.id, kind, 'acted', `sfx:${id}`, 'pickup');
+        }
         add(kit.id, kind, 'acted', 'sfx:journal', 'journal');
         add(kit.id, kind, 'falls', 'sfx:drop', 'drop');
       }
     }
   }
-  for (const l of Object.values(b.params.liftables)) {
-    onSprite(l.sprite, 'acted', 'sfx:pickup', 'liftStone');
+  for (const [kind, l] of Object.entries(b.params.liftables)) {
+    onSprite(l.sprite, 'acted', `sfx:${pickupSound(b.items[kind])}`, 'liftStone');
     onSprite(l.sprite, 'falls', 'sfx:step', 'setStone');
   }
   if (b.params.torch) onSprite('core/base-kit:props/torch', 'falls', 'sfx:step', 'torchLands');
@@ -244,6 +254,7 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   move('fish', 'sfx:tug', 'tug');
   move('fish', 'sfx:fishout', 'catch');
   move('pickup', 'sfx:pickup', 'pickup');
+  move('pickup', 'sfx:pickup-tool', 'pickup');
   move('lift', 'sfx:pickup', 'liftStone');
   for (const id of ['sfx:swing', 'sfx:blow', 'sfx:crack']) move('strike', id, 'playerBlow');
   move('guard', 'sfx:strike', 'guarded');
@@ -256,7 +267,7 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   // the doors the player walks through are the painted houses'
   if (painted.includes('painted/torch-hoop')) {
     add(BASE_KIT, 'painted/torch-hoop', 'lives', 'sfx:sizzle', 'hoopFlame');
-    add(BASE_KIT, 'painted/torch-hoop', 'acted', 'sfx:pickup', 'hoopTaken');
+    add(BASE_KIT, 'painted/torch-hoop', 'acted', `sfx:${pickupSound(b.items[BURNING_BRANCH])}`, 'hoopTaken');
     add(BASE_KIT, 'painted/torch-hoop', 'falls', 'sfx:latch', 'hoopHung');
   }
   if (painted.includes('painted/house')) add(BASE_KIT, 'painted/house', 'acted', 'sfx:latch', 'latch');

@@ -34,6 +34,18 @@ describe('the batch rule', () => {
     expect(names(planBatch([{ sfx: 'pickup' }, { sfx: 'journal' }, { sfx: 'perfect' }]))).toEqual(['journal', 'perfect']);
   });
 
+  test('tool pickup beats material pickup, and the journal replaces either', () => {
+    const material = { sfx: 'pickup' } as const;
+    const tool = { sfx: 'pickup-tool' } as const;
+    expect.soft(names(planBatch([material, tool]))).toEqual(['pickup-tool']);
+    expect.soft(names(planBatch([tool, material, { sfx: 'journal' }]))).toEqual(['journal']);
+  });
+
+  test('tool pickup is private and ranks with the other earned cues', () => {
+    expect.soft(hearing('pickup-tool', { owner: 'other', tiles: 0 })).toBeNull();
+    expect.soft(names(planBatch([{ sfx: 'pluck' }, { sfx: 'pickup-tool' }, { sfx: 'coin' }]))).toEqual(['coin', 'pickup-tool']);
+  });
+
   test('danger speaks before what was earned', () => {
     expect(names(planBatch([{ sfx: 'pickup' }, { sfx: 'coin' }, { sfx: 'growl' }]))).toEqual(['growl', 'coin']);
   });

@@ -23,6 +23,7 @@ import { StepsAhead, stepFilesOf } from './steps-ahead';
 import type { DistanceId } from './distance';
 import { gapAllows, heardBy, hearing } from './heard';
 import type { Heard } from './heard';
+import type { PickupSound } from './pickup';
 import type { SfxId, SfxOptions } from './sfx';
 import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
 import { PiecePlayer } from './pieces-player';
@@ -44,6 +45,8 @@ export type { MusicState } from './state';
 const STATE_OF = Object.fromEntries(Object.entries(SONG_OF).map(([state, song]) => [song, state])) as Record<SongId, MusicState>;
 export type { SfxId } from './sfx';
 export type { BedId } from './beds';
+type EffectOptions = SfxOptions & { heard?: Heard; pickup?: PickupSound };
+
 export const UI_CUE_GAIN = 0.3;
 
 export interface SoundState {
@@ -113,7 +116,7 @@ export interface SoundApi {
   setSource(source: MusicSource): void;
   jingle(id: JingleId): void;
   /** Plays an effect; `heard` says whose cause it is and how far, and the level follows (SOUND.md section 1.4). */
-  sfx(id: SfxId, opts?: SfxOptions & { heard?: Heard }): void;
+  sfx(id: SfxId, opts?: EffectOptions): void;
   /** A stone is thrown or a line is cast: asks for the recorded plops, so they are here when it lands. */
   plopsNear(): void;
   /** These are about to be heard: their recordings are asked for, so they are here in time. */
@@ -457,10 +460,10 @@ function voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [numb
   return playing;
 }
 
-function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
+function sfx(id: SfxId, options: EffectOptions = {}): void {
   loadPreference();
   asked[id] = (asked[id] ?? 0) + 1;
-  const { heard, ...rest } = options;
+  const { heard, pickup, ...rest } = options;
   const how = hearing(id, heard, shelterRequest);
   const now = typeof performance === 'undefined' ? Date.now() : performance.now();
   if (!how || !gapAllows(id, now, lastSounded[id])) {
@@ -474,10 +477,19 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   const growls = isGrowl(id);
   // only the recording was approved louder in the rain, and only under it does the rain give way
   const over = growls ? growlOver(graph.rain.strength) : 1;
-  if (isRecordedOnly(id)) graph.recordings.of(id).soon(graph.effects, shaped);
-  const own = !isRecordedOnly(id) && (isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, { ...shaped, gain: shaped.gain * over }));
-  if (!own && !isRecordedOnly(id)) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
-  if (growls && own && isRecorded(id)) graph.rainBack = giveWay(graph.rainUnder.gain, context.currentTime, graph.recordings.of(id).lasts, graph.rainBack);
+  if (id === 'journal') {
+    const audio = context;
+    const output = graph.effects;
+    graph.recordings.of(pickup ?? 'pickup').soon(output, shaped, ({ until }) => {
+      playSfx(audio, output, 'journal', until, shaped);
+    });
+  } else if (isRecordedOnly(id)) {
+    graph.recordings.of(id).soon(graph.effects, shaped);
+  } else {
+    const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, { ...shaped, gain: shaped.gain * over });
+    if (!own) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
+    if (growls && own && isRecorded(id)) graph.rainBack = giveWay(graph.rainUnder.gain, context.currentTime, graph.recordings.of(id).lasts, graph.rainBack);
+  }
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
   lastPlayed = id;

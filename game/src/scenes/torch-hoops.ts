@@ -1,6 +1,7 @@
 import type * as Phaser from 'phaser';
-import { TORCH_HOOPS } from '@game/kernel';
+import { TORCH_HOOPS, type ItemInfo } from '@game/kernel';
 import { sound } from '../audio';
+import { pickupSound } from '../audio/pickup';
 import { RICH } from '../config';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS } from '../held-torch';
 import { baseOf, kitSprite } from '../kitart';
@@ -42,7 +43,7 @@ export class TorchHoops {
   private flight?: { hoop: Hoop; start: number; x: number; y: number; ground: number; depth: number };
   flightLight?: PoolLight;
   /** the hoop her own crafted torch hangs in: it stays hers, and is back in her hand once she is out of the town */
-  private hers?: string;
+  private hers?: { id: string; item: ItemInfo };
 
   constructor(scene: Phaser.Scene, [ox, oy]: readonly [number, number], noCast: Set<Phaser.GameObjects.GameObject>, addLamp: (l: Lamp) => void) {
     for (const { id } of TORCH_HOOPS) {
@@ -76,27 +77,27 @@ export class TorchHoops {
     this.clearFlight();
   }
 
-  take(id: string): void {
+  take(id: string, item: ItemInfo | undefined): void {
     const hoop = this.shown.get(id);
     if (!hoop) return;
     if (this.flight?.hoop === hoop) this.clearFlight();
     hoop.cell.setFrame(1);
-    sound.sfx('pickup');
+    sound.sfx(pickupSound(item));
   }
 
   /** Her own torch is in her hand again, so it hangs no more. */
   reclaim(): void {
     if (this.hers === undefined) return;
-    const id = this.hers;
+    const { id, item } = this.hers;
     this.hers = undefined;
-    this.take(id);
+    this.take(id, item);
   }
 
-  hang(id: string, own: boolean, time: number, head: { x: number; y: number }, ground: number, depth: number): void {
+  hang(id: string, own: ItemInfo | undefined, time: number, head: { x: number; y: number }, ground: number, depth: number): void {
     const hoop = this.shown.get(id);
     if (!hoop) return;
     if (this.flight) this.land(this.flight.hoop);
-    this.hers = own ? id : undefined;
+    this.hers = own ? { id, item: own } : undefined;
     if (!moves()) {
       this.land(hoop);
       return;

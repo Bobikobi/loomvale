@@ -5,12 +5,13 @@
  */
 import { INDOOR_CUTOFF, INDOOR_SHARE } from './beds';
 import { DISTANCES, ROW_OF, carried, intoHouse, sideOf, type DistanceId } from './distance';
+import type { PickupSound } from './pickup';
 import type { SfxId } from './sfx';
 
 export type JingleId = 'level' | 'quest' | 'found';
 
 /** One cue of a batch: an effect (with its own gain and pitch) or a jingle. */
-export type Cue = { sfx: SfxId; gain?: number; detune?: number; heard?: Heard } | { jingle: JingleId };
+export type Cue = { sfx: SfxId; gain?: number; detune?: number; heard?: Heard; pickup?: PickupSound } | { jingle: JingleId };
 
 /** Whose cause an effect is: the player's own, the world's (a wolf, a far bell, birds), or another player's. */
 export type Owner = 'self' | 'world' | 'other';
@@ -31,7 +32,7 @@ export interface Heard {
 const JINGLE_RANK: readonly JingleId[] = ['level', 'found', 'quest'];
 
 /** Without a jingle, at most two small cues speak for the batch: danger first (seen, a fall, hurt), then the earned cues in this order; any other effect comes after. */
-const SMALL_RANK: readonly SfxId[] = ['growl', 'bell', 'thud', 'drop', 'journal', 'coin', 'ui', 'perfect', 'pickup'];
+const SMALL_RANK: readonly SfxId[] = ['growl', 'bell', 'thud', 'drop', 'journal', 'coin', 'ui', 'perfect', 'pickup-tool', 'pickup'];
 export const SMALL_PER_BATCH = 2;
 
 const smallRank = (id: SfxId): number => {
@@ -41,7 +42,7 @@ const smallRank = (id: SfxId): number => {
 
 /**
  * The cues a batch plays: a batch with a jingle plays that jingle alone; one without plays its two first small
- * cues by rank. The journal is the pickup of a first-of-kind item, so the two never play together.
+ * cues by rank. A tool pickup takes priority, with a page tick for a first-of-kind item.
  */
 export function planBatch(cues: readonly Cue[]): Cue[] {
   const jingles = cues.filter((c): c is { jingle: JingleId } => 'jingle' in c);
@@ -50,7 +51,15 @@ export function planBatch(cues: readonly Cue[]): Cue[] {
     return [best];
   }
   let small = cues.filter((c): c is Exclude<Cue, { jingle: JingleId }> => 'sfx' in c);
-  if (small.some((c) => c.sfx === 'journal')) small = small.filter((c) => c.sfx !== 'pickup');
+  const tool = small.some((c) => c.sfx === 'pickup-tool');
+  const journals = small.filter((c) => c.sfx === 'journal');
+  const journal = journals.find((c) => c.pickup === 'pickup-tool')
+    ?? journals.find((c) => !tool || c.pickup === undefined);
+  if (journals.length > 0 || tool) {
+    const pickup = journal?.pickup ?? (tool ? 'pickup-tool' : 'pickup');
+    small = small.filter((c) => c.sfx !== 'pickup' && c.sfx !== 'journal' && (!journal || c.sfx !== 'pickup-tool'));
+    if (journal) small.push({ ...journal, pickup });
+  }
   // a stable sort: two cues of the same rank keep the order the step made them
   return small
     .map((c, i) => ({ c, i }))
@@ -75,7 +84,7 @@ export function gapAllows(id: SfxId, nowMs: number, lastMs: number | undefined):
  * Effects that belong to the one who caused them: a coin, a pickup, a page of the journal, a press. Another
  * player's are never heard (CR-113): their chop is in the world, their purse is not.
  */
-export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag', 'cloth', 'map', 'papers', 'drawer']);
+export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'pickup-tool', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag', 'cloth', 'map', 'papers', 'drawer']);
 
 /**
  * How an effect is heard: null when it is silent by rule, else the share of its level, its highs (Hz) and its side, by its row in distance.ts. `indoors`: the player is in a house, and what the world

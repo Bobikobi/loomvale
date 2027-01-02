@@ -3,7 +3,7 @@ import { noiseBuffer, playPulse } from './synth';
 
 export const SFX_IDS = [
   'strike', 'crack', 'pluck', 'dig', 'thud',
-  'sizzle', 'coin', 'pickup', 'ui', 'back', 'miss', 'good', 'perfect',
+  'sizzle', 'coin', 'ui', 'back', 'miss', 'good', 'perfect',
   'step', 'whisper', 'bell', 'click', 'voice', 'growl', 'safe', 'plop',
   'journal', 'howl', 'snarl',
   'stoneplop', 'boulderplop', 'fishrise', 'floatplop',
@@ -13,7 +13,7 @@ export const SFX_IDS = [
 export type MadeId = (typeof SFX_IDS)[number];
 /** Recordings alone (recorded.ts): no sound made by code ever stands in for one, the moment waits a breath for its file or is silent. */
 export const RECORDED_ONLY = [
-  'bed', 'drawer', 'papers', 'map', 'gather', 'eat-soft', 'eat-crisp', 'drop', 'bag',
+  'bed', 'drawer', 'papers', 'map', 'gather', 'eat-soft', 'eat-crisp', 'drop', 'bag', 'pickup', 'pickup-tool',
   'hammer', 'hammer-light', 'mallet', 'pick', 'stone-split', 'log-drop', 'tool-break', 'fire-lit', 'douse',
   'wings', 'tug', 'fishout', 'swing', 'blow', 'snap', 'latch', 'cloth', 'stone-wood', 'stone-stone', 'stone-ground',
 ] as const;
@@ -33,7 +33,6 @@ export interface SfxOptions {
  */
 const BASE_GAIN: Partial<Record<MadeId, number>> = {
   step: 0.15,
-  pickup: 0.55,
   journal: 0.55,
   perfect: 0.5,
   sizzle: 0.55,
@@ -79,8 +78,7 @@ export function playSfx(
     case 'treehit': return thud(context, output, when, detune);
     case 'sizzle': return sizzle(context, output, when);
     case 'coin': return coin(context, output, when, detune);
-    case 'pickup': return arpeggio(context, output, when, [659.25, 830.61, 987.77], 0.04, detune);
-    case 'journal': return journal(context, output, when, detune);
+    case 'journal': return noiseBurst(context, output, when, 0.03, 'bandpass', 1_900, 0.2);
     case 'ui': return pulseBlip(context, output, when, 1_046.5, 0.03, detune);
     case 'back': return pulseBlip(context, output, when, 783.99, 0.03, detune);
     case 'miss': return miss(context, output, when, detune);
@@ -350,13 +348,6 @@ function sizzle(context: BaseAudioContext, out: AudioNode, at: number): number {
   filter.connect(gain).connect(out);
   noiseSource(context, filter, at, 0.35);
   return 0.35;
-}
-
-/** A first-of-kind item reaches the journal: the pickup's three notes and a page's soft tick after them. */
-function journal(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {
-  arpeggio(context, out, at, [659.25, 830.61, 987.77], 0.04, detune);
-  noiseBurst(context, out, at + 0.13, 0.03, 'bandpass', 1_900, 0.2);
-  return 0.2;
 }
 
 function coin(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {

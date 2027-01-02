@@ -119,12 +119,18 @@ export class TakePlayer {
     this.buffer = await this.context.decodeAudioData(await answer.arrayBuffer());
   }
 
-  /** Plays one now, or as its file comes when that is soon; a moment whose file comes later stays silent. */
-  soon(destination: AudioNode, options: TakeOptions = {}): void {
-    if (this.play(destination, options)) return;
+  /** Plays one now or as its file arrives within the wait. Calls onStart once the take has been scheduled. */
+  soon(destination: AudioNode, options: TakeOptions = {}, onStart?: (playing: Playing) => void): void {
+    const playing = this.start(destination, options);
+    if (playing) {
+      onStart?.(playing);
+      return;
+    }
     const from = this.context.currentTime;
     void this.coming?.then(() => {
-      if (this.buffer && this.context.currentTime - from <= WAIT_MS / 1_000) this.play(destination, options);
+      if (!this.buffer || this.context.currentTime - from > WAIT_MS / 1_000) return;
+      const started = this.start(destination, options);
+      if (started) onStart?.(started);
     });
   }
 
