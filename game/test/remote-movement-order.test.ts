@@ -217,7 +217,7 @@ describe('a thing taken in passing while the server answers', () => {
 
   test('work holds them as before, and a refused take lets the steps go', async () => {
     const { server, remote, home, away } = await ready();
-    const work = remote.act({ t: 'lift', kind: 'core/large-stone' });
+    const work = remote.act({ t: 'lift', kind: 'core/large-stone', at: home });
     expect([remote.waiting, remote.taking]).toEqual([true, false]);
     expect((await work).ok).toBe(false);
     const none = remote.act({ t: 'pickup', item: 'core/axe', at: home });

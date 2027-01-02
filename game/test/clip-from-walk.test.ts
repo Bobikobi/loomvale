@@ -228,6 +228,7 @@ test.each(['throwing hand', 'flight'])('a branch in the %s loses its flame and l
   const torch = { image, torch: true, until };
   const layer = Object.assign(Object.create(StoneLayer.prototype) as { inAir(tick: number): readonly unknown[] }, {
     inHand: where === 'throwing hand' ? { ...torch, laid: true, footY: 0 } : undefined,
+    taking: [],
     flying: where === 'flight' ? [{ ...torch, shadow: { y: 0 }, throwEv: { kind: BURNING_BRANCH } }] : [],
   });
   expect(layer.inAir(until - 1)).toHaveLength(1);

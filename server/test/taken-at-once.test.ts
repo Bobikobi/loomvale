@@ -1,6 +1,6 @@
 /**
  * Logs on both sides of kernel 0.79.0 (decisions/2027-01-02-a-lying-thing-is-taken-at-once.md): an account of 0.78 waited over each small stone.
- * Its log plays with that wait and lands on the state it stored; a log of today steps on at once. The first write under today's kernel is a crossing row.
+ * Its log plays with that wait and lands on the state it stored; a log of today goes on at once. The first write under today's kernel is a crossing row.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
@@ -22,12 +22,12 @@ beforeAll(() => {
   at = [wake.x, wake.y];
 });
 
-/** A stone is taken, then the same tile is reported after the lift's own time: a log an older kernel and today's both take. */
+/** A stone is taken and put down again `gap` later: after the lift's own time a log an older kernel and today's both take, at once only today's. */
 function account(kernel: string, gap: number) {
   const log: { action: Action; tick: number }[] = [
     { action: { t: 'start', race: 'core/human', name: 'Tess' }, tick: 0 },
-    { action: { t: 'lift', kind: 'core/stone' }, tick: 2000 },
-    { action: { t: 'move', at }, tick: 2000 + gap },
+    { action: { t: 'lift', kind: 'core/stone', at }, tick: 2000 },
+    { action: { t: 'drop', item: 'core/stone', qty: 1, at }, tick: 2000 + gap },
   ];
   let state: State = { ...newState(b, SEED), kernel };
   for (const { action, tick } of log) {
@@ -55,16 +55,17 @@ describe('an account that took a small stone', () => {
   test('of kernel 0.78: its log lands on the state it stored, with the wait it had', () => {
     const old = played('0.78.0', b.params.stones.lift_ms);
     expect(old.state.player.busyUntil).toBe(2000 + b.params.stones.lift_ms);
+    expect(played(KERNEL_VERSION, b.params.stones.lift_ms).state.player.busyUntil).toBeLessThanOrEqual(2000);
     const again = replayAccount(b, SEED, old.log, old.state.kernel);
     if (!again.ok) throw new Error(again.problem);
-    expect(serialize(again.state)).toBe(serialize(old.state));
+    expect(serialize(again.replay.state)).toBe(serialize(old.state));
     expect(proveAccount(b, { seed: SEED, log: old.log, state: old.state, ledger: [] }).problems).toEqual([]);
     expect(crossesReplayBreak(old.state.kernel, KERNEL_VERSION)).toBe(true);
   });
 
-  test('of today: it steps on in the same moment, which 0.78 refuses', () => {
+  test('of today: its next act comes in the same moment, which 0.78 refuses', () => {
     const now = played(KERNEL_VERSION, 1);
     expect(proveAccount(b, { seed: SEED, log: now.log, state: now.state, ledger: [] }).problems).toEqual([]);
-    expect(account('0.78.0', 1)).toMatch(/^move: /);
+    expect(account('0.78.0', 1)).toBe('drop: You are still busy.');
   });
 });

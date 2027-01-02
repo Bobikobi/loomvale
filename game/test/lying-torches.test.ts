@@ -18,8 +18,8 @@ const made: Piece[] = [];
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const piece = (_scene: unknown, x: number, y: number) => {
-    const o: Record<string, unknown> = { alive: true, visible: true, rotation: 0, x, y, width: 128, height: 128 };
-    for (const m of ['setOrigin', 'setRotation', 'setAlpha', 'setFrame', 'setScale']) o[m] = () => o;
+    const o: Record<string, unknown> = { alive: true, visible: true, rotation: 0, x, y, width: 128, height: 128, displayWidth: 32, displayHeight: 32, originX: 0.5, originY: 0.5, scaleX: 0.25, scaleY: 0.25, alpha: 1, flipX: false, texture: { key: 'torch' }, frame: { name: 0 } };
+    for (const m of ['setOrigin', 'setRotation', 'setAlpha', 'setFrame', 'setScale', 'setFlipX']) o[m] = () => o;
     o.setPosition = (px: number, py: number) => Object.assign(o, { x: px, y: py });
     o.setDepth = (depth: number) => Object.assign(o, { depth });
     o.setVisible = (visible: boolean) => Object.assign(o, { visible });
