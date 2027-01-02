@@ -4,7 +4,7 @@
  * or a hunt runs (P-5b). The 2D scene and the 3D door both walk by them. Pure apart from the GameSession it is handed, so the walk
  * can be played on the real map without a renderer (game/test/stealth-flow.test.ts).
  */
-import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type makeWalkable, flameAt, jumpRule, sees, setComplete, setPieces, stepRuleFor, windowOpen } from '@game/kernel';
+import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type makeWalkable, flameAt, jumpRule, nodeYield, sees, setComplete, setPieces, stepRuleFor, windowOpen } from '@game/kernel';
 
 import { FIGURE_ART_H, FOOT_DIAMETER_PER_HEIGHT } from './contact';
 import { DIRS, type Dir } from './input';
@@ -37,10 +37,11 @@ export function canEnter(
   return kitFeet || !nodeStands(b, nodeAt, s, x, y);
 }
 
-/** A ready node closes a tile to the pixel walk and to its jump landings; on painted ground (`kitFeet`) it is a foot inside the tile. */
+/** A ready node, or a tree old enough to fell, closes a tile to the pixel walk and to its jump landings; on painted ground (`kitFeet`) it is a foot inside the tile. */
 function nodeStands(b: Bundle, nodeAt: ReadonlyMap<string, string>, s: Pick<GameSession, 'tick' | 'state'>, x: number, y: number): boolean {
   const node = nodeAt.get(`${x},${y}`);
-  return !!node && b.instances[node]?.kind === 'resource' && (s.state.nodes[node]?.readyAt ?? 0) <= s.tick;
+  const inst = node ? b.instances[node] : undefined;
+  return inst?.kind === 'resource' && nodeYield(b.resources[inst.source]!, s.state.nodes[node!], s.tick) > 0;
 }
 
 /** The eight ways a throw can go, by the drawn facing: the four axes and the four diagonals between them. */

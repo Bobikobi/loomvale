@@ -94,7 +94,7 @@ test('painted casters test the reach of their drop before making a view', () => 
   const far = { ...near, depth: 2 };
   const castlessOf = vi.fn(() => ({}));
   const mount = Object.assign(Object.create(PaintedMount.prototype), {
-    hold: new Set(), origin: [0, 0], sprites: [near, far],
+    hold: new Set(), origin: [0, 0], sprites: [near, far], treeByPiece: new Map(),
     scene: { width: 12000, height: 4096 },
     spriteObj: [{ i: 0, x0: 0, y0: 0, w: 16, h: 16, fy: 16 }, { i: 1, x0: 10000, y0: 0, w: 16, h: 16, fy: 16 }],
     dropOf: () => 300, castlessOf,

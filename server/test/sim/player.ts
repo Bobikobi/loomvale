@@ -17,6 +17,7 @@ import {
   bagUsed,
   hourOf,
   professionLevel,
+  recordAction,
   salePrice,
 } from '@game/kernel';
 
@@ -142,7 +143,7 @@ export class Player {
     const result = await this.hands.act(action);
     if (!result.ok) throw new Error(`${action.t} was refused: ${result.error}`);
     // a refusal changes nothing on the server, so only what it accepted goes in the log
-    if (action.t !== 'move') this.log.push({ a: action, tick });
+    if (action.t !== 'move') this.log.push({ a: recordAction(this.bundle, action), tick });
     return result.events;
   }
 

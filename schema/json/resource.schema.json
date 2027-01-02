@@ -896,6 +896,41 @@
           "description": "Time before the same plant gives again. Waiting is never paid.",
           "type": "integer"
         },
+        "growth_days": {
+          "minimum": 1,
+          "maximum": 365,
+          "description": "Game days to full growth after a cut. respawn_ms still applies to historical gathers.",
+          "type": "integer"
+        },
+        "young_adult": {
+          "additionalProperties": false,
+          "description": "Needs growth_days. Left out: the tree can only be felled at full growth.",
+          "type": "object",
+          "required": [
+            "from_permille",
+            "yields"
+          ],
+          "properties": {
+            "from_permille": {
+              "minimum": 1,
+              "maximum": 999,
+              "description": "Earliest fellable share of the time to full growth, in thousandths.",
+              "type": "integer"
+            },
+            "yields": {
+              "minItems": 1,
+              "maxItems": 4,
+              "description": "Logs for successive equal bands from first adulthood up to full growth. At full growth the normal yield applies.",
+              "type": "array",
+              "items": {
+                "minimum": 1,
+                "maximum": 20,
+                "description": "Logs the tree gives in this age band.",
+                "type": "integer"
+              }
+            }
+          }
+        },
         "find": {
           "additionalProperties": false,
           "description": "The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). Never a recipe's page. No quest, recipe or camp part may ask for an item only such a find gives.",

@@ -24,6 +24,11 @@
     "yield": 3,
     "active_ms": 3000,
     "respawn_ms": 120000,
+    "growth_days": 5,
+    "young_adult": {
+      "from_permille": 600,
+      "yields": [1, 2]
+    },
     "count": 4,
     "sprite": "core/base-kit:props/tree_oak",
     "sprite_more": [
