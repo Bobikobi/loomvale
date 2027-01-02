@@ -11,6 +11,7 @@ import { findSeatId, stoneSeatId } from '../src/kit-placement';
 import { drawingAt } from '../src/nodedrawing';
 import { valleyKitSeats } from '../src/painted-kit-seats';
 import { meetsSeat, seatOverlap, SEAT_REACH, type SeatBox } from '../src/painted-seat';
+import { seatedObject } from '../src/painted-seat-land';
 import { SeatBake, type SeatChange, type SeatLand, type SeatSource, type SeatUnit } from '../src/painted-seat-bake';
 
 const unit: SeatUnit = { key: 'ground', ground: 'bare', x: 0, y: 0, w: 80, h: 60 };
@@ -29,6 +30,14 @@ const stubImageData = () => vi.stubGlobal('ImageData', class {
 });
 
 describe('built seats', () => {
+  it('lays no seat for a tree taken out of the land for good', () => {
+    const ids = { scene: 'x', pieces: { 4: 'aaaaaaaaaaaa', 5: 'bbbbbbbbbbbb' } } as unknown as Parameters<typeof seatedObject>[0];
+    const blocks = { format: 'loomvale-painted-blocks/1', scene: 'x', lines: [], gone: { pieces: ['aaaaaaaaaaaa'], feet: [], why: '' } } as const;
+    const seated = seatedObject(ids, blocks as unknown as Parameters<typeof seatedObject>[1]);
+    expect([4, 5, 6].map(seated)).toEqual([false, true, true]);
+    expect(seatedObject(ids, undefined)(4)).toBe(true);
+  });
+
   it('ignores 170 unchanged placements in the worker before any pixels are requested', async () => {
     const sources = Array.from({ length: 170 }, (_, i) => ({ ...oak, id: `oak:${i}` }));
     const worker = { onmessage: (_event: MessageEvent) => undefined as void, postMessage: vi.fn() };

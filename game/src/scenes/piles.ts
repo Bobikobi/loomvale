@@ -25,6 +25,11 @@ export class Piles {
     private readonly seat?: (img: Phaser.GameObjects.Image) => void,
   ) {}
 
+  /** The picture of what lies on a tile now. */
+  pictureAt(key: string): Phaser.GameObjects.Image | undefined {
+    return this.shown.get(key)?.img;
+  }
+
   refresh(state: PublicState): void {
     const want = new Map<string, string>();
     for (const k of Object.keys(state.player.ground ?? {})) {

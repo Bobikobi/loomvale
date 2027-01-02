@@ -44,7 +44,7 @@ A large stone is held over the head: the walk is slower (the load band of its we
 | Carry clip | `chars/<race>_carry_<view>`, 3 races x 3 views, 8 poses and the standing pose, 192 px frames | the figure walks with the stone over its head; the pose follows the distance walked at the walk's stride |
 | Throw clip (small stone, overhand) | `chars/<race>_throw_<view>`, 9 frames at 78 ms | the stone leaves the hand at frame 4 (312 ms) |
 | Push clip (large stone, two hands) | `chars/<race>_push_<view>`, 9 frames at 78 ms | the stone leaves the hands at frame 2 (156 ms) |
-| Lift | the existing pickup clip, played for the lift's time | no new one |
+| Lift | a large stone: the lift clip, played for the lift's time; a small one: no clip, it flies to the hand in passing (`game/src/take-flight.ts`) | no new one |
 
 Right and back-right views are the left ones mirrored (flips only left to right). The sink ring is still a plain splash puff in code (STAND-IN).
 

@@ -11,7 +11,7 @@ import { valleyFindSeats, valleyKitSeats, type KitSeatPlacement } from '../../ga
 import { packShelves } from './kit/atlas';
 import type { PaintedScene } from '../../game/src/painted';
 import { SeatBake, type SeatPictures, type SeatSource, type SeatUnit } from '../../game/src/painted-seat-bake';
-import { movingPieces, pieceSeat, woodsSeats, type BuiltSeats } from '../../game/src/painted-seat-land';
+import { movingPieces, pieceSeat, seatedObject, woodsSeats, type BuiltSeats } from '../../game/src/painted-seat-land';
 import { plateSwaps, type CutsData } from '../../game/src/painted-cuts-core';
 import { slotHeight, type BareSeats } from '../../game/src/painted-seat-sheet';
 import type { SeatBox } from '../../game/src/painted-seat';
@@ -99,7 +99,8 @@ export const readFindSeats = (land: string, { raw, scene }: Pick<Awaited<ReturnT
 export function valleySeatGround({ scene, tiles, ids, rests, heights, woods, blocks, trees }: Awaited<ReturnType<typeof readValleySeatInputs>>,
   land: string, grass: string) {
   grass = resolve(grass);
-  const pieces = scene.objects.map((object, i) => pieceSeat(object, i, tiles, ids, rests, heights));
+  const seated = seatedObject(ids, blocks);
+  const pieces = scene.objects.map((object, i) => seated(object.i) ? pieceSeat(object, i, tiles, ids, rests, heights) : undefined);
   const moving = movingPieces(ids, rests, blocks, trees.values());
   const byObject = new Map(scene.objects.map((object, i) => [object.i, pieces[i]]));
   const grove = woodsSeats(woods);

@@ -14,7 +14,7 @@ import { tagAt, worldAt } from './world';
 export const BURNT_PLACES_KERNEL = '0.75.0';
 export const TOWN_TORCH_KERNEL = '0.76.0';
 export const TORCH_HOOP_KERNEL = '0.79.0';
-export const KERNEL_VERSION = '0.80.0';
+export const KERNEL_VERSION = '0.81.0';
 export const BURNING_BRANCH = 'core/burning-branch';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
@@ -50,6 +50,12 @@ export const WORKED_WAY_KERNEL = '0.70.0';
 
 /** The first kernel where a tool of grade 2 or 3 works faster than 150 permille a grade: a dig or a gather with one ends earlier than an older log says, and its spot is back earlier (a replay break). */
 export const TOOL_SPEED_KERNEL = '0.72.0';
+
+/**
+ * The first kernel where a lying thing is taken at once: a hand-size stone and a find picked up by hand keep nobody busy. An older log stood
+ * through both, so the steps it logged after them come later than these rules would give (a replay break); a state of an older kernel keeps the wait.
+ */
+export const TAKEN_AT_ONCE_KERNEL = '0.81.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;

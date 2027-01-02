@@ -305,6 +305,14 @@ describe('the frame and the key', () => {
     expect(cuts.skin('core/base-kit:props/chest', ...at)).toBeUndefined();
   });
 
+  test('a cut with a crown of its own is known by its name, and by the name its seated picture carries', () => {
+    const pieces = data.pieces.map((p, i) => (i === 0 ? { ...p, crown: true as const } : p));
+    const cuts = new PaintedCuts({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, b, { data: { ...data, pieces }, sheet: {} as HTMLCanvasElement }, X0, Y0);
+    expect(cuts.crowned(`cut0:${TREE}`)).toBe(true);
+    expect(cuts.crowned(`seat0a1b2c:cut0:${TREE}`)).toBe(true);
+    expect(cuts.crowned(TREE)).toBe(false);
+  });
+
   test('a land with no cuts, a sheet that is missing, or a page that asks for the kit\'s own reads none', async () => {
     const answers = vi.fn((url: string) => Promise.resolve({ ok: url.endsWith('cuts.json'), json: () => Promise.resolve(data) }));
     vi.stubGlobal('fetch', answers);

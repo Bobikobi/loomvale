@@ -88,7 +88,7 @@ import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-e
 import { GrassSilence } from './grass-silence';
 import { awaitGrassGround, discardGrassGround, GRASS_BAND_ROWS, grassBandHeight, prepareGrassGround, type GrassGroundInput, type GrassGroundPair, type GrassGroundReply, type GrassGroundRequest, type GrassStage } from './grass-ground';
 import { sameSource, type SeatLand, type SeatReply, type SeatRequest, type SeatSource, type SeatUnit, type SeatWindFrame } from './painted-seat-bake';
-import { movingPieces, pieceSeat, woodsSeats, type BuiltSeats, type BuiltKitSeat } from './painted-seat-land';
+import { movingPieces, pieceSeat, seatedObject, woodsSeats, type BuiltSeats, type BuiltKitSeat } from './painted-seat-land';
 import { kitSeatGeometry, kitSeatSource, type KitSeatPose } from './painted-kit-seats';
 import { meetsSeat, seatEligible, unseatedKey, type SeatPose } from './painted-seat';
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
@@ -1525,7 +1525,9 @@ export class PaintedMount {
     if (!this.seatsEnabled) return;
     this.seatsOfPiece.clear();
     this.seatsSuppressed.clear();
+    const seated = seatedObject(this.pictureIds, this.blocksWhole);
     for (const [i, o] of this.scene.objects.entries()) {
+      if (!seated(o.i)) continue;
       const s = pieceSeat(o, i, this.tiles!, this.pictureIds, this.rests, this.heights);
       if (s) this.seatsOfPiece.set(o.i, s);
       else {
