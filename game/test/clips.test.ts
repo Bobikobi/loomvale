@@ -8,7 +8,7 @@ import { readBoard } from '../../tools/src/board';
 import { withoutClips } from '../../tools/test/fixtures/clips/without-clips';
 import { REPO_ROOT, loadAll } from '../../tools/src/load';
 import { MAX_SHEET_PX, sheetGrid } from '@game/kernel';
-import { ClipPlayer, DEFERRED_CLIPS, VERB_OF_AUTO, bootSprites, clipFor, kitClipFor, raceClips, runFrame, clipFrame, gaitPose, holdPose, MIN_POSE_HOLD_MS, verbOfOutcome, viewOf, WALK_POSE_STRETCH, type ClipSprites } from '../src/clips';
+import { ClipPlayer, DEFERRED_CLIPS, VERB_OF_AUTO, bootSprites, clipFor, kitClipFor, raceClips, runFrame, clipFrame, gaitPose, handWorld, holdPose, MIN_POSE_HOLD_MS, toolHandAt, toolPlacement, verbOfOutcome, viewOf, WALK_POSE_STRETCH, type ClipSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { spriteStyle } from '../src/ui/dom';
 
@@ -422,6 +422,40 @@ describe('the packed kit', () => {
     const right = clipFor(real, 'fell', 'core/elf', 'right')!;
     expect(right.key).toBe(left.key);
     expect([left.flip, right.flip]).toEqual([false, true]);
+  });
+
+  test('every packed clip keeps its four-way result without diagonal sheets', () => {
+    for (const { clip } of Object.values(real)) {
+      if (!clip) continue;
+      const { verb, race, look_sprite } = clip;
+      for (const [dir, look] of [
+        ['down', 'down'], ['up', 'up'], ['left', 'left'], ['right', 'right'],
+        ['down', 'down_left'], ['right', 'down_right'], ['left', 'up_left'], ['up', 'up_right'],
+        ['right', 'down_left'], ['left', 'up_right'],
+      ] as const) {
+        expect(kitClipFor(real, verb, race, dir, 0, look_sprite, look)).toEqual(kitClipFor(real, verb, race, dir, 0, look_sprite));
+      }
+    }
+  });
+
+  test('a diagonal work sheet uses the ordinary hand and tool mirror', () => {
+    const key = 'trial:pick_down_left';
+    const sheet = real['core/base-kit:chars/human_quarry_left']!;
+    const withPick: ClipSprites = { ...real, [key]: { ...sheet, frames: 1, clip: {
+      ...sheet.clip!, view: 'down_left', look_sprite: undefined, hand: [[10, 20]], hand_tool: [[40, 'behind']],
+    } } };
+    const left = clipFor(withPick, 'quarry', HUMAN, 'down', 0, undefined, 'down_left')!;
+    const right = clipFor(withPick, 'quarry', HUMAN, 'down', 0, undefined, 'down_right')!;
+    expect(left).toMatchObject({ key, flip: false });
+    expect(right).toMatchObject({ key, flip: true });
+    expect(clipFor(withPick, 'quarry', HUMAN, 'right', 0, undefined, 'down_left')).toEqual(clipFor(real, 'quarry', HUMAN, 'right'));
+    const point = [10, 20] as const;
+    const body = { x: 100, y: 100, originX: 0.5, originY: 1, scaleX: 2, scaleY: 2, w: 32, h: 32 };
+    const tool = { ...body, frame: { realWidth: 32, realHeight: 32 }, depth: 10 };
+    expect(handWorld({ ...body, flip: left.flip }, point)).toEqual({ x: 88, y: 76 });
+    expect(handWorld({ ...body, flip: right.flip }, point)).toEqual({ x: 112, y: 76 });
+    expect(toolPlacement({ ...tool, flipX: left.flip }, toolHandAt(left, 0, false)!, 10)).toMatchObject({ x: 88, angle: 30, mirror: 1 });
+    expect(toolPlacement({ ...tool, flipX: right.flip }, toolHandAt(right, 0, false)!, 10)).toMatchObject({ x: 112, angle: -30, mirror: -1 });
   });
 });
 

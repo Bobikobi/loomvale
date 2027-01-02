@@ -1893,7 +1893,7 @@ export function walkMs(delta: number, turning: boolean): number {
 
 /** Whether a drawn facing agrees with the four-way facing: the same axis, or a diagonal that leans on it. */
 export function agrees(look: Facing8, facing: Dir): boolean {
-  return look === facing || look.split('_').includes(facing);
+  return look.startsWith(facing) || look.endsWith(facing);
 }
 
 /** What `isWalkSheet` reads of a kit sprite. */
@@ -1901,6 +1901,8 @@ export interface SheetKind {
   stride?: unknown;
   clip?: unknown;
   creature_clip?: unknown;
+  /** An optional down-sheet stem for a page's diagonal standing poses. */
+  diagonalStandStem?: string;
 }
 
 /**
@@ -1921,11 +1923,12 @@ export function isWalkSheet(sprites: Readonly<Record<string, SheetKind>>, key: s
  * (`chars/forager_down_left`). A diagonal that does not lean on the four-way facing, or whose sheet the look
  * does not have yet, is not drawn.
  */
-export function diagonalSheet(stem: string, look: Facing8, facing: Dir, has: (key: string) => boolean): { key: string; flip: boolean } | undefined {
+export function diagonalSheet(stem: string, look: Facing8, facing: Dir, has: (key: string) => boolean, walkSprites?: Readonly<Record<string, SheetKind>>): { key: string; flip: boolean } | undefined {
   if (!look.includes('_') || !agrees(look, facing)) return undefined;
   const mirrored = look.endsWith('_right');
-  const key = stem.replace(/_down$/, `_${mirrored ? look.replace(/_right$/, '_left') : look}`);
-  return key !== stem && has(key) ? { key, flip: mirrored } : undefined;
+  const diagonalStem = walkSprites?.[stem]?.diagonalStandStem ?? stem;
+  const key = diagonalStem.replace(/_down$/, `_${mirrored ? look.replace(/_right$/, '_left') : look}`);
+  return key !== diagonalStem && has(key) ? { key, flip: mirrored } : undefined;
 }
 
 /**
@@ -1942,7 +1945,7 @@ export function poseSheet(sprites: Readonly<Record<string, SheetKind>>, base: st
   // a walk is drawn from walk sheets only: a clip may carry a walk's name (the knocked-down move from the left is `human_down_left`, public #1019)
   const sheet = pose === 'walk' ? (k: string) => isWalkSheet(sprites, k, stem) : has;
   // the rig's diagonals (23.10) for the walk and the blink; work poses stay four-way
-  const diagonal = look && (pose === 'walk' || pose === 'idle') ? diagonalSheet(stem, look, dir, sheet) : undefined;
+  const diagonal = look && (pose === 'walk' || pose === 'idle') ? diagonalSheet(stem, look, dir, sheet, pose === 'walk' ? sprites : undefined) : undefined;
   if (diagonal) return diagonal;
   if (dir === 'down') return { key: stem, flip: false };
   if (dir === 'right' && !sheet(of('right'))) {

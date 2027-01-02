@@ -12,9 +12,11 @@
 import type { Gait, SpriteInfo, WorkKind } from '@game/kernel';
 import type { ClipInfo, CreatureClipInfo } from '@game/schema';
 import type { Dir } from './input';
+import { agrees, type Facing8 } from './walking';
 
 export type ClipVerb = ClipInfo['verb'];
 export type ClipView = ClipInfo['view'];
+export type FigureClipView = ClipView | 'down_left' | 'up_left';
 
 /** Remove a verb when its first playback path is wired. The full kit is still assembled and checked. */
 export const DEFERRED_CLIPS: ReadonlyMap<ClipVerb, string> = new Map([
@@ -26,7 +28,8 @@ export const DEFERRED_CLIPS: ReadonlyMap<ClipVerb, string> = new Map([
 const warnedDeferredClips = new Set<ClipVerb>();
 
 /** The kernel's sprite entry with the clip the assembler lets ride on it (tools/src/assemble.ts); the kernel's own type does not name it. */
-export type ClipSprite = SpriteInfo & { clip?: ClipInfo };
+/** `whole`: the sheet carries its own head travel (no code bob) and one swing of a work clip fills the kernel's swing (small-figure.ts). `stance`: see `Stance`. */
+export type ClipSprite = SpriteInfo & { clip?: Omit<ClipInfo, 'view'> & { view: FigureClipView }; whole?: true; stance?: Stance };
 export type ClipSprites = Readonly<Record<string, ClipSprite>>;
 
 /**
@@ -36,11 +39,23 @@ export type ClipSprites = Readonly<Record<string, ClipSprite>>;
 export type CreatureSprite = SpriteInfo & { creature_clip?: CreatureClipInfo; still_of?: string };
 export type CreatureSprites = Readonly<Record<string, CreatureSprite>>;
 
-/** The view of a facing, and whether the sheet is drawn flipped: the right side is the left one flipped, as the walk's is. */
-export function viewOf(dir: Dir): { view: ClipView; flip: boolean } {
-  if (dir === 'left') return { view: 'left', flip: false };
-  if (dir === 'right') return { view: 'left', flip: true };
-  return { view: dir === 'down' ? 'front' : 'back', flip: false };
+type ViewFlip<View> = Readonly<{ view: View; flip: boolean }>;
+const VIEWS = {
+  down: { view: 'front', flip: false },
+  up: { view: 'back', flip: false },
+  left: { view: 'left', flip: false },
+  right: { view: 'left', flip: true },
+  down_left: { view: 'down_left', flip: false },
+  down_right: { view: 'down_left', flip: true },
+  up_left: { view: 'up_left', flip: false },
+  up_right: { view: 'up_left', flip: true },
+} as const satisfies Record<Facing8, ViewFlip<FigureClipView>>;
+
+/** The drawn view and its flip. The right side and both right diagonals mirror the left sheets. */
+export function viewOf(dir: Dir): ViewFlip<ClipView>;
+export function viewOf(dir: Facing8): ViewFlip<FigureClipView>;
+export function viewOf(dir: Facing8): ViewFlip<FigureClipView> {
+  return VIEWS[dir];
 }
 
 /** What the screen shows of a clip: the sheet, whether it is flipped, and the clip's own numbers. */
@@ -66,26 +81,37 @@ export interface Found {
   handTool?: ReadonlyArray<readonly [number, 'front' | 'behind']>;
 }
 
+/** The drawings of a walk sheet in which a foot stands on the ground: the first of each step, and how many follow on with it. */
+export interface Stance { lands: readonly number[]; poses: number }
+
 const lookup = (verb: string, race: string, view: string, lookSprite = ''): string => `${verb}|${race}|${view}|${lookSprite}`;
 
-const indexes = new WeakMap<object, ReadonlyMap<string, readonly string[]>>();
+const figureLookup = (verb: ClipVerb, race: string, lookSprite = ''): string => `${verb}|${race}|${lookSprite}`;
+type ViewKeys = Partial<Record<FigureClipView, readonly string[]>>;
+const indexes = new WeakMap<object, ReadonlyMap<string, ViewKeys>>();
 
-/** The kit's clips by verb + race + view + look, built once for a sprites table, with the sheets in take order. */
-function indexOf(sprites: ClipSprites): ReadonlyMap<string, readonly string[]> {
+/** Group views under the same verb, race and look so a missing diagonal uses the same index lookup. */
+function indexOf(sprites: ClipSprites): ReadonlyMap<string, ViewKeys> {
   let index = indexes.get(sprites);
   if (!index) {
     // one key per take: two sheets of the same take (a kit listing a clip twice, a test adding its own) keep the later one, as the lookup always did
-    const found = new Map<string, Map<number, string>>();
+    const found = new Map<string, Map<FigureClipView, Map<number, string>>>();
     for (const [key, info] of Object.entries(sprites)) {
       const c = info.clip;
       if (!c) continue;
-      const at = lookup(c.verb, c.race, c.view, c.look_sprite);
-      const takes = found.get(at) ?? new Map<number, string>();
+      const at = figureLookup(c.verb, c.race, c.look_sprite);
+      const views = found.get(at) ?? new Map<FigureClipView, Map<number, string>>();
+      const takes = views.get(c.view) ?? new Map<number, string>();
       takes.set(c.take ?? 1, key);
-      found.set(at, takes);
+      views.set(c.view, takes);
+      found.set(at, views);
     }
-    const built = new Map<string, readonly string[]>();
-    for (const [at, takes] of found) built.set(at, [...takes].sort((a, b) => a[0] - b[0]).map(([, key]) => key));
+    const built = new Map<string, ViewKeys>();
+    for (const [at, views] of found) {
+      const keys: ViewKeys = {};
+      for (const [view, takes] of views) keys[view] = [...takes].sort((a, b) => a[0] - b[0]).map(([, key]) => key);
+      built.set(at, keys);
+    }
     indexes.set(sprites, (index = built));
   }
   return index;
@@ -105,9 +131,9 @@ export function raceClips(sprites: ClipSprites, race: string): [string, ClipSpri
 }
 
 /** Resolve a clip for playback. A deferred verb has no texture, even if the kit describes its sheet. */
-export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string): Found | undefined {
+export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string, drawn?: Facing8): Found | undefined {
   const when = DEFERRED_CLIPS.get(verb);
-  if (when === undefined) return kitClipFor(sprites, verb, race, dir, roll, lookSprite);
+  if (when === undefined) return kitClipFor(sprites, verb, race, dir, roll, lookSprite, drawn);
   const message = `Cannot play deferred figure clip "${verb}". ${when} Remove it from DEFERRED_CLIPS when wiring its caller.`;
   if (import.meta.env.MODE === 'test') throw new Error(message);
   if (!warnedDeferredClips.has(verb)) {
@@ -123,10 +149,17 @@ export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir:
  * among them, so a caller that plays a clip once asks with `Math.random()` and a caller that draws a clip's frames every frame keeps the
  * default 0, the first take, and never flickers between takes. The look matches exactly, including when left out.
  */
-export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string): Found | undefined {
-  const { view, flip } = viewOf(dir);
-  const keys = indexOf(sprites).get(lookup(verb, race, view, lookSprite));
-  if (!keys || keys.length === 0) return undefined;
+export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string, drawn?: Facing8): Found | undefined {
+  const views = indexOf(sprites).get(figureLookup(verb, race, lookSprite));
+  if (!views) return undefined;
+  let facing = drawn !== undefined && agrees(drawn, dir) ? viewOf(drawn) : viewOf(dir);
+  let keys = views[facing.view];
+  if (!keys && (facing.view === 'down_left' || facing.view === 'up_left')) {
+    facing = viewOf(dir);
+    keys = views[facing.view];
+  }
+  if (!keys) return undefined;
+  const { flip } = facing;
   const key = keys[Math.min(keys.length - 1, Math.max(0, Math.floor(roll * keys.length)))]!;
   const info = sprites[key];
   if (!info?.clip) return undefined;
@@ -248,9 +281,16 @@ const JOG_RATE_IN_RUN = 0.5;
  * The sheet each gait is drawn from. The slow walk is on the jog's for now (2026-12-26): the human's own slow walk sheet takes 9.6 short steps a second at that pace. A figure with a new
  * slow walk of its own: set this row's `slow_walk` back to 'slow_walk', and nothing else.
  */
-export const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'jog', run: 'run', sneak: 'sneak' };
-const SHOWN_GAITS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+const gaitVerb: Record<Gait, ClipVerb> = { walk: 'jog', slow_walk: 'jog', run: 'run', sneak: 'sneak' };
+export const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = gaitVerb;
+const SHOWN_GAITS: Set<string> = new Set(Object.values(GAIT_VERB));
 const GAIT_VERBS: ReadonlySet<string> = new Set([...SHOWN_GAITS, 'slow_walk']);
+
+/** The slow walk is drawn from its own sheet from here on: a figure that brings one (small-figure.ts). */
+export function showOwnSlowWalk(): void {
+  gaitVerb.slow_walk = 'slow_walk';
+  SHOWN_GAITS.add('slow_walk');
+}
 
 /** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too, also while no gait shows it (`GAIT_VERB`). */
 export function isGaitSheet(info: ClipSprite | undefined): boolean {
@@ -303,15 +343,45 @@ export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame
   return { frame: found.frame, seen: { key: found.key, frame: found.frame, at: now } };
 }
 
+/** The walk drawing last shown, counted on from cycle to cycle (`pose`), the way walked then (art px), and the drawing and place its foot landed at. */
+export interface StepSeen { key: string; pose: number; walked: number; land?: { pose: number; walked: number; end: number } }
+
+/** How much of a drawing early the next one of a standing foot comes up: enough that at 60 frames a second the fifth is followed by the lift and not held. */
+const STANCE_EARLY = 0.75;
+
+/**
+ * The drawing of a walk whose sheet names its standing ones (`Stance`). By the distance alone a screen that shows nearly one drawing a frame holds every seventh for a second frame, and
+ * where that falls on a standing foot the body carries it along. Here the drawings of a standing foot are counted from where it landed and the drawing that is held is one with the foot in the air. On a screen
+ * with two frames or more a drawing the distance alone already holds the foot best, and it stays. Never a drawing back.
+ */
+export function stepPose(seen: StepSeen | undefined, key: string, stance: Stance, travel: number, frames: number, walked: number): { frame: number; seen: StepSeen } {
+  const floor = Math.floor(Math.max(0, walked) / travel);
+  const by = seen && seen.key === key ? walked - seen.walked : -1;
+  // another sheet, a new walk, or so long a frame that a whole step went by
+  if (!seen || by < 0 || by > (travel * frames) / 2) return landed(key, stance, frames, floor, walked);
+  let pose = Math.max(floor, seen.pose);
+  const { land } = seen;
+  if (land && seen.pose < land.end && by > travel / 2) pose = Math.max(seen.pose, Math.min(land.end, land.pose + Math.floor((walked - land.walked) / travel + STANCE_EARLY)));
+  if (pose === seen.pose) return { frame: pose % frames, seen: { ...seen, walked } };
+  if (land && pose < land.end) return { frame: pose % frames, seen: { key, pose, walked, land } };
+  return landed(key, stance, frames, pose, walked);
+}
+
+function landed(key: string, { lands, poses }: Stance, frames: number, pose: number, walked: number): { frame: number; seen: StepSeen } {
+  const frame = pose % frames;
+  const at = lands.find((first) => frame >= first && frame < first + poses);
+  return { frame, seen: { key, pose, walked, ...(at === undefined ? {} : { land: { pose, walked, end: pose - frame + at + poses } }) } };
+}
+
 /**
  * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
  * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the
  * distance walked, so the body stays the race's base body B and does not swap to the retired walk sheet while it moves (DECISIONS 2026-12-07).
  * `cycle`: the art px walked while the sheet goes round once, two steps of the drawn legs, the first foot down at its start.
  */
-export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number; cycle: number }) | undefined {
-  const own = clipFor(sprites, GAIT_VERB[gait], race, dir);
-  const base = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
+export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH, drawn?: Facing8): (Found & { frame: number; cycle: number }) | undefined {
+  const own = clipFor(sprites, GAIT_VERB[gait], race, dir, 0, undefined, drawn);
+  const base = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir, 0, undefined, drawn));
   if (!base) return undefined;
   // the jog sheet's poses are laid a little further apart than the foot's measured sweep (`WALK_POSE_STRETCH`), at the normal pace and the slow walk alike: one cycle, so Shift never jumps the legs. A run and a sneak on it are not touched
   const walks = gait === 'walk' || (gait === 'slow_walk' && sprites[base.key]?.clip?.verb === GAIT_VERB.walk);

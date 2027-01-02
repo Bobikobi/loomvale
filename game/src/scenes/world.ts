@@ -219,8 +219,8 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS, fishScare } from '../fishing';
 import { hintDistance, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, VERB_OF_AUTO, WalkWatch, clipFor, clipFrame, clipsInTurn, creatureOf, creaturePoint, creatureSheets, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handHiddenAt, handWorld, loopFrame, raceClips, verbOfOutcome, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found } from '../clips';
-import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame, SWING_MS, WIND_UP } from '../work';
+import { ClipPlayer, DEFERRED_CLIPS, VERB_OF_AUTO, WalkWatch, clipFor, clipFrame, clipsInTurn, creatureOf, creaturePoint, creatureSheets, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, stepPose, type StepSeen, handAt, handHiddenAt, handWorld, loopFrame, raceClips, verbOfOutcome, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found } from '../clips';
+import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame, SWING_MS, WIND_UP, swingsFor } from '../work';
 import { FIGHT_NEAR, hammerOf } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -3702,6 +3702,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** the walk pose last shown, for `holdPose` */
   private poseSeen: PoseSeen | undefined;
+  /** the same for a walk sheet that names its standing drawings (`stepPose`) */
+  private stepSeen: StepSeen | undefined;
 
   /** the rows of the highest opaque pixel of each frame of a sheet (sheet px from the frame's top), read once */
   private readonly headRows = new Map<string, number[]>();
@@ -3712,7 +3714,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private jogBob(k: string, info: ClipSprite): number {
     const c = info.clip;
-    if (!c || c.verb !== 'jog' || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
+    if (!c || info.whole || c.verb !== 'jog' || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
     const travel = c.travel_mpx;
     if (!travel) return 0;
     // a torch copy's first opaque row is the torch's tip, so the head is read from the sheet it was made from
@@ -3895,7 +3897,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private restFor?: {
-    bundle: Bundle; race: string; look: number | undefined; facing: Dir;
+    bundle: Bundle; race: string; look: number | undefined; facing: Dir; drawn: Facing8;
     preferred: ReturnType<typeof restSheet>; fallback: ReturnType<typeof restSheet>;
   };
 
@@ -3904,14 +3906,15 @@ export class WorldScene extends Phaser.Scene {
     if (!app.painted) return undefined;
     const search = window.location.search;
     // An enabled whole set can change with any worn piece.
-    if (setSheetsOn(search)) return restSheet(this.b, s.state, s.facing, search, (key) => this.textures.exists(key));
+    if (setSheetsOn(search)) return restSheet(this.b, s.state, s.facing, search, (key) => this.textures.exists(key), this.look);
     const { race, look } = s.state.player;
     const { facing } = s;
+    const drawn = this.look;
     let rest = this.restFor;
-    if (!rest || rest.bundle !== this.b || rest.race !== race || rest.look !== look || rest.facing !== facing) {
-      const preferred = restSheet(this.b, s.state, facing, search, () => true);
-      const fallback = preferred && restSheet(this.b, s.state, facing, search, (key) => key !== preferred.key);
-      this.restFor = rest = { bundle: this.b, race, look, facing, preferred, fallback };
+    if (!rest || rest.bundle !== this.b || rest.race !== race || rest.look !== look || rest.facing !== facing || rest.drawn !== drawn) {
+      const preferred = restSheet(this.b, s.state, facing, search, () => true, drawn);
+      const fallback = preferred && restSheet(this.b, s.state, facing, search, (key) => key !== preferred.key, drawn);
+      this.restFor = rest = { bundle: this.b, race, look, facing, drawn, preferred, fallback };
     }
     // A texture can finish loading while the same pose stays on screen.
     if (rest.preferred && this.textures.exists(rest.preferred.key)) return rest.preferred;
@@ -3958,7 +3961,7 @@ export class WorldScene extends Phaser.Scene {
     this.poseNow = undefined;
     // an older sheet moves a leg a tile
     this.strides(2 * ART_PX, 0);
-    if (this.gaitNow === 'still') this.poseSeen = undefined;
+    if (this.gaitNow === 'still') this.poseSeen = this.stepSeen = undefined;
     if (this.carryFigure(true)) return;
     const k = this.playerFrame(s.facing, 'walk', this.look).key;
     const info = this.b.sprites[k];
@@ -3967,9 +3970,9 @@ export class WorldScene extends Phaser.Scene {
       const race = s.state.player.race;
       let walked = this.body.walked;
       const stretch = this.walkOld() ? 1 : WALK_POSE_STRETCH;
-      const first = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
+      const first = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch, this.look);
       if (first?.poseTravel && this.textures.exists(first.key)) walked = this.stoppedPhase(first, walked);
-      const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
+      const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch, this.look);
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
         // the walk's pose stays on screen at least its sheet's hold, MIN_POSE_HOLD_MS for a sheet that names none (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose; a slow walk with a sheet of its own holds only by a hold that sheet names
         let frame = found.frame;
@@ -3978,6 +3981,8 @@ export class WorldScene extends Phaser.Scene {
           frame = held.frame;
           this.poseSeen = held.seen;
         } else this.poseSeen = undefined;
+        const { stance } = (this.b.sprites as ClipSprites)[found.key]!;
+        if (stance && found.poseTravel) ({ frame, seen: this.stepSeen } = stepPose(this.stepSeen, found.key, stance, found.poseTravel, found.frames, walked));
         if (found.poseTravel) this.poseNow = { walked, travel: found.poseTravel };
         this.strides(found.cycle, walked - this.body.walked);
         this.showPlayer(found.key, frame, found.flip);
@@ -4084,8 +4089,9 @@ export class WorldScene extends Phaser.Scene {
     const roll = Math.random();
     const work = verb === 'fell' || verb === 'quarry' || verb === 'fish';
     const look = work ? walkLookSheet(this.b, s.state, window.location.search) : undefined;
-    const named = look ? clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll, look) : undefined;
-    const found = named && this.textures.exists(named.key) ? named : clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll);
+    const named = look ? clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll, look, this.look) : undefined;
+    let found = named && this.textures.exists(named.key) ? named : clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll, undefined, this.look);
+    if (work && found && lasts !== undefined && (this.b.sprites as ClipSprites)[found.key]?.whole) found = { ...found, frame_ms: swingsFor(lasts).period / found.frames };
     if (named && !this.textures.exists(named.key)) this.pressSheet(verb, named.key);
     if (!found || !this.textures.exists(found.key)) {
       if (found) this.pressSheet(verb, found.key);
@@ -4121,7 +4127,7 @@ export class WorldScene extends Phaser.Scene {
     const verb = playing && sprites[playing.key]?.clip?.verb;
     const work = this.auto !== null && verb === VERB_OF_AUTO[this.auto.kind];
     if (playing && !work && verb !== 'idle') return;
-    const found = clipFor(sprites, 'hit', race, s.facing, Math.random());
+    const found = clipFor(sprites, 'hit', race, s.facing, Math.random(), undefined, this.look);
     if (found) this.pressSheet('hit', found.key);
     if (!found || !this.textures.exists(found.key)) return;
     if (this.auto) this.figure.cover(found, this.time.now);
@@ -7520,7 +7526,7 @@ export class WorldScene extends Phaser.Scene {
       layer.burst(pack, this.time.now);
     }
     // the figure's own death clip, when the kit has one: it falls and lies, then the same fade to town; the sinking below is the fallback
-    const dying = clipFor(this.b.sprites as ClipSprites, 'die', s.state.player.race, s.facing, Math.random());
+    const dying = clipFor(this.b.sprites as ClipSprites, 'die', s.state.player.race, s.facing, Math.random(), undefined, this.look);
     if (dying && this.textures.exists(dying.key) && this.figureIsClipFigure(s)) {
       const shown = (at: number) => this.showPlayer(dying.key, Math.min(dying.frames - 1, Math.floor(at * dying.frames)), dying.flip);
       shown(0);
@@ -8446,7 +8452,7 @@ export class WorldScene extends Phaser.Scene {
   private carryFigure(moving: boolean): boolean {
     const s = this.session;
     if (!s || !this.holdsLarge()) return false;
-    const found = clipFor(this.b.sprites as ClipSprites, 'carry', s.state.player.race, s.facing);
+    const found = clipFor(this.b.sprites as ClipSprites, 'carry', s.state.player.race, s.facing, 0, undefined, this.look);
     if (found) this.pressSheet('carry', found.key, true);
     if (!found || !this.textures.exists(found.key)) return false;
     const poses = found.frames - 1;

@@ -5,7 +5,7 @@
 import type { Bundle, Gait, PublicState } from '@game/kernel';
 import { type ClipSprites, GAIT_VERB, clipFor, gaitPose, hasCalmWalk, isShownGait, loopFrame, raceClips, viewOf, type Found } from './clips';
 import type { Dir } from './input';
-import { poseSheet, wornSetSheet } from './walking';
+import { poseSheet, wornSetSheet, type Facing8 } from './walking';
 
 /** The frame of a base sheet that is the standing body (bases.json `base_frame`). */
 export const BASE_FRAME = 0;
@@ -55,15 +55,15 @@ export function calmWalkDrawn(bundle: Bundle, state: PublicState, search: string
 
 /** An idle for this exact look and view; B's stand while it is missing or loading, for the race's own sheet only. */
 export function restSheet(
-  bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean,
+  bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean, drawn?: Facing8,
 ): Found | Stand | undefined {
   const race = state.player.race;
   const raceSprite = bundle.races[race]?.sprite;
   if (!raceSprite) return undefined;
   const legacy = B_WALK[race] ?? raceSprite;
   const look = walkLookSheet(bundle, state, search);
-  let idle = clipFor(bundle.sprites, 'idle', race, facing, 0, look);
-  if (!idle && look === legacy) idle = clipFor(bundle.sprites, 'idle', race, facing);
+  let idle = clipFor(bundle.sprites, 'idle', race, facing, 0, look, drawn);
+  if (!idle && look === legacy) idle = clipFor(bundle.sprites, 'idle', race, facing, 0, undefined, drawn);
   if (idle && available(idle.key)) return idle;
   // B is the rest of the race's own sheet only: any other look keeps its own walk-sheet pose
   if (look !== legacy) return undefined;
@@ -100,13 +100,13 @@ export function litSheets(bundle: Bundle, state: PublicState, search: string): s
 
 /** The figure as it shows in a room, by the valley's own rule: the look's idle standing, the race's walk at the distance walked. Undefined where only a walk sheet can show (a set or a look with no such sheet, or one not here). */
 export function roomFigure(
-  bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean, at: { moving: boolean; walked: number; now: number; gait?: Gait },
+  bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean, at: { moving: boolean; walked: number; now: number; gait?: Gait; drawn?: Facing8 },
 ): { key: string; frame: number; flip: boolean } | undefined {
   if (at.moving) {
-    const walk = isBaseFigure(bundle, state, search) ? gaitPose(bundle.sprites as ClipSprites, at.gait ?? 'walk', state.player.race, facing, at.walked) : undefined;
+    const walk = isBaseFigure(bundle, state, search) ? gaitPose(bundle.sprites as ClipSprites, at.gait ?? 'walk', state.player.race, facing, at.walked, undefined, undefined, at.drawn) : undefined;
     return walk && available(walk.key) ? { key: walk.key, frame: walk.frame, flip: walk.flip } : undefined;
   }
-  const rest = restSheet(bundle, state, facing, search, available);
+  const rest = restSheet(bundle, state, facing, search, available, at.drawn);
   return rest && { key: rest.key, frame: 'frames' in rest && rest.frames > 1 ? loopFrame(at.now, rest) : BASE_FRAME, flip: rest.flip };
 }
 
