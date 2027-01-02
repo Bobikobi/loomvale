@@ -317,7 +317,7 @@ test('a camp fire in the painted ring is no body of the night: the empty ring ha
 test('a house front, a stall and a post of the painting take the lamp whole; a painted crown and a bush take it as a living body does', () => {
   const kinds = ['house', 'stall', 'rock', 'snag', 'oak', 'pine', 'bush', 'dead-tree', 'fir', 'tree', 'fern'];
   const land = Object.create(PaintedMount.prototype) as Record<string, unknown>;
-  Object.assign(land, { spriteObj: kinds.map((kind) => ({ kind })) });
+  Object.assign(land, { spriteObj: kinds.map((kind) => ({ kind })), treeByPiece: new Map() });
   const built = kinds.filter((_, i) => PaintedMount.prototype.pieceIsBuilt.call(land as never, i));
   expect(built).toEqual(['house', 'stall', 'rock', 'snag']);
   const painted = {

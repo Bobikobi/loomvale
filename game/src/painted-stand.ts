@@ -187,6 +187,15 @@ export function cutCrown(o: { y0: number; w: number; h: number }, under: { fy: n
   return { parts };
 }
 
+/**
+ * The night light's reading of piece `o` of a painted tree that stands on `trunk` (the land's trees file: leaves the cut made a piece of their own): lit from the tree's foot row, as the crown round it.
+ * From its own last row the clump at the lake stood 82 art px nearer the torch than its oak, a bright patch with a hard edge. None for the trunk, and none for a part that ends where the tree
+ * does (a root): it stands there itself.
+ */
+export function treePart(o: { y0: number; w: number; h: number; fy: number }, trunk: { fy: number }): PieceStand | undefined {
+  return Math.abs(trunk.fy - o.fy) > SAME_FACE ? cutCrown(o, trunk) : undefined;
+}
+
 /** The reading the night's light takes for piece `id`: none for a piece the file does not name, or one of LIT_FROM_FOOT. */
 export function litStand(stands: Stands | undefined, id: string | undefined): PieceStand | undefined {
   return id === undefined || LIT_FROM_FOOT.has(id) ? undefined : stands?.pieces[id];
@@ -204,6 +213,8 @@ export interface LightRows {
   all: RowReach;
   /** which rows stand where, few enough to test each light against */
   reach: RowReach[];
+  /** a piece that stands whole on one other row (a crown cut from its tree): that row less the piece's one foot row */
+  whole?: number;
 }
 
 /** Picture rows made between two yields of lightRowSteps: a slice well under a millisecond on the widest piece. */
@@ -240,6 +251,7 @@ export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: numbe
   const d = new Int16Array(w * h);
   const body = new Uint8Array(w * h);
   let any = false;
+  let one = true;
   for (let y = 0; y < h; y++) {
     if (y && y % ROW_SLICE === 0) yield;
     for (let x = 0, k = y * w; x < w; x++, k++) {
@@ -247,6 +259,7 @@ export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: numbe
       d[k] = (row < 0 ? y : row) - foot;
       body[k] = row < 0 ? 0 : 1;
       if (d[k] !== 0) any = true;
+      if (d[k] !== d[0] || row < 0) one = false;
     }
     // the first box that holds a pixel wins (groundAt), so the boxes are laid last to first
     for (let q = parts.length - 1; q >= 0; q--) {
@@ -269,7 +282,7 @@ export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: numbe
   const least = (f: (r: RowReach) => number) => Math.min(...reach.map(f));
   const most = (f: (r: RowReach) => number) => Math.max(...reach.map(f));
   const all: RowReach = { x0: least((r) => r.x0), y0: least((r) => r.y0), x1: most((r) => r.x1), y1: most((r) => r.y1), g0: least((r) => r.g0), g1: most((r) => r.g1) };
-  return { d, body, bodies, all, reach };
+  return { d, body, bodies, all, reach, ...(one && { whole: d[0]! }) };
 }
 
 /** `lightRowSteps` run to its end. */
@@ -280,6 +293,13 @@ export function lightRows(st: PieceStand | undefined, foot: number, w: number, h
     const step = job.next();
     if (step.done) return step.value;
   }
+}
+
+/** The rows of a part of a tree that stands at `size` of its full height (it grows again after it was felled): the part hangs that much nearer its tree's foot. */
+export function grownRows(rows: LightRows, size: number): LightRows {
+  const at = (row: number): number => Math.round(row * size);
+  const near = (r: RowReach): RowReach => ({ ...r, g0: at(r.g0), g1: at(r.g1) });
+  return { ...rows, d: rows.d.map(at), all: near(rows.all), reach: rows.reach.map(near), ...(rows.whole !== undefined && { whole: at(rows.whole) }) };
 }
 
 /**
