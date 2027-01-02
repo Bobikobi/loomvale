@@ -135,7 +135,7 @@ import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, crownHold, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { bleedOf, CLUMP_LEAN, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
@@ -791,7 +791,7 @@ interface Leaner {
   lean: number;
   shown: number;
   /** a leafy bush drawn in clumps (painted-clumps.ts): how many, and the mesh that draws them (painted-clump-mesh.ts) while the see-through does not need the sprite */
-  clump?: { n: number };
+  clump?: { n: number; lean: number };
   mesh?: BushMesh;
   /** a bush she can walk into: its clumps' middles and half widths (world px) and the push each has now (painted-bush-part.ts) */
   part?: { clumps: PartClump[]; push: number[] };
@@ -4298,7 +4298,7 @@ export class PaintedMount {
       if (cut.n < 2) continue;
       if (hold !== undefined) yield;
       if (!this.windDone.has(wk) || !textures.exists(nk)) return;
-      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks: clumpMasks(cut, l.o.w, l.o.h, CLUMP_BLEED) });
+      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks: clumpMasks(cut, l.o.w, l.o.h, bleedOf(hold === undefined ? CLUMP_LEAN : CROWN.lean)) });
       owner.push(l);
       holds.push(hold);
     }
@@ -4351,7 +4351,7 @@ export class PaintedMount {
       m.setTint(l.spr.tintTopLeft);
       m.setReach(inReach(l.box, cam.worldView));
       l.mesh = m;
-      l.clump = { n: bush.masks.length };
+      l.clump = { n: bush.masks.length, lean: holds[b] === undefined ? CLUMP_LEAN : CROWN.lean };
       if (l.o.kind === 'bush' && enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
       this.meshes.set(l.spr, m);
       // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
@@ -6953,7 +6953,7 @@ export class PaintedMount {
     const qs = this.clumpRipples;
     ks.length = qs.length = l.clump!.n;
     for (let j = 0; j < ks.length; j++) {
-      ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind);
+      ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind, l.clump!.lean);
       qs[j] = clumpRippleNow(l.o.i, j, this.windTime);
     }
     if (l.part) this.stepPart(l, ks, dt);

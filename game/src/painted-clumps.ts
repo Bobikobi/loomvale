@@ -14,8 +14,9 @@ import { windSample, type WindReader } from './wind-field';
 export const CLUMP_LEAN = 1.6;
 /** the widest ripple up a clump, art px: a slow wave along its rows, so no leaf mass slides as one block */
 export const CLUMP_RIPPLE = 0.3;
-/** px of a neighbour's pixels each clump carries past a seam: the widest gap two clumps can open */
-export const CLUMP_BLEED = Math.ceil(2 * (CLUMP_LEAN + CLUMP_RIPPLE));
+/** px of a neighbour's pixels each clump carries past a seam: the widest gap two clumps of this lean can open */
+export const bleedOf = (lean: number): number => Math.ceil(2 * (lean + CLUMP_RIPPLE));
+export const CLUMP_BLEED = bleedOf(CLUMP_LEAN);
 /** the share of a bush's height, from its foot, that stands: its leaves come down to the ground, so little of it does */
 export const BUSH_HOLD = 0.08;
 /** a bush narrower than this stays whole; from this up it has two clumps, from CLUMPS3 up three */
@@ -29,8 +30,8 @@ export const CLUMP_MIN_PIXELS = 12;
 /** how many clumps a bush of this width has (1 = whole: it keeps today's single sheared copy) */
 export const clumpCountOf = (w: number): 1 | 2 | 3 => (w < CLUMPS2 ? 1 : w < CLUMPS3 ? 2 : 3);
 
-/** a small tree's crown sways in clumps too: pieces of these sides (art px), leaves for `leaf` of the whole and of the top quarter, over a trunk of at least `hold` and at most `bare` of the height */
-export const CROWN = { from: 40, to: 110, leaf: 0.7, hold: 0.25, bare: 0.5 } as const;
+/** a small tree's crown sways in clumps too: pieces of these sides (art px), leaves for `leaf` of the whole and of the top quarter, over a trunk of at least `hold` and at most `bare` of the height; a crown is taller than a bush and its top goes further (`lean`, art px) */
+export const CROWN = { from: 40, to: 110, leaf: 0.7, hold: 0.25, bare: 0.5, lean: 2.1 } as const;
 
 /** whether a pixel is leaf green */
 function isGreen(rgba: Uint8ClampedArray, p: number): boolean {
@@ -329,11 +330,10 @@ export function clumpMasks(cut: ClumpCut, w: number, h: number, bleed: number = 
   return out;
 }
 
-/** A row's share of a lean: 0 at the foot and in the held share, 1 at the top, growing all the way up (never level, so no two rows far apart move as one); a lean k moves row r by k times this. */
+/** A row's share of a lean: 0 at the foot and in the held share, 1 at the top, in even steps all the way up, so no two rows far apart move as one and the middle of a crown is seen to move; a lean k moves row r by k times this. */
 export function shiftWeight(r: number, top: number, foot: number, hold: number = BUSH_HOLD): number {
   const up = Math.max(0, Math.min(1, (foot - r) / Math.max(1, foot - top)));
-  const x = Math.max(0, (up - hold) / (1 - hold));
-  return (x * (1 + x)) / 2;
+  return Math.max(0, (up - hold) / (1 - hold));
 }
 
 /** A row's share of the ripple: one wave up the rows, held where the lean is. */
@@ -348,12 +348,12 @@ export const clumpId = (i: number, j: number): number => i * 8 + j + 1;
 const sample = windSample();
 
 /**
- * A clump's lean now (art px, -CLUMP_LEAN to CLUMP_LEAN, not rounded: the mesh moves by the screen pixel): the gust at the clump's own place and a little sway of its own on top, as
+ * A clump's lean now (art px, -`lean` to `lean`, not rounded: the mesh moves by the screen pixel): the gust at the clump's own place and a little sway of its own on top, as
  * wind.ts leanNow has it for a piece. (fx, fy) are the clump's foot in art px from the land's corner.
  */
-export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: number, wind: WindReader): number {
+export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: number, wind: WindReader, lean = CLUMP_LEAN): number {
   const k = sidewaysLean(wind.at(fx, fy, sample), t * 3.1 + clumpId(i, j) * 2.39996);
-  return CLUMP_LEAN * Math.max(-1, Math.min(1, k));
+  return lean * Math.max(-1, Math.min(1, k));
 }
 
 /** A clump's ripple now (art px), as strong as the wind last read by `clumpLeanNow`: none in a calm. */
