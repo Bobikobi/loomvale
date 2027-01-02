@@ -34,6 +34,8 @@ export interface Seat extends SeatBox {
   columns: SeatColumn[];
   blendsInk: boolean;
   heap: boolean;
+  /** soil never draws a light line along its dark edge */
+  keepsInk: boolean;
   shade: Uint8Array;
   soil: Uint8Array;
 }
@@ -103,6 +105,8 @@ const ROOT_SOIL = soilKernel(16, 7, 12);
 const STONE_SOIL = soilKernel(14, 7, 12);
 const HEAVY = /rock|stone|rubble|ruin|pillar|fence|post|statue|snag|stump|log|branch/;
 const clampByte = (n: number): number => Math.min(255, Math.max(0, n));
+/** How much brighter than its own ink soil may make a root or a rock, on the mean: more reads as an outline. */
+const SOIL_MEAN_RISE = 12;
 
 export function makeSeat(pose: SeatPose, feet: readonly ContactPoint[], ground: SeatGround): Seat | undefined {
   if (!feet.length) return undefined;
@@ -118,6 +122,7 @@ export function makeSeat(pose: SeatPose, feet: readonly ContactPoint[], ground: 
   const cover = coveringDepths(feet, Math.max(...feet.map(([, row]) => row)) + 1, seed);
   const rooted = pose.rest === 'rooted';
   const big = rooted || (pose.kind.includes('rock') && feet.length >= 22);
+  const small = !big && pose.rest !== 'embedded' && Math.max(pose.w, pose.h) <= 40;
   const heavy = HEAVY.test(pose.kind);
   const heap = /branch|heap/.test(pose.kind);
   const blendsInk = heap || pose.rest === 'lying' || pose.rest === 'embedded';
@@ -176,7 +181,7 @@ export function makeSeat(pose: SeatPose, feet: readonly ContactPoint[], ground: 
     shade[front] = Math.max(shade[front]!, 35);
     for (const [dx, dy, loss] of big ? (material === 'earth' ? ROOT_SOIL : STONE_SOIL) : SOIL) {
       const q = (cy + dy) * w + cx + dx;
-      soil[q] = Math.max(soil[q]!, loss);
+      soil[q] = Math.max(soil[q]!, small && material === 'sand' ? Math.floor(loss / 2) : loss);
     }
   }
 
@@ -194,7 +199,8 @@ export function makeSeat(pose: SeatPose, feet: readonly ContactPoint[], ground: 
     }
     shade[q] = Math.max(shade[q]!, soil[q]!);
   }
-  return columns.length ? { x, y, w, h, shade, soil, columns, blendsInk, heap } : undefined;
+  if (!columns.length) return undefined;
+  return { x, y, w, h, shade, soil, columns, blendsInk, heap, keepsInk: rooted || pose.kind === 'rock' || pose.kind === 'stone' };
 }
 
 /** Lower bare-ground rows borrow the ground's colour while keeping the sprite's coverage. */
@@ -225,10 +231,16 @@ export function tintSeatPixel(rgba: Uint8ClampedArray, q: number, seat: Seat, c:
     let keep = c.material === 'sand' ? 85 + Math.floor(9 * d / Math.max(1, c.depth - 1))
       : c.material === 'paving' ? 71 + 9 * (d % 2) : 89 - Math.floor(23 * d / c.depth);
     if (seat.heap) keep = Math.min(keep, 72);
+    const ground = c.ground[d]!;
+    const cap = c.material !== 'paving' && seat.keepsInk
+      ? Math.min(ground[0] + ground[1] + ground[2], rgba[q]! + rgba[q + 1]! + rgba[q + 2]! + 3 * SOIL_MEAN_RISE) : 765;
     for (let k = 0; k < 3; k++) {
-      const ground = c.ground[d]![k]!;
-      const colour = seat.blendsInk ? Math.floor((ground * 4 + rgba[q + k]!) / 5) : ground;
+      const colour = seat.blendsInk ? Math.floor((ground[k]! * 4 + rgba[q + k]!) / 5) : ground[k]!;
       rgba[q + k] = (colour * keep + 50) / 100 | 0;
+    }
+    const sum = rgba[q]! + rgba[q + 1]! + rgba[q + 2]!;
+    if (sum > cap) {
+      for (let k = 0; k < 3; k++) rgba[q + k] = Math.floor(rgba[q + k]! * cap / sum);
     }
   }
 }

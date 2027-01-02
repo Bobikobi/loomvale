@@ -1720,7 +1720,8 @@ export class PaintedMount {
     }
     const request = ++this.seatSequence;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => this.bakeEnded('seat worker did not answer'), GRASS_SILENCE_S * 1000);
+      // a late picture goes up without its foot tint; the worker lives on, and its answer is closed when it comes
+      const timer = setTimeout(() => { this.seatPictures.delete(request); resolve(undefined); }, GRASS_SILENCE_S * 1000);
       this.seatPictures.set(request, (pair) => { clearTimeout(timer); resolve(pair); });
       const msg = { seatPicture: { request, source, layer, w, h, wind } } satisfies SeatRequest;
       try { this.bakeWorker!.postMessage(msg, layer instanceof Blob ? [] : [layer]); }

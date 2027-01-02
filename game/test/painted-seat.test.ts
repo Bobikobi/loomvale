@@ -107,3 +107,64 @@ it.each([false, true])('tints source pixels at three times the draw resolution (
     vi.unstubAllGlobals();
   }
 });
+
+it.each(['plate', 'piece'] as const)('keeps a planted wall foot run and its flowers intact (%s)', async (plants) => {
+  const source: SeatSource = {
+    id: 'wall', kind: 'ruin', rest: 'standing', x: 20, y: 20, w: 12, h: 6,
+    art: 'wall', sx: 0, sy: 0, footLine: [[[0, 5], [11, 5]]],
+  };
+  const unit = { key: 'unit', ground: 'ground', x: 0, y: 0, w: 56, h: 48 };
+  const plate = { width: unit.w, height: unit.h, data: new Uint8ClampedArray(unit.w * unit.h * 4) } as ImageData;
+  const art = { width: source.w, height: source.h, data: new Uint8ClampedArray(source.w * source.h * 4) } as ImageData;
+  for (let p = 0; p < plate.data.length; p += 4) plate.data.set([180, 136, 100, 255], p);
+  for (let p = 0; p < art.data.length; p += 4) art.data.set([178, 163, 134, 255], p);
+  art.data.set([255, 251, 255, 255], (5 * source.w + 5) * 4);
+  art.data.set([252, 203, 216, 255], (4 * source.w + 7) * 4);
+  if (plants === 'plate') plate.data.set([122, 137, 51, 255], (26 * unit.w + 24) * 4);
+  else art.data.set([165, 178, 158, 255], (5 * source.w + 6) * 4);
+  const original = art.data.slice();
+  const bake = new SeatBake({ units: [unit], heather: [], sources: [source] });
+  vi.spyOn(bake as unknown as { read(): Promise<{ unit: typeof unit; ground: ImageData }> }, 'read').mockResolvedValue({ unit, ground: plate });
+  bake.art(source.art, art);
+  const seat = await bake.bounds(source) as Seat;
+  expect(seat.columns.map(c => c.material)).toEqual(Array(12).fill('grass'));
+  expect(seat.soil.some(Boolean)).toBe(false);
+  expect(seat.shade.some(Boolean)).toBe(true);
+  await bake.tint(source.art, art);
+  expect(art.data).toEqual(original);
+  const drop = { ...source, id: 'sprite:1', art: 'sprite:item', movable: true };
+  bake.art(drop.art, art);
+  const dropSeat = await bake.bounds(drop) as Seat;
+  expect(dropSeat.columns.map(c => c.material)).toEqual(Array(12).fill('earth'));
+});
+
+it.each([
+  ['tree_oak', 'rooted', [187, 139, 65], [25, 32, 15]],
+  ['rock', 'embedded', [142, 122, 33], [74, 68, 22]],
+] as const)('borrows earth hue without outlining a %s foot', (kind, rest, borrowed, ink) => {
+  const pose = { ...rock, kind, rest };
+  const seat = makeSeat(pose, footprintOfSeat(pose, alpha), { ...ground('earth'), rgb: () => borrowed })!;
+  const art = new Uint8ClampedArray(pose.w * pose.h * 4);
+  const pixel = (seat.columns[0]!.row * pose.w + seat.columns[0]!.column) * 4;
+  art.set([...ink, 255], pixel);
+  tintSeat(art, pose.w, 0, 0, seat);
+  const sum = (rgb: ArrayLike<number>) => rgb[0]! + rgb[1]! + rgb[2]!;
+  expect(sum(art.subarray(pixel, pixel + 3))).toBeLessThanOrEqual(Math.min(sum(borrowed), sum(ink) + 36));
+  expect(art[pixel]).toBeGreaterThan(art[pixel + 1]!);
+});
+
+it.each(['bandage', 'stone-blade'])('softens the %s soil ring only on sand and keeps its joint', (kind) => {
+  const pose: SeatPose = { ...rock, id: 'sprite:1', kind, rest: 'standing' };
+  const feet = footprintOfSeat(pose, alpha);
+  const sand = makeSeat(pose, feet, ground('sand'))!;
+  const earth = makeSeat(pose, feet, ground('earth'))!;
+  const paving = makeSeat(pose, feet, ground('paving'))!;
+  expect(Math.max(...sand.soil)).toBeLessThanOrEqual(6);
+  expect(sand.soil.some(Boolean)).toBe(true);
+  expect(earth.soil).toEqual(paving.soil);
+  expect(Math.max(...earth.soil)).toBeGreaterThan(6);
+  for (const [x, y] of feet) {
+    const at = (pose.y + y + 1 - sand.y) * sand.w + pose.x + x - sand.x;
+    expect(sand.shade[at]).toBe(earth.shade[at]);
+  }
+});
