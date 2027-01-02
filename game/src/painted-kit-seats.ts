@@ -83,7 +83,7 @@ export function valleyKitSeats(raw: Bundle, scene: PaintedScene, cuts: CutsData,
   const bark = barkSetOf(scene.id);
   const built: KitSeatPlacement[] = [];
   const place = (seat: KitSeatPlacement | undefined, looks?: readonly (KitSeatPlacement | undefined)[]): void => {
-    if (seat) built.push({ ...seat, looks: looks?.filter((look) => look !== undefined) });
+    if (seat) built.push({ ...seat, looks: looks?.flatMap((look) => look && look.source.placement !== seat.source.placement ? [look] : []) });
   };
   const bounds = { x: 0, y: 0, w: scene.width, h: scene.height };
 
