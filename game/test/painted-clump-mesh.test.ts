@@ -328,7 +328,7 @@ test('a resting bush hands the mesh only wind, and a walking push is passed sepa
   const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
     world: { player }, clumpLeans: [], clumpRipples: [], windTime: 0,
     wind: { at: (_x: number, _y: number, out: object) => Object.assign(out, { x: 0, y: 0, strength: 0 }) },
-  }) as { stepClumps(l: unknown, t: number, dt: number): void };
+  }) as unknown as { stepClumps(l: unknown, t: number, dt: number): void };
   const rest = g.vertices.slice();
   self.stepClumps(l, 0, 16);
   expect(part.push).toEqual([0, 0]);
