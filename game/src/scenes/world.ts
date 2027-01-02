@@ -232,6 +232,7 @@ import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { STUMP_FACE, breakWindows, rowsOverCut } from '../painted-fall';
 import { FALL_BRANCH, FALL_BRANCH_ENDS, FALL_FADE, FALL_HIT, FALL_LEAVES, FALL_LIES, FALL_PIECE_MS, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../tree-fall';
 import { baseOf, baseScale, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, standingTall, takesHour, unitOf } from '../kitart';
+import { feetBeside } from '../foot-rows';
 import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
@@ -3616,7 +3617,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
     this.wolves.sortBeside();
-    const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
+    const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), feetBeside(discs, this.body.y), SOLE_DRAWN);
     this.footCut = row === undefined ? undefined : row * (T / ART_PX);
   }
 
@@ -3627,7 +3628,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The scene's row that a body standing at (x, y), art px, may not sort past: a trunk's foot south of it, and still before a thing it stands south of, also with another thing's foot beside it. */
-  private capRow(x: number, y: number, discs: ReturnType<NonNullable<WorldScene['kitFeet']>>): number {
+  private capRow(x: number, y: number, feet: ReturnType<NonNullable<WorldScene['kitFeet']>>): number {
+    const discs = feetBeside(feet, y);
     const trunk = behindTrunk(x, y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
     const piece = beforePiece(x, y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
     return Math.max(this.feetRow(y), (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
