@@ -7569,10 +7569,12 @@ export class WorldScene extends Phaser.Scene {
     const alpha = from?.alpha ?? 1;
     let flight: ReturnType<StoneLayer['take']> | undefined;
     if (from && fits) {
-      this.torchComing = as.torch !== undefined;
-      const done = this.torchComing ? () => this.torchInHand() : undefined;
-      flight = this.stoneLayer().take(from, this.player, this.headNow().tall * TAKE_HAND, this.time.now, { kind: as.heap, item, torch: this.torchComing, done });
-      if (this.torchComing) this.lyingTorches?.take(as.torch);
+      const torch = as.torch !== undefined;
+      flight = this.stoneLayer().take(from, this.player, this.headNow().tall * TAKE_HAND, this.time.now, { kind: as.heap, item, torch, done: torch ? () => this.torchInHand() : undefined });
+      if (torch) {
+        this.torchComing = true;
+        this.lyingTorches?.take(as.torch);
+      }
       if (as.heap === undefined) from.setAlpha(0);
     }
     let res: ActResult | undefined;
