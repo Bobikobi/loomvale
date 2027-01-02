@@ -115,11 +115,12 @@ function bankStarts(x: number, y: number): Place[] {
   return starts;
 }
 
-let shore: { x: number; y: number; by: Disc[] }[] | undefined;
+interface ShoreStart { x: number; y: number; by: Disc[] }
+let shore: ShoreStart[] | undefined;
 
-function shoreStarts(): NonNullable<typeof shore> {
+function shoreStarts(): ShoreStart[] {
   if (shore) return shore;
-  const starts: NonNullable<typeof shore> = [];
+  const starts: ShoreStart[] = [];
   for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
     if (!free(x, y)) continue;
     const by = near(x, y);

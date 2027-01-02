@@ -68,7 +68,6 @@ const KNOWN: readonly string[] = [
 /** the places in all, of about 166,700 */
 const PLACES = 64;
 
-interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
   id: string;
   x0: number; y0: number; w: number; h: number;
@@ -109,8 +108,8 @@ const readFoot = (b: Bundle) => (ref: string): Foot | undefined => {
 
 async function paintedThings(): Promise<Thing[]> {
   const pieces = readPainted<NonNullable<Parameters<typeof heightOf>[1]>>('pieces');
-  const heights = parseHeights(side('heights'), 'valley-v1');
-  const stands = parseStands(side('stand'), 'valley-v1')!;
+  const heights = parseHeights(readPainted('heights'), 'valley-v1');
+  const stands = parseStands(readPainted('stand'), 'valley-v1')!;
   const lies = new Set([...rests.lying, ...rests.embedded]);
   const sheets = await Promise.all(scene.tiles.units.map((u) => readLayer(async (file) => readFileSync(join(LAND, file)), u.layers.find((l) => l.name === 'objects')!, true)));
   return scene.objects.flatMap((o, i): Thing[] => {
