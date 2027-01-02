@@ -88,8 +88,8 @@ export function smokePicture(puffs: readonly SmokePuff[], darkness: number, pigm
       const f = sample(density, sx, sy);
       if (!f) continue;
       const age = sample(ages, sx, sy) / f;
-      const alpha = opacity * smooth((Math.sqrt(f) - (0.62 + 0.42 * age)) / (0.10 + 0.25 * age))
-        * mix(0.66, 0.10, smooth((age - 0.08) / 0.47));
+      const alpha = opacity * smooth((Math.sqrt(f) - (0.62 + 0.42 * age)) / (0.10 + 0.25 * age + 0.28 * darkness))
+        * mix(mix(0.66, 0.42, darkness), 0.10, smooth((age - 0.08) / 0.47));
       if (!alpha) continue;
       const gx = relief * (Math.sqrt(sample(density, sx + 1, sy)) - Math.sqrt(sample(density, sx - 1, sy)));
       const gy = relief * (Math.sqrt(sample(density, sx, sy + 1)) - Math.sqrt(sample(density, sx, sy - 1)));

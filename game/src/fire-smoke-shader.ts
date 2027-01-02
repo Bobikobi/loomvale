@@ -160,8 +160,9 @@ void main () {
   float h = sqrt(sums.r * uFieldGain);
   float age = sums.g / max(sums.r, 0.000001);
   float threshold = 0.62 + 0.42 * age;
-  float alpha = smoothstep(threshold, threshold + 0.10 + 0.25 * age, h)
-    * mix(0.66, 0.10, smoothstep(0.08, 0.55, age)) * light.x;
+  // In the dark the body is thinner and its edge wider: the day's sharp edge reads as glass over black ground.
+  float alpha = smoothstep(threshold, threshold + 0.10 + 0.25 * age + 0.28 * light.y, h)
+    * mix(mix(0.66, 0.42, light.y), 0.10, smoothstep(0.08, 0.55, age)) * light.x;
   if (alpha <= 0.0) discard;
 
   // Use a sample on either side of the pixel to light the body's slope.
