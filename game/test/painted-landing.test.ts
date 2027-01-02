@@ -20,6 +20,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { valleyLand } from './helpers/valley-jumps';
+import { hopLanding as devHop } from './probe-flight-dev';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -605,7 +606,7 @@ test('probe: on the game\'s own ground', () => {
       if (!to) continue;
       const discs = L.near(x, y);
       const g = { air: L.air, walk: L.walk, over: L.over, shut: (px: number, py: number) => inBlock(px, py) || !L.ground.lands(px, py, discs), discs };
-      const a = hopLanding({ ...g, over: undefined }, [x, y], [way[1], way[2]], to);
+      const a = devHop(g, [x, y], [way[1], way[2]], to);
       const b = hopLanding(g, [x, y], [way[1], way[2]], to);
       const freeAhead = L.free(x + way[1] * ART_PX, y + way[2] * ART_PX);
       if (!a && freeAhead) counts['refused before, free ahead'] = (counts['refused before, free ahead'] ?? 0) + 1;
