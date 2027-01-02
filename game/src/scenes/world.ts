@@ -87,7 +87,7 @@ import { BurntPlaces } from './burnt-places';
 import { FireLogs, Piles, drawFireLies, logLiesKey, pileAt } from './piles';
 import { facedPileOffer, fireLogAim, firePlacementPreview, firePlacementTile, firePointerTile, firstFireLog, layLog } from '../fire-laying';
 import { StoneLayer } from './stones';
-import { handOver, takenInPassing } from '../take-flight';
+import { chinOver, handOver, takenInPassing } from '../take-flight';
 import { type AirTorch, LyingTorches, TORCH_FLAME_SHEET, isTorchLight } from './lying-torches';
 import { burningBranchTargetAt, hoopOfferAt, torchTargetAt } from '../torch-target';
 import { TORCH_HOOP_SHEET, TorchHoops } from './torch-hoops';
@@ -7460,7 +7460,7 @@ export class WorldScene extends Phaser.Scene {
       (this.heldWeather ??= new HeldLightWeather()).step(clock, hand, wind, rain, this.body.moving, sheltered, true);
       this.heldWeather.apply(hand, gr);
     } else this.heldWeather?.reset();
-    this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
+    this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, air: this.stones?.takenLit(), base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
     if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
   }
 
@@ -7624,7 +7624,8 @@ export class WorldScene extends Phaser.Scene {
     let flight: ReturnType<StoneLayer['take']> | undefined;
     if (from && fits) {
       const torch = as.torch !== undefined;
-      flight = this.stoneLayer().take(from, this.player, handOver(this.headNow()), this.time.now, { kind: as.heap, item, torch, done: torch ? () => this.torchInHand() : undefined });
+      const she = this.headNow();
+      flight = this.stoneLayer().take(from, this.player, { hand: handOver(she), chin: chinOver(she) }, this.time.now, { kind: as.heap, item, torch, top: torch ? undefined : this.drawnTop, done: torch ? () => this.torchInHand() : undefined });
       if (torch) {
         // her own sheets with a torch are asked for as it leaves the ground, so they have the flight to be made in
         this.warmTorch(true);
@@ -8240,8 +8241,8 @@ export class WorldScene extends Phaser.Scene {
     return { over: tall - feetBelowSheet(k, tex), tall };
   }
 
-  /** The drawn part of a picture, world units: how wide it is, and how far its lowest row lies under the picture's middle. */
-  private drawnExtent(img: Phaser.GameObjects.Image): { width: number; below: number } {
+  /** The drawn part of a picture, world units: how wide it is, and how far its lowest row lies under the picture's middle and its highest over it. */
+  private drawnExtent(img: Phaser.GameObjects.Image): { width: number; below: number; above: number } {
     const f = img.frame;
     let box = this.gainBoxes.get(f);
     if (!box) {
@@ -8249,8 +8250,11 @@ export class WorldScene extends Phaser.Scene {
       box = rgba ? opaqueBoxOf(alphaOfRgba(rgba, f.cutWidth * f.cutHeight), f.cutWidth, 0, 0, f.cutWidth, f.cutHeight) : [0, 0, f.cutWidth, f.cutHeight];
       this.gainBoxes.set(f, box);
     }
-    return { width: (box[2] - box[0]) * img.scaleX, below: (box[3] - f.cutHeight / 2) * img.scaleY };
+    return { width: (box[2] - box[0]) * img.scaleX, below: (box[3] - f.cutHeight / 2) * img.scaleY, above: (f.cutHeight / 2 - box[1]) * img.scaleY };
   }
+
+  /** How far the drawn part of a picture reaches over its origin, world units (stones.ts take). */
+  private readonly drawnTop = (img: Phaser.GameObjects.Image): number => img.originY * img.displayHeight - (img.displayHeight / 2 - this.drawnExtent(img).above);
 
   /** After she has moved; a hop lifts her drawn figure by the sprite's origin (standOnFeet), so the crown takes it here. */
   private stepGains(): void {

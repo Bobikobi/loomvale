@@ -3,6 +3,7 @@
  * the body goes on with what it does. Only numbers, so a test plays it with no renderer; scenes/stones.ts moves the picture.
  */
 import { type Action, type Bundle } from '@game/kernel';
+import { BESIDE_LAG } from './prop-depth';
 
 /** From the ground to the hand, ms: long enough to be seen leaving, over before the next step ends (a walked tile takes longer). */
 export const TAKE_MS = 140;
@@ -12,6 +13,17 @@ export const TAKE_HAND = 0.44;
 export const handOver = (at: { over: number; tall: number }): number => at.over - at.tall * (1 - TAKE_HAND);
 /** How far the way rises over the straight line between the two, world px. */
 export const TAKE_RISE = 4;
+/** Her chin, as a share of her height over the soles: what passes before her stays under it. */
+export const CHIN = 0.68;
+/** How far the chin is over the point she stands on the map by (`handOver`). */
+export const chinOver = (at: { over: number; tall: number }): number => at.over - at.tall * (1 - CHIN);
+
+/**
+ * Whether a thing that lay on the row `ground` passes before the body whose soles are on the row `soles`: only one that lay south of her does. One from beside her or from the north goes
+ * behind her and is gone there, as the row it lay on says. Told once, as it leaves the ground.
+ */
+export const passesBefore = (ground: number, soles: number): boolean => ground > soles + BESIDE_LAG;
+
 /** The share of the flight from which the thing goes into the hand and is seen no more. */
 const INTO_HAND = 0.75;
 

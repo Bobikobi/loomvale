@@ -280,7 +280,7 @@ describe('a burning torch taken up in passing', () => {
     const stick = layer.pictureOf(torch.id)!;
     const to = { x: 100, y: 200, depth: 200 };
     let done = 0;
-    const flight = stones.take(stick, to, 9, 0, { torch: true, done: () => { done++; } });
+    const flight = stones.take(stick, to, { hand: 9, chin: 20 }, 0, { torch: true, done: () => { done++; } });
     layer.take(torch.id);
     for (const now of [0, 70, 139, 200, 400]) {
       stones.frame(now);

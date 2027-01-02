@@ -13,14 +13,14 @@ import type { CastLayer } from '../cast-layer';
 import { kitRest } from '../cast';
 import { baseOf, kitImage } from '../kitart';
 import { type AirTorch, LYING_TURN, torchImage } from './lying-torches';
-import { TAKE_MS, TAKE_RISE, takeAlpha, takeRise, takeShare } from '../take-flight';
+import { passesBefore, TAKE_MS, TAKE_RISE, takeAlpha, takeRise, takeShare } from '../take-flight';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
 
 /** The ink of every shadow in the world (the cast layer's own). */
 const INK = 0x1b1a2e;
 const FLIGHT_SHADOW_DOWN = 1;
-/** a thing taken passes before the body that takes it, on the body's own place in the depth order */
-const TAKEN_OVER = 0.02;
+/** a thing taken passes just before or just behind the body that takes it (take-flight.ts passesBefore), on the body's own place in the depth order */
+const TAKEN_BY = 0.02;
 const MIDDLE = [0.5, 0.5] as const;
 
 interface Shown {
@@ -49,6 +49,20 @@ interface Flying {
 /** Who takes a thing: her drawn body, read every frame, so the thing comes to the hand of one who walks on. */
 export type Taker = Pick<Phaser.GameObjects.Sprite, 'x' | 'y' | 'depth'>;
 
+/** Where her hand and her chin are over the point she stands by, world px (take-flight.ts). */
+export interface Reach {
+  hand: number;
+  chin: number;
+}
+
+/** A thing on its way to her, for the night's light: it is lit as one thing, by the light on the ground under it (painted-pool.ts AirBody). */
+export interface TakenLit {
+  image: Phaser.GameObjects.Image;
+  ground: number;
+  before: boolean;
+}
+const NONE_TAKEN: readonly TakenLit[] = [];
+
 /** A lying thing on its way to the hand that took it (take-flight.ts). */
 interface Taking {
   image: Phaser.GameObjects.Image;
@@ -56,8 +70,12 @@ interface Taking {
   /** it burns: its flame and light go with it */
   torch: boolean;
   to: Taker;
-  /** the hand's height over the feet, world px */
+  /** the hand's height over the point she stands by, world px */
   reach: number;
+  /** it lay south of her, so it passes before her; else behind her */
+  before: boolean;
+  /** before her, the most its middle may rise over that point, world px: its top stays under her chin */
+  most: number;
   /** the middle of the drawn thing as it lay, and the ground line under it */
   x: number;
   y: number;
@@ -191,18 +209,20 @@ export class StoneLayer {
 
   /**
    * A lying thing goes to the hand of `to` in a short flight. It is drawn from the picture `from` it lay as, at the same size; `kind` draws one
-   * stone out of a heap instead. The caller hides what lay there, and says when the act was taken (`landed`) or refused (`drop`).
+   * stone out of a heap instead; `top` tells how high a picture's drawn part reaches over its origin. The caller hides what lay there, and says when the act was taken (`landed`) or refused (`drop`).
    */
-  take(from: Phaser.GameObjects.Image, to: Taker, reach: number, now: number, what: { kind?: string; item?: string; torch?: boolean; done?: () => void } = {}): { landed(): void; drop(): void } {
+  take(from: Phaser.GameObjects.Image, to: Taker, reach: Reach, now: number, what: { kind?: string; item?: string; torch?: boolean; top?: (img: Phaser.GameObjects.Image) => number; done?: () => void } = {}): { landed(): void; drop(): void } {
     const image = what.kind === undefined ? kitImage(this.scene, 0, 0, skinAt(from.texture.key, from.x, from.y), from.frame.name) : this.throwImage(what.kind);
     if (what.kind === undefined) image.setOrigin(...(what.item === HAND_STONE_KIND ? STONE_CENTRE.small : MIDDLE)).setScale(from.scaleX, from.scaleY).setFlipX(from.flipX);
     else image.setScale(baseOf(image) * SMALL_STONE_SCALE);
     const shadow = this.scene.add.ellipse(0, 0, Math.max(4, Math.min(10, image.displayWidth / 2)), 3, INK, 0.35);
+    const ground = from.y + (1 - from.originY) * from.displayHeight;
+    const before = passesBefore(ground, to.depth);
     const f: Taking = {
-      image, shadow, torch: what.torch === true, to, reach, start: now, landed: false, done: what.done,
+      image, shadow, torch: what.torch === true, to, reach: reach.hand, before, most: before && what.top ? reach.chin - what.top(image) : Infinity, start: now, landed: false, done: what.done,
       x: from.x + (image.originX - from.originX) * from.displayWidth,
       y: from.y + (image.originY - from.originY) * from.displayHeight,
-      ground: from.y + (1 - from.originY) * from.displayHeight,
+      ground,
       turn: from.rotation,
     };
     this.taking.push(f);
@@ -223,6 +243,12 @@ export class StoneLayer {
     return left;
   }
 
+  /** What flies to her now and is no light itself. Asked every frame of a night: with nothing on its way nothing is made. */
+  takenLit(): readonly TakenLit[] {
+    if (!this.taking.some((f) => !f.torch)) return NONE_TAKEN;
+    return this.taking.filter((f) => !f.torch).map((f) => ({ image: f.image, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, before: f.before }));
+  }
+
   /** One frame of a thing on its way to the hand; true once it is there. */
   private moveTaken(f: Taking, now: number): boolean {
     const t = (now - f.start) / TAKE_MS;
@@ -230,8 +256,9 @@ export class StoneLayer {
     const x = f.x + (f.to.x - f.x) * way;
     const ground = f.ground + (f.to.y - f.ground) * way;
     const alpha = f.torch ? 1 : takeAlpha(t);
-    f.image.setPosition(x, f.y + (f.to.y - f.reach - f.y) * way - TAKE_RISE * takeRise(t))
-      .setRotation(f.turn * (1 - way)).setAlpha(alpha).setDepth(Math.max(f.to.depth, f.ground) + TAKEN_OVER);
+    const y = f.y + (f.to.y - f.reach - f.y) * way - TAKE_RISE * takeRise(t);
+    f.image.setPosition(x, Math.max(y, f.to.y - f.most))
+      .setRotation(f.turn * (1 - way)).setAlpha(alpha).setDepth(f.before ? Math.max(f.to.depth, f.ground) + TAKEN_BY : f.to.depth - TAKEN_BY);
     f.shadow.setPosition(x, ground + FLIGHT_SHADOW_DOWN).setAlpha(0.35 * (1 - 0.6 * way) * alpha).setDepth(Math.round(ground) + 1);
     return t >= 1 && (f.landed || !f.torch);
   }

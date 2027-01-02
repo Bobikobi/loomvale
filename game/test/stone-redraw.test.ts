@@ -32,7 +32,8 @@ vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const image = (key: string): Record<string, unknown> => {
     const i: Record<string, unknown> = { alive: true, active: true, alpha: 1, x: 0, y: 0, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, displayWidth: 16, displayHeight: 16, rotation: 0, flipX: false, texture: { key }, frame: { name: 0 } };
-    for (const m of ['setData', 'setLighting', 'setOrigin', 'setDepth', 'setScale', 'setVisible', 'setRotation', 'setFlipX']) i[m] = () => i;
+    for (const m of ['setData', 'setLighting', 'setOrigin', 'setScale', 'setVisible', 'setRotation', 'setFlipX']) i[m] = () => i;
+    i.setDepth = (depth: number) => Object.assign(i, { depth });
     i.setPosition = (x: number, y: number) => Object.assign(i, { x, y });
     i.setAlpha = (alpha: number) => Object.assign(i, { alpha });
     i.destroy = () => { i.alive = false; i.active = false; };
@@ -135,6 +136,28 @@ describe('the stone layer follows an accepted act at once', () => {
     layer.frame(141);
     expect([taking.length, shades.size, image.alive]).toEqual([0, 0, false]);
     expect(layer.inAir(0)).toBe(layer.inAir(1));
+  });
+
+  test('a thing from beside her or from the north goes behind her body and is gone there; only one from south of her passes before it, and stays under her chin', async () => {
+    const spot = stoneSpots(base).find((s) => s.kind === undefined || s.kind === HAND_STONE_KIND)!;
+    for (const [soles, before] of [[24, false], [0, false], [-9, true]] as const) {
+      const { world, layer, near } = scene([spot.x, spot.y]);
+      const stone = layer.pictureAt(`${spot.x},${spot.y}`, HAND_STONE_KIND)!.image;
+      // her soles are on the stone's row, so far south of it (24), on it (0) or north of it (-9); the point she stands by is 5 over them, her chin 13.6 and the stone's drawn part reaches 3 over its middle
+      Object.assign(near, { x: stone.x, y: stone.y + soles - 5, depth: stone.y + soles });
+      Object.assign(world, { drawnTop: () => 3 });
+      const taking = (layer as unknown as { taking: { image: { y: number; depth: number } }[] }).taking;
+      world.liftStone(HAND_STONE_KIND);
+      const { image } = taking[0]!;
+      for (let t = 0; t < TAKE_MS; t += 7) {
+        layer.frame(t);
+        expect(image.depth > near.depth, `soles ${soles} under the stone's row, ${t} ms`).toBe(before);
+        if (before) expect(image.y - 3, `its top under her chin, ${t} ms`).toBeGreaterThanOrEqual(stone.y + soles - 13.6 - 1e-6);
+      }
+      expect(layer.takenLit()).toEqual([{ image, ground: expect.any(Number), before }]);
+      layer.frame(TAKE_MS + 1);
+      expect(layer.takenLit()).toBe(layer.takenLit());
+    }
   });
 
   test('a stone keeps the painted land\'s picture on its way to the hand, and the gain\'s picture of it comes once it is there', async () => {
