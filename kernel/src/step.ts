@@ -19,6 +19,7 @@
  * luck only tilts it, and a miss keeps something. The value table prices a
  * recipe at perfect execution, and nothing lifts a craft above it (R9).
  */
+import { nodeYield, resourceGrowthMs, TOO_YOUNG } from './resource-growth';
 import type { Bundle, QuestDef, RecipeDef, ResourceDef, RestoreDef, SearchDef, TreasureDef, Verb } from './bundle';
 import { canonical } from './canon';
 import { arrangeEntry, sortGrid, unplacedCount } from './grid';
@@ -127,7 +128,7 @@ export type Action =
   | { t: 'start'; race?: string; starter?: string; name: string; look?: number }
   | { t: 'carve'; name: string }
   /** work one unit of a node (the client asks again when the unit ends, until the player stops); `grade` is a field of format-1 logs, read and set aside */
-  | { t: 'gather'; node: string; grade?: number; at: Tile }
+  | { t: 'gather'; node: string; grade?: number; at: Tile; grow?: true }
   /** dig a spot; `grade` likewise */
   | { t: 'dig'; spot: string; grade?: number; at: Tile }
   /** look inside a searchable (docs/design/SEARCH.md): its contents are drawn once a day and kept */
@@ -530,6 +531,15 @@ function namesNothing(a: Action): boolean {
   return Object.entries(a).some(([field, v]) => field !== 'name' && typeof v === 'string' && v in Object.prototype);
 }
 
+/** Stamp a live gather with the growth rule it played. */
+export function recordAction(bundle: Bundle, action: Action): Action {
+  if (action.t !== 'gather') return action;
+  if (resourceOf(bundle, action.node)?.growth_days !== undefined) return action.grow ? action : { ...action, grow: true };
+  if (action.grow === undefined) return action;
+  const { grow: _, ...gather } = action;
+  return gather;
+}
+
 export function step(bundle: Bundle, state: State, action: Action, tick: number, options: StepOptions = {}): StepResult {
   if (!Number.isSafeInteger(tick) || tick < state.tick) return { ok: false, error: 'Time cannot run backwards.' };
   if (state.content !== bundle.tag) return { ok: false, error: 'This save belongs to different game content.' };
@@ -594,7 +604,7 @@ export function replay(
   const events: GameEvent[] = [];
   for (let i = 0; i < log.length; i++) {
     const entry = log[i]!;
-    const r = step(bundle, state, entry.a, entry.tick, { ...options, inactiveMs: entry.inactiveMs });
+    const r = step(bundle, state, entry.a, entry.tick, { ...options, inactiveMs: entry.inactiveMs, replay: true });
     if (!r.ok) return { state, events, error: r.error, at: i };
     state = r.state;
     events.push(...r.events);
@@ -668,7 +678,7 @@ function act(ctx: Ctx, a: Action): void {
   if (ctx.s.player.fight != null && (a.t === 'craft' || a.t === 'kindle' || a.t === 'lay' || a.t === 'light' || a.t === 'restore')) refuse('Not during a fight.');
   switch (a.t) {
     case 'gather':
-      return gather(ctx, a.node, a.at);
+      return gather(ctx, a.node, a.at, !ctx.replay || a.grow === true);
     case 'dig':
       // a logged dig from format 1 may name a spot by its old source id
       return dig(ctx, ctx.b.instances[a.spot] ? a.spot : legacyNodeId(a.spot), a.at);
@@ -865,7 +875,7 @@ function doorAt(ctx: Ctx, npcId: string, door: readonly [number, number], at: Ti
   return { x, y, w: 1, h: 1 };
 }
 
-function gather(ctx: Ctx, nodeId: string, at: Tile): void {
+function gather(ctx: Ctx, nodeId: string, at: Tile, useGrowth: boolean): void {
   const { b, s } = ctx;
   // a placed node, or one a reaction makes appear beside it (docs/design/REACTIONS.md)
   const inst = placedAt(b, nodeId);
@@ -879,7 +889,9 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   // the waits on its respawn are read before the gather changes the node
   const wait = waitPermille(b, s, nodeId, ctx.tick);
   const node = s.nodes[nodeId] ?? { readyAt: 0, draws: 0 };
-  if (ctx.tick < node.readyAt) refuse('It has not grown back yet.');
+  const growing = useGrowth && r.growth_days !== undefined && (!node.taken || node.harvestYield !== undefined);
+  const stock = growing ? nodeYield(r, node, ctx.tick) : ctx.tick >= node.readyAt ? r.yield : 0;
+  if (stock === 0) refuse(growing && node.regrowFrom !== undefined ? TOO_YOUNG : 'It has not grown back yet.');
   if (r.hours && !inHours(hourOf(b, ctx.tick), r.hours)) {
     refuse(`It can only be gathered between ${r.hours[0]}:00 and ${r.hours[1]}:00.`);
   }
@@ -891,20 +903,28 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   if (placeRoom(b, s, r.output) < 1) refuseRoom(ctx, [r.output]);
   if (weightRoom(b, s, r.output) < 1) refuse(TOO_HEAVY);
 
-  // the node's whole time, split into one share per unit: worked to the end it costs what it always did (D2)
+  // the node's whole time, split into one share per unit of a full one: worked to the end it costs what it always did (D2), and a young tree's few logs cost only their own
   const total = gatherMs(b, s, r, tool ?? helper);
   const done = node.taken ?? 0;
   const ms = unitShare(total, r.yield, done);
   take(ctx, r.output, 1);
   if (r.find) sideFind(ctx, nodeId, node, r.find);
-  const last = done + 1 >= r.yield;
+  const last = done + 1 >= stock;
   if (last) {
     // the node is worked out: the tool wears once for the whole node, and the respawn starts
     if (tool) wearTool(ctx, tool);
     if (helper) wearTool(ctx, helper);
-    node.readyAt = ctx.tick + ms + mulDiv(r.respawn_ms, wait, 1000);
+    const from = ctx.tick + ms;
+    const span = growing ? resourceGrowthMs(b.params, r) : r.respawn_ms;
+    node.readyAt = from + mulDiv(span, wait, 1000);
+    if (growing) node.regrowFrom = from;
+    else delete node.regrowFrom;
     delete node.taken;
-  } else node.taken = done + 1;
+    delete node.harvestYield;
+  } else {
+    node.taken = done + 1;
+    if (growing) node.harvestYield = stock;
+  }
   s.nodes[nodeId] = node;
   busy(ctx, 'gather', ms, tool ?? helper);
   gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));

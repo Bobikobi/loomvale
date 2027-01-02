@@ -39,6 +39,7 @@ import {
   placedAt,
   questSatisfied,
   questShut,
+  recordAction,
   replay,
   seaNow,
   serialize,
@@ -196,7 +197,7 @@ export function play(bundle: Bundle, seed: number, steps: number, options: PlayO
     if (a.t !== 'move') full = false;
     out.accepted += 1;
     note(checkAccepted(bundle, before, text, a, r.state, r.events, tick));
-    out.log.push({ a, tick, ...(inactiveMs ? { inactiveMs } : {}) });
+    out.log.push({ a: recordAction(bundle, a), tick, ...(inactiveMs ? { inactiveMs } : {}) });
     out.state = r.state;
     last = now;
     return true;

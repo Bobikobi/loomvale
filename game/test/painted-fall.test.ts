@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { newState } from '@game/kernel';
+import { layoutInstances, newState } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
 import { COVER, coverMasks, type CoverMasks } from '../src/painted-cover';
-import { fallenCover, joinShapes, joinTrees, parseTrees, restampBox, rowsOverCut, tileKey, type Shape } from '../src/painted-fall';
+import { fallenCover, growthShape, joinShapes, joinTrees, parseTrees, restampBox, rowsOverCut, tileKey, type Shape } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
 import { questTargets } from '../src/targets';
 
@@ -36,8 +36,20 @@ const picture = (W: number, H: number, shapes: readonly Shape[]): Uint8Array => 
 
 describe('which piece is which tree', () => {
   test('every node of the painted oaks has one line, and every line is a node', () => {
-    expect(nodes).toHaveLength(10);
+    expect(nodes).toHaveLength(12);
     expect(file.trees.map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
+  });
+
+  test('adding the valley trees preserves the placement of every earlier node', () => {
+    const added = (id: string) => id.startsWith('core/painted-valley-');
+    const resources = Object.fromEntries(Object.entries(bundle.resources).filter(([id]) => !added(id)));
+    const slots = new Set(Object.values(bundle.resources).filter((r) => added(r.id)).map((r) => r.place.slot));
+    expect(bundle.map.slots.slice(-slots.size).map((slot) => slot.id).sort()).toEqual([...slots].sort());
+    const map = { ...bundle.map, slots: bundle.map.slots.filter((slot) => !slots.has(slot.id)) };
+    const before = layoutInstances(map, resources, bundle.treasures);
+    const after = Object.fromEntries(Object.entries(bundle.instances).filter(([, inst]) => !added(inst.source)));
+    expect(after).toEqual(before);
+    expect(Object.keys(newState(bundle, 1).nodes)).toEqual([]);
   });
 
   test("each piece holds the trunk: its foot stands on the node tile or beside it", () => {
@@ -84,6 +96,15 @@ describe('which piece is which tree', () => {
     expect(joinTrees({ ...one, trees: [{ x: 16, y: 17, piece: rock }] }, pieces, [p, o]).size).toBe(0);
     expect(joinTrees(undefined, pieces, [o]).size).toBe(0);
   });
+
+  test('a pine uses the same join and needs all its pieces', () => {
+    const pine = { i: 1, kind: 'pine', x0: 12, y0: 16, w: 8, h: 36, fx: 18, fy: 50 };
+    const tip = { ...pine, i: 2, kind: 'brush', y0: 10, h: 6, fy: 15 };
+    const pieces = { format: 1 as const, scene: 'valley-v1', pieces: { '1': '123456789abc', '2': 'abcdef123456' } };
+    const trees = { ...file, trees: [{ x: 4, y: 9, piece: pieces.pieces['1'], parts: [pieces.pieces['2']] }] };
+    expect(joinTrees(trees, pieces, [pine, tip]).get('4,9')?.parts).toEqual([pine, tip]);
+    expect(joinTrees(trees, pieces, [pine]).has('4,9')).toBe(false);
+  });
 });
 
 describe('the lamps mask over a tree', () => {
@@ -117,6 +138,16 @@ describe('the lamps mask over a tree', () => {
     expect(restampBox(mask, W, H, edge, [edge])).toEqual({ x0: 0, y0: 0, x1: 30, y1: 32 });
   });
 
+  test('the mask follows the named size about the foot and keeps the adjoining crown', () => {
+    const trunk = { ...tree, i: 0, kind: 'oak', fx: 85, fy: 99 };
+    const oak = { trunk, parts: [trunk], box: tree };
+    const mask = picture(W, H, [tree, beside]);
+    const small = growthShape(tree, oak, 0.6);
+    expect([small.w, small.h, small.y0 + small.h]).toEqual([30, 36, 100]);
+    restampBox(mask, W, H, tree, [small, beside]);
+    expect(mask).toEqual(picture(W, H, [small, beside]));
+  });
+
 });
 
 describe('the forest floor under a tree that fell', () => {
@@ -126,6 +157,16 @@ describe('the forest floor under a tree that fell', () => {
   const whole = coverMasks(picture(W, H, wood), W, H, COVER);
   const without = (gone: readonly number[]): CoverMasks => coverMasks(picture(W, H, wood.filter((_, k) => !gone.includes(k))), W, H, COVER);
   const patched = (gone: readonly number[]): CoverMasks => run(fallenCover(whole, W, H, gone.map((k) => wood[k]!), wood.filter((_, k) => !gone.includes(k))));
+
+  test('a growing crown replaces its old shade and leaves the shade of overlapping crowns intact', () => {
+    const [first, ...neighbours] = wood as [Shape, ...Shape[]];
+    const trunk = { ...first, i: 0, kind: 'oak', fx: 245, fy: 269 };
+    const small = growthShape(first, { trunk, parts: [trunk], box: first }, 0.65);
+    const got = run(fallenCover(whole, W, H, [first], neighbours, [small]));
+    const wanted = coverMasks(picture(W, H, [small, ...neighbours]), W, H, COVER);
+    expect(Buffer.compare(got.wood, wanted.wood)).toBe(0);
+    expect(Buffer.compare(got.ray, wanted.ray)).toBe(0);
+  });
 
   test.each([[[1]], [[0, 1]], [[3]], [[0, 3, 5]]])('the box alone gives what the whole land would: trees %j', (gone) => {
     const got = patched(gone);
@@ -164,8 +205,8 @@ describe('the forest floor under a tree that fell', () => {
 describe('the node', () => {
   const r = bundle.resources['core/painted-oaks']!;
 
-  test('it is an oak that is back after one game day, and its stump keeps its full colour and stands up', () => {
-    expect(r).toMatchObject({ painted: true, solid: false, output: 'core/log', yield: 3, tool: 'axe', respawn_ms: bundle.params.day_length_ms });
+  test('the middle oak grows for five days, and a legacy stump still stands at full colour', () => {
+    expect(r).toMatchObject({ painted: true, solid: false, output: 'core/log', yield: 3, tool: 'axe', growth_days: 5, respawn_ms: bundle.params.day_length_ms });
     expect(nodeLook(r, r.respawn_ms)).toEqual({ sprite: r.sprite_empty, alpha: 1, flat: false });
   });
 
@@ -179,10 +220,14 @@ describe('the node', () => {
       const kind = bundle.resources[i.source]!;
       expect(kind.active_ms, i.source).toBe(kind.yield * 1000);
       expect(kind.respawn_ms, i.source).toBe(bundle.params.day_length_ms);
-      expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(w * h < 5000 ? 1 : w * h < 10000 ? 3 : 5);
+      const size = i.source.startsWith('core/painted-valley-')
+        ? (h < 75 ? 1 : h < 115 ? 3 : 5)
+        : (w * h < 5000 ? 1 : w * h < 10000 ? 3 : 5);
+      expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(size);
+      expect(kind.growth_days, i.source).toBe(size + 2);
       return kind.yield;
     });
-    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([1, 8, 1]);
+    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([2, 9, 1]);
   });
 
   test("the kit gives it no foot of its own while the painting draws it, and a tree's and a stump's foot where the painting has no piece for it", () => {
@@ -201,7 +246,7 @@ describe('the node', () => {
   test('a mark for logs points at an oak of the map while one stands, though a tree of the painting is nearer', () => {
     const id = 'test/bring';
     const base = Object.values(bundle.quests)[0]!;
-    const b = { ...bundle, quests: { ...bundle.quests, [id]: { ...base, id, giver: undefined, steps: [{ kind: 'bring', item: 'core/log', qty: 1 }] } } } as unknown as typeof bundle;
+    const b = { ...bundle, sprites: { ...bundle.sprites }, quests: { ...bundle.quests, [id]: { ...base, id, giver: undefined, steps: [{ kind: 'bring', item: 'core/log', qty: 1 }] } } } as unknown as typeof bundle;
     const s = newState(b, 1);
     for (const k of Object.keys(s.player.quests)) s.player.quests[k] = 'done';
     s.player.quests[id] = 'active';
@@ -210,11 +255,34 @@ describe('the node', () => {
     const got = questTargets(b, s, 0);
     expect(got.length).toBeGreaterThan(0);
     for (const t of got) expect(own.has(tileKey(t.x, t.y))).toBe(false);
+    const { x, y, h } = got[0]!;
+    const source = Object.values(b.instances).find((i) => i.x === x && i.y === y && b.resources[i.source]?.output === 'core/log')!.source;
+    const ref = b.resources[source]!.sprite;
+    const art = b.sprites[ref]!;
+    b.sprites[ref] = { ...art, h: art.h + art.density };
+    expect(questTargets(b, s, 0)[0]).toEqual({ x, y, h: h + 1 });
     // with every other source gone the painting's trees are named
     for (const [n, i] of Object.entries(b.instances)) if (!b.resources[i.source]?.painted && b.resources[i.source]?.output === 'core/log') s.nodes[n] = { readyAt: 1e9, draws: 0 };
     const then = questTargets(b, s, 0);
     expect(then.length).toBeGreaterThan(0);
     for (const t of then) expect(own.has(tileKey(t.x, t.y))).toBe(true);
+    const added = new Set(nodes.filter(([, i]) => i.source.startsWith('core/painted-valley-')).map(([, i]) => tileKey(i.x, i.y)));
+    for (const t of then) expect(added.has(tileKey(t.x, t.y))).toBe(false);
+    for (const [id, i] of nodes) if (!added.has(tileKey(i.x, i.y))) s.nodes[id] = { readyAt: 1e9, draws: 0 };
+    expect(questTargets(b, s, 0).map((t) => tileKey(t.x, t.y)).sort()).toEqual([...added].sort());
+    const [youngId, young] = nodes.find(([, i]) => i.source === 'core/painted-oaks')!;
+    s.nodes[youngId] = { readyAt: 1000, regrowFrom: 0, draws: 0 };
+    expect(questTargets(b, s, 599).map((t) => tileKey(t.x, t.y)).sort()).toEqual([...added].sort());
+    expect(questTargets(b, s, 600).map((t) => tileKey(t.x, t.y))).toEqual([tileKey(young.x, young.y)]);
+  });
+});
+
+test('a scaled mask keeps samples on its first row and column at a rounded edge', () => {
+  const shape = { x0: 20, y0: 20, w: 5, h: 5, alpha: new Uint8Array(25).fill(255) };
+  const trunk = { ...shape, i: 0, kind: 'oak', fx: 50, fy: 49 };
+  const tree = { trunk, parts: [trunk], box: shape };
+  expect(growthShape(shape, tree, 0.35)).toEqual({
+    x0: 39, y0: 39, w: 2, h: 2, alpha: new Uint8Array(4).fill(255),
   });
 });
 

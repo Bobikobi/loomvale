@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, type WildAnimal, type WildSense, type WildWorld, RAIN_SPREAD_MS, SHELTER_RAIN, newState, step, tagAt, walkableFor, wildKindOf, wildNoise, wildShown, wildStep, wildWorld } from '../src';
+import { type Bundle, type State, type WildAnimal, type WildSense, type WildWorld, RAIN_SPREAD_MS, SHELTER_RAIN, newState, step, tagAt, walkableFor, wildKindOf, wildNoise, wildShown, wildStep, wildTreeSeats, wildWorld } from '../src';
 import { settle, think } from '../src/wild/brain';
 import { d2 } from '../src/wild/senses';
 import { airWay } from '../src/wild/shelter';
@@ -229,6 +229,25 @@ function treesOf(a: WildAnimal, crowns?: number[]): number {
 }
 
 describe('the valley in the rain', () => {
+  test('a tree can shelter a ground animal before it can hold a bird, and a felled roost is vacated', () => {
+    const w = wildWorld(b);
+    const deer = w.animals.find((a) => sheltersOf(a) === 'under')!;
+    const bird = w.animals.find((a) => sheltersOf(a) === 'up')!;
+    const seat = 5 * b.map.width + 7;
+    deer.c.cover = [7, 5];
+    bird.c.cover = [7, 5];
+    bird.c.state = 'ROOST';
+    bird.c.under = true;
+    bird.stepped = true;
+    wildTreeSeats(b, w, [seat], [seat]);
+    expect(wildShown(bird)).toBe(false);
+    wildTreeSeats(b, w, [seat], []);
+    expect(deer.c.cover).toEqual([7, 5]);
+    expect(bird.c.cover).toBeUndefined();
+    expect(wildShown(bird)).toBe(true);
+    wildTreeSeats(b, w, [], []);
+    expect(deer.c.cover).toBeUndefined();
+  });
   test('deer, hares, crows and sparrows mind it; trout and wolves do not', () => {
     const by = Object.fromEntries(Object.keys(b.map.creatures!.kinds).map((k) => [k, wildKindOf(b, k)?.shelters]));
     expect(by).toMatchObject({ 'core/roe': 'under', 'core/hare': 'under', 'core/crow': 'up', 'core/sparrow': 'up' });

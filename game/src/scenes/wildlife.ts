@@ -6,7 +6,7 @@
  * in the kit later is picked up with no code change. Display only: every rule is the kernel's.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildBlow, wildNoise, wildShown, wildStep, wildThunder, wildWorld } from '@game/kernel';
+import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildBlow, wildNoise, wildShown, wildStep, wildThunder, wildTreeSeats, wildWorld } from '@game/kernel';
 import { NEAREST } from '../audio/nature-schedule';
 import type { HeardAnimal } from '../audio/wild-calls';
 import type { Caster } from '../cast-layer';
@@ -93,12 +93,17 @@ export class WildLife {
     private readonly crowns?: ReadonlyMap<number, Crown>,
     /** the places on the land's roofs a bird sits at, by their tile (painted-wild.ts roofTiles) */
     private readonly roofs?: ReadonlyMap<number, Crown>,
+    private readonly birdCrowns?: ReadonlyMap<number, Crown>,
   ) {
     this.world = this.fresh();
   }
 
   private fresh(): WildWorld {
-    return wildWorld(this.b, this.shut, this.dry?.(), this.crowns && [...this.crowns.keys()], this.roofs && [...this.roofs.keys()]);
+    return wildWorld(this.b, this.shut, this.dry?.(), this.crowns && [...this.crowns.keys()], this.roofs && [...this.roofs.keys()], this.birdCrowns && [...this.birdCrowns.keys()]);
+  }
+
+  refreshTreeShelter(): void {
+    if (this.crowns) wildTreeSeats(this.b, this.world, [...this.crowns.keys()], this.birdCrowns && [...this.birdCrowns.keys()]);
   }
 
   /** A new session or a load: the world starts again at its anchors, which is what a long gap gives anyway. */
@@ -366,7 +371,7 @@ export class WildLife {
       let place = wildFlightPlacement(x, y, height);
       if (d.crown && height > 0) {
         const [cx, cy] = d.crown;
-        const by = wildCrownPlacement(x, place, this.crowns?.get(cy * this.b.map.width + cx) ?? crownOver(d.crown), d.crown, height / d.flight!.height, T);
+        const by = wildCrownPlacement(x, place, (this.birdCrowns ?? this.crowns)?.get(cy * this.b.map.width + cx) ?? crownOver(d.crown), d.crown, height / d.flight!.height, T);
         bodyX += by.x - x;
         place = by;
         // one that came out has left the tree behind

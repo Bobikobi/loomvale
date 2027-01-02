@@ -9,7 +9,7 @@
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import type { IncomingMessage, Server } from 'node:http';
 
-import { BURNING_BRANCH, LEGACY_STARTERS, OPENING_LOG_MAX, flightRule, makeWalkable, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile, widenSeed } from '@game/kernel';
+import { KERNEL_VERSION, BURNING_BRANCH, LEGACY_STARTERS, OPENING_LOG_MAX, flightRule, makeWalkable, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile, widenSeed } from '@game/kernel';
 
 import {
   OPENING_PAY_MAX_MG,
@@ -238,6 +238,24 @@ describe('the opening handover (NEXT 18 d)', () => {
     expectFresh(takeOpening(bundle, { ...upload, state: tampered }, SECRET_SEED, NOW), /does not land on the phone's state/);
   });
 
+  test('a forged opening that leaves the growth stamp out gets no faster tree: the server stamps it, and the account starts fresh', async () => {
+    const { upload } = await captured();
+    const log: OpeningUpload['log'] = upload.log.map(({ a, tick }) => {
+      if (a.t !== 'gather') return { a, tick };
+      const { grow: _, ...unstamped } = a;
+      return { a: unstamped, tick };
+    });
+    expect(log).not.toEqual(upload.log);
+    // the state a forger computes: the kernel reads an unstamped gather of a log as the old rule, where the tree is back sooner
+    let state = newState(bundle, PHONE_SEED);
+    for (const { a, tick } of log) {
+      const result = step(bundle, state, a, tick, { replay: true });
+      if (!result.ok) throw new Error(result.error);
+      state = result.state;
+    }
+    expectFresh(takeOpening(bundle, { ...upload, log, state: serialize(state) }, SECRET_SEED, NOW), /does not land on the phone's state/);
+  });
+
   test('a walk faster than the movement time allows is refused, though the phone accepted it', async () => {
     const { upload } = await captured();
     // two tiles the phone itself walked stand side by side, and the log walks between them every 5 ms: the
@@ -408,10 +426,10 @@ test('a 0.75 opening through town keeps its torch and proves after signup', () =
   expect(handover.record.state.player.torchLit).toBe('core/torch');
   expect(proveAccount(old.bundle, booksAfter(handover)).problems).toEqual([]);
 
-  const current = torchWalk(bundle, PHONE_SEED, '0.76.0');
+  const current = torchWalk(bundle, PHONE_SEED, KERNEL_VERSION);
   const fresh = kept(takeOpening(current.bundle, { ...upload, state: serialize(current.state) }, SECRET_SEED, NOW));
   expect(fresh.record.state.player.torchLit).toBeUndefined();
-  expectFresh(takeOpening(old.bundle, { ...upload, state: serialize({ ...old.state, kernel: '0.76.0' }) }, SECRET_SEED, NOW), /phone's state/);
+  expectFresh(takeOpening(old.bundle, { ...upload, state: serialize({ ...old.state, kernel: KERNEL_VERSION }) }, SECRET_SEED, NOW), /phone's state/);
 
   const forged = structuredClone(old.state);
   forged.player.gold += 1;

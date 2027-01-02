@@ -159,16 +159,19 @@ export function roofTiles(data: unknown, sceneId: string, cell: number, x0: numb
 }
 
 /** The trees of a land's shelter file by their map tile (y * width + x), the scene lying at (x0, y0); none for a land without the file or with another's: its animals live in the rain as on a dry day. */
-export function crownTiles(data: unknown, sceneId: string, cell: number, x0: number, y0: number, width: number): Map<number, Crown> {
+export function crownTiles(data: unknown, sceneId: string, cell: number, x0: number, y0: number, width: number,
+  onSeat?: (piece: string, tile: number) => void): Map<number, Crown> {
   const file = data as Partial<ShelterFile> | undefined;
   const out = new Map<number, Crown>();
   if (file?.format !== 1 || file.scene !== sceneId || !Array.isArray(file.trees)) return out;
   for (const t of file.trees) {
     const [cx, cy] = t.cell;
-    out.set((cy + y0) * width + cx + x0, {
+    const tile = (cy + y0) * width + cx + x0;
+    out.set(tile, {
       x: x0 + t.crown[0] / cell, y: y0 + t.crown[1] / cell, foot: y0 + t.foot / cell,
       lean: [t.stand[0] / cell - cx - 0.5, t.stand[1] / cell - cy - 1],
     });
+    onSeat?.(t.piece, tile);
   }
   return out;
 }
