@@ -49,10 +49,11 @@ import { PaintedThreads, threadSheet } from './painted-threads';
 import { realGrassIn } from './real-grass';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
-import { oakFootOf } from './painted-cuts-core';
+import { oakFootOf, OAK_CUT } from './painted-cuts-core';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import { fallenCover, growthShape, joinShapes, joinTrees, meets as paintedMeets, parseTrees, restampBox, tileKey, treePoint, type Box as PaintedFallBox, type PaintedTree, type Shape } from './painted-fall';
-import { restsFor, shareAfter, swayOf, TREE_BEAT, type TreeSway } from './painted-woods-sway';
+import { sheetKeyOf } from './normal-maps';
+import { followOak, restsFor, SEAT_WAIT_MS, shareAfter, swayOf, TREE_BEAT, type Stood, type TreeSway } from './painted-woods-sway';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { app } from './app';
@@ -812,6 +813,8 @@ interface ClumpPiece {
   /** a crown's bare share when the caller knows it, and the widest and tallest it may be when not the painting's own */
   hold?: number;
   to?: number;
+  /** the sprite draws its picture mirrored */
+  flip?: boolean;
   colour: () => Uint8ClampedArray;
   normal: () => Uint8ClampedArray;
 }
@@ -4692,28 +4695,60 @@ export class PaintedMount {
       }
       return true;
     }
-    if (this.treeJob && RICH.motion) {
-      if (this.treeJob.next().done) this.treeJob = undefined;
+    if (this.swayJob && RICH.motion) {
+      if (this.swayJob.next().done) this.swayJob = undefined;
       return true;
     }
     return false;
   }
 
-  /** the new trees of the woods, which sway, by their sprite, and the job that makes their meshes once: one tree a slice, after the units' own wind (stepUnitWind) */
+  /** the new trees, which sway, by their sprite (the woods' own and the map's oaks), and the job that makes their meshes once: one tree a slice, after the units' own wind (stepUnitWind) */
   private readonly treeSways = new Map<Phaser.GameObjects.Sprite, TreeSway>();
-  private treeJob?: Generator<void, void, void> = this.layTrees();
+  private swayJob?: Generator<void, void, void> = this.laySways();
 
-  private *layTrees(): Generator<void, void, void> {
-    const trees = this.hold.has('noclumps') || this.hold.has('notreesway') || !(this.world.renderer as { gl?: unknown }).gl ? [] : (this.woods?.swayers() ?? []);
+  private *laySways(): Generator<void, void, void> {
+    if (this.hold.has('noclumps') || this.hold.has('notreesway') || !(this.world.renderer as { gl?: unknown }).gl) return;
+    yield* this.layWoodSways();
+    yield* this.layOakSways();
+  }
+
+  private *layWoodSways(): Generator<void, void, void> {
+    const trees = this.woods?.swayers() ?? [];
     if (!trees.length) return;
     const there = (): boolean => this.world.textures.exists(WOODS_KEY);
     const laid = yield* this.layClumps('painted:clumpmesh@woods', trees.map(({ t, spr, colour, normal }, k) => ({ i: TREE_BEAT + k, w: t.w, h: t.h, spr, colour, normal, ...swayOf(t) })), there, there);
-    for (const { of, bush, hold, mesh } of laid) {
-      const { t, spr } = trees[of]!;
-      const lean = hold === undefined ? CLUMP_LEAN : CROWN.lean;
-      const box = leanBoxOf(spr.x + ((0.5 - spr.originX) * t.w) / ART, spr.y, t.w, t.h, Math.ceil(lean), ART);
-      this.treeSways.set(spr, { i: TREE_BEAT + of, spr, mesh, box, foot: [t.x, t.y], n: bush.masks.length, lean, share: 0, rest: false, on: spr.visible });
+    for (const l of laid) this.addSway(l, TREE_BEAT + l.of, trees[l.of]!.spr, [trees[l.of]!.t.x, trees[l.of]!.t.y]);
+  }
+
+  /** The map's oaks, which one can fell: each one's mesh is cut from the picture it wears full grown, its foot tinted by the ground. One that is a stump or growing now gets none until the land is made again. */
+  private *layOakSways(): Generator<void, void, void> {
+    // the ground's tint of a foot comes from the worker some time after the land stands; a foot with none to take is waited for no longer than this
+    const from = performance.now();
+    const grown = [...(this.world.fellTrees ?? [])].filter((s) => s.visible && sheetKeyOf(s.texture.key).endsWith(OAK_CUT));
+    const untinted = (s: Phaser.GameObjects.Sprite): boolean => this.seatWaiting.has(s) || (this.spriteHasSeat(s) && unseatedKey(s.texture.key) === s.texture.key);
+    while (performance.now() - from < SEAT_WAIT_MS && grown.some(untinted)) yield;
+    const textures = this.world.textures;
+    const oaks = grown.flatMap((spr) => {
+      const key = spr.texture.key;
+      const cut = sheetKeyOf(key);
+      const way = this.cuts?.swayAt(cut);
+      if (!spr.active || !cut.endsWith(OAK_CUT) || spr.angle !== 0 || !way) return [];
+      const { width: w, height: h } = spr.frame;
+      return [{ key, spr, w, h, flip: spr.flipX, colour: () => readPixels(textures, key, 0, 0, w, h), normal: way.normal, ...swayOf(way) }];
+    });
+    if (!oaks.length) return;
+    const first = TREE_BEAT + (this.woods?.sprites.length ?? 0);
+    const laid = yield* this.layClumps('painted:clumpmesh@oaks', oaks.map((o, k) => ({ ...o, i: first + k })), () => true, () => oaks.every((o) => textures.exists(o.key)));
+    for (const l of laid) {
+      const { spr, key, flip } = oaks[l.of]!;
+      this.addSway(l, first + l.of, spr, [(spr.x - this.x0 * T) * ART, (spr.y - this.y0 * T) * ART], { key, x: spr.x, scaleX: spr.scaleX, flipX: flip, alpha: Number.NaN, depth: Number.NaN });
     }
+  }
+
+  private addSway({ bush, hold, mesh }: ClumpLaid, i: number, spr: Phaser.GameObjects.Sprite, foot: readonly [number, number], stood?: Stood): void {
+    const lean = hold === undefined ? CLUMP_LEAN : CROWN.lean;
+    const box = leanBoxOf(spr.x + ((0.5 - spr.originX) * bush.w) / ART, spr.y, bush.w, bush.h, Math.ceil(lean), ART);
+    this.treeSways.set(spr, { i, spr, mesh, box, foot, n: bush.masks.length, lean, share: 0, rest: false, on: spr.visible, stood });
   }
 
   /**
@@ -4723,21 +4758,27 @@ export class PaintedMount {
   private stepTrees(dt: number, held: boolean): void {
     const view = this.world.cameras.main.worldView;
     const still = !RICH.motion;
+    const cut = this.world.felling?.();
+    const struck = cut === undefined ? undefined : this.world.nodes?.get(cut);
     for (const q of this.treeSways.values()) {
+      if (q.stood && !followOak(q)) continue;
       const near = !still && inReach(q.box, view);
       q.mesh.setReach(near);
       if (still || held || !near) {
-        q.share = q.rest || still || !near ? 0 : q.share;
+        if (still || !near || q.rest) q.share = 0;
         continue;
       }
       if (q.mesh.see) continue;
-      q.share = shareAfter(q.share, q.rest, dt);
+      // an oak the axe is at goes to rest before the first blow lands
+      q.share = shareAfter(q.share, q.rest || q.spr === struck, dt);
       const ks = this.clumpLeans;
       const qs = this.clumpRipples;
       ks.length = qs.length = q.n;
+      // a mirrored drawing's mesh is mirrored whole, so its lean is turned to go with the wind
+      const side = q.stood?.flipX ? -1 : 1;
       for (let j = 0; j < q.n; j++) {
-        ks[j] = q.share === 0 ? 0 : q.share * clumpLeanNow(q.i, j, q.foot[0], q.foot[1], this.windTime, this.wind, q.lean);
-        qs[j] = q.share === 0 ? 0 : q.share * clumpRippleNow(q.i, j, this.windTime);
+        ks[j] = q.share === 0 ? 0 : side * q.share * clumpLeanNow(q.i, j, q.foot[0], q.foot[1], this.windTime, this.wind, q.lean);
+        qs[j] = q.share === 0 ? 0 : side * q.share * clumpRippleNow(q.i, j, this.windTime);
       }
       q.mesh.lean(ks, qs);
     }
@@ -4872,6 +4913,8 @@ export class PaintedMount {
     tex.setDataSource(canvasOf(outN));
     const w = this.world;
     const cam = w.cameras.main;
+    // the meshes go in beside their sprites, which the off-view list learns only when it is made again
+    this.offview?.invalidate();
     return cuts.map(({ of, bush, hold }, b) => {
       const { spr } = pieces[of]!;
       const g = meshGeometry(bush, at[b]!, wide, high, hold);
@@ -4879,7 +4922,7 @@ export class PaintedMount {
       const mesh = new Phaser.GameObjects.Mesh2D(w, spr.x + ((0.5 - spr.originX) * bush.w) / ART, spr.y + ((1 - spr.originY) * bush.h) / ART, key, g.vertices, [], false);
       mesh.indicesOrdered = g.indices;
       mesh.useOrderedIndices = true;
-      mesh.setScale(1 / ART).setLighting(true);
+      mesh.setScale((pieces[of]!.flip ? -1 : 1) / ART, 1 / ART).setLighting(true);
       w.add.existing(mesh);
       // the mesh takes the sprite's place in the display list, so a depth tie against a piece beside it breaks as it did
       w.children.moveTo(mesh, w.children.getIndex(spr));
@@ -8145,7 +8188,7 @@ export class PaintedMount {
       const u = stream.unitAt([sx, sy]);
       return !!u && stream.isLit(u);
     }, this.cleared);
-    for (const q of this.treeSways.values()) if (q.on !== q.spr.visible) q.mesh.setVisible((q.on = q.spr.visible));
+    for (const q of this.treeSways.values()) if (!q.stood && q.on !== q.spr.visible) q.mesh.setVisible((q.on = q.spr.visible));
   }
 
   /** A piece's depth, and its mesh's (a bush sinks under her and comes back: the sprite and the mesh sort the same). */
@@ -8215,7 +8258,7 @@ export class PaintedMount {
     const sprites = this.sprites;
     if (!this.seeThrough) {
       for (const s of [...this.seeMasks.keys()]) this.dropSeeMask(s);
-      for (const q of this.treeSways.values()) q.rest = false;
+      for (const q of this.treeSways?.values() ?? []) q.rest = false;
       for (const { o } of this.stand?.shown() ?? []) this.stand!.see(o.i, false);
       this.standSee.clear();
       return;
@@ -8316,7 +8359,12 @@ export class PaintedMount {
       }
       const want = this.hidden.now && pointsUnder(s, pts, box, p.depth, this.readMask) >= SEE_THROUGH.cover ? 1 : 0;
       if (!m) {
-        if (want === 0) continue;
+        const tree = this.treeSways?.get(s);
+        if (want === 0) {
+          if (tree) tree.rest = false;
+          continue;
+        }
+        if (!restsFor(tree)) continue;
         m = this.addSeeMask(s, 'leaves');
         if (!m) continue;
         this.seeTreeSize.set(s, size);

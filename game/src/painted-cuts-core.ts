@@ -29,6 +29,8 @@ export interface CutPiece {
   at?: [number, number][];
   /** it has a crown of leaves, so the ground under it takes a crown's shade */
   crown?: true;
+  /** how it sways where its picture does not say (painted-woods-sway.ts): a number is the share of its height that stands, its bare trunk */
+  sway?: 'bush' | number;
 }
 
 /** Measured trunk center from the plate foot, then root reach to either side, in art pixels. */

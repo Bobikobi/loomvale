@@ -166,6 +166,17 @@ export class PaintedCuts {
     return CUT_KEY.test(key) && this.load.data.pieces[parseInt(key.slice(3), 10)]?.crown === true;
   }
 
+  /** How a cut's tree sways where its picture does not say (painted-woods-sway.ts), and the pixels of its relief in the cut's own frame; undefined for a key that is no cut and a land without relief. */
+  swayAt(key: string): { sway?: 'bush' | number; normal: () => Uint8ClampedArray } | undefined {
+    const p = CUT_KEY.test(key) ? this.load.data.pieces[parseInt(key.slice(3), 10)] : undefined;
+    const sheet = this.load.normal;
+    if (!p || !sheet) return undefined;
+    return { sway: p.sway, normal: () => {
+      const c = this.framed(p, sheet, true);
+      return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    } };
+  }
+
   /** A placed kit piece takes the painting's drawing; false when the land has none of it. */
   dress(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
     const nk = this.skin(o.texture.key, o.x, o.y);
@@ -178,29 +189,35 @@ export class PaintedCuts {
     return true;
   }
 
+  /** A cut in its own frame, from the land's sheet or from its relief (`flat`: a map's empty px face the viewer, tools/src/kit/normals.ts). */
+  private framed(p: CutsData['pieces'][number], sheet: HTMLCanvasElement, flat: boolean): HTMLCanvasElement {
+    const f = this.frameOf(p);
+    const c = document.createElement('canvas');
+    c.width = f.w;
+    c.height = f.h;
+    const ctx = c.getContext('2d')!;
+    if (flat) {
+      ctx.fillStyle = 'rgb(128,128,255)';
+      ctx.fillRect(0, 0, f.w, f.h);
+    }
+    ctx.drawImage(sheet, p.sx, p.sy, p.w, p.h, f.x, 0, p.w, p.h);
+    return c;
+  }
+
+  private frameOf(p: CutsData['pieces'][number]): ReturnType<typeof cutFrame> {
+    return cutFrame(p, this.load.data.kinds[p.kind]!.pad, oakCutFoot(this.load.data, p)?.[0]);
+  }
+
   private make(nk: string, i: number): boolean {
     const p = this.load.data.pieces[i]!;
-    const f = cutFrame(p, this.load.data.kinds[p.kind]!.pad, oakCutFoot(this.load.data, p)?.[0]);
-    const of = (sheet: HTMLCanvasElement, flat: boolean): HTMLCanvasElement => {
-      const c = document.createElement('canvas');
-      c.width = f.w;
-      c.height = f.h;
-      const ctx = c.getContext('2d')!;
-      if (flat) {
-        // a map's empty px face the viewer (tools/src/kit/normals.ts)
-        ctx.fillStyle = 'rgb(128,128,255)';
-        ctx.fillRect(0, 0, f.w, f.h);
-      }
-      ctx.drawImage(sheet, p.sx, p.sy, p.w, p.h, f.x, 0, p.w, p.h);
-      return c;
-    };
+    const f = this.frameOf(p);
     // filter 1 is Phaser's NEAREST; the class is imported for its types only
-    this.textures.addCanvas(nk, of(this.load.sheet, false))?.setFilter(1);
+    this.textures.addCanvas(nk, this.framed(p, this.load.sheet, false))?.setFilter(1);
     const sprites = this.bundle.sprites as Record<string, Bundle['sprites'][string]>;
     // what lies flat takes the ground's light: with a map of its own the night pool would light it as a standing piece, and a lamp would throw its shadow
     const normal = LIES_FLAT.has(variantBase(p.kind.slice(p.kind.indexOf('/') + 1))) ? undefined : this.load.normal;
     sprites[nk] = { url: '', w: f.w, h: f.h, frames: 1, density: CUT_DENSITY, ...(normal ? { normal: true as const } : {}) };
-    if (normal) offerMap(nk, () => of(normal, true));
+    if (normal) offerMap(nk, () => this.framed(p, normal, true));
     return this.textures.exists(nk);
   }
 }

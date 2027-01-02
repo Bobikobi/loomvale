@@ -13,9 +13,30 @@ export const TREE_TO = 140;
 /** the trees' own beats start here, clear of the painting's pieces, which go by their number */
 export const TREE_BEAT = 10_000;
 
+/** how long the oaks' meshes wait for the ground's tint on their feet, ms */
+export const SEAT_WAIT_MS = 10_000;
+
+/** How an oak one can fell stands full grown, as its mesh was cut: its picture, where it stands, its size and which way it faces. */
+export interface Stood {
+  key: string;
+  x: number;
+  scaleX: number;
+  flipX: boolean;
+  /** the alpha and the row last given to the mesh */
+  alpha: number;
+  depth: number;
+}
+
+type OakSprite = { visible: boolean; active: boolean; alpha: number; depth: number; x: number; scaleX: number; flipX: boolean; angle: number; texture: { key: string } };
+
+/** Whether the sprite stands as it did when its mesh was cut: not struck, shaken, falling, a stump, or growing. */
+export function standsAs(s: OakSprite, at: Stood): boolean {
+  return s.active && s.texture.key === at.key && s.angle === 0 && s.x === at.x && s.scaleX === at.scaleX && s.flipX === at.flipX;
+}
+
 export interface TreeSway {
   i: number;
-  spr: { visible: boolean };
+  spr: OakSprite;
   mesh: BushMesh;
   box: LeanBox;
   /** the foot, scene px: the gust is read there */
@@ -28,6 +49,29 @@ export interface TreeSway {
   rest: boolean;
   /** whether the sprite was visible when last told to the mesh */
   on: boolean;
+  /** an oak one can fell: how it stood when its mesh was cut */
+  stood?: Stood;
+}
+
+/**
+ * An oak's mesh goes with its sprite, which the world changes as the tree is worked: drawn only while the sprite stands as it was cut, at its alpha and its row. Any other way it stands, the sprite is
+ * what shows, and the mesh comes back from rest. False while the mesh is not to be drawn.
+ */
+export function followOak(q: Pick<TreeSway, 'spr' | 'mesh' | 'stood' | 'share' | 'on'>): boolean {
+  const { spr, mesh } = q;
+  const on = spr.active && spr.visible && standsAs(spr, q.stood!);
+  if (on !== q.on) mesh.setVisible((q.on = on));
+  if (!on) {
+    q.share = 0;
+    // off the camera's reach, so the sprite is let go and drawn
+    mesh.setReach(false);
+    return false;
+  }
+  const at = q.stood!;
+  if (at.alpha !== spr.alpha) mesh.setAlpha((at.alpha = spr.alpha));
+  // a depth set sorts the whole list again, so only when it changed
+  if (at.depth !== spr.depth) mesh.setDepth((at.depth = spr.depth));
+  return true;
 }
 
 /** The share a tree shows after `dt` ms more. */
