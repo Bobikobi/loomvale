@@ -169,10 +169,10 @@ describe('which drawing a thing wears', () => {
     }
   });
 
-  test('the nine oak drawings keep apart from each other and their sources', () => {
+  test('the ten oak drawings keep apart from each other and their sources', () => {
     const drawings = oakDrawings(data, placed, X0, Y0, 64);
     const oaks = placed.filter((s) => s.kind === OAK_CUT).map((s) => ({ ...s, ...oakDrawingAt(drawings, s.x, s.y)! }));
-    expect(new Set(oaks.map((s) => s.cut)).size).toBe(9);
+    expect(new Set(oaks.map((s) => s.cut)).size).toBe(10);
     for (const [i, a] of oaks.entries()) {
       const distance2 = (b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
       expect(cutSources(data.pieces[a.cut]!, X0, Y0, 64).every((b) => distance2(b) > (a.flip ? 4 : TWIN_TILES2))).toBe(true);
