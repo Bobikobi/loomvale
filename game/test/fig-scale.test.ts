@@ -4,11 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  const base: Record<string | symbol, unknown> = { BlendModes: { NORMAL: 0 } };
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (base[k] ?? t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub({ BlendModes: { NORMAL: 0 } }));
 
 const OWN = 'kit:chars/human_down';
 const CLIP = 'kit:chars/human_idle_front';

@@ -21,16 +21,7 @@ import { WorldScene } from '../src/scenes/world';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
 import { paintedOakAt } from './helpers/painted-oaks';
 
-vi.mock('phaser', () => {
-  const stub: unknown = new Proxy(class {}, {
-    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
-    apply: () => stub,
-  });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
-    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
-    has: () => true,
-  });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const PAINTED = join(dirname(fileURLToPath(import.meta.url)), '..', 'painted');
 const read = <T>(...path: string[]): T => JSON.parse(readFileSync(join(PAINTED, ...path), 'utf8')) as T;

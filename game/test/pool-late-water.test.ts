@@ -8,10 +8,7 @@ import { PaintedPool } from '../src/painted-pool';
 import { type Standing, WATER } from '../src/standing';
 import { reachOf } from '../src/water-rects';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 /** The land, art px: a lake over its left half, a stone standing in it, dry ground on the right. */
 const [W, H] = [1600, 640];

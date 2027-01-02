@@ -7,10 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PaintedMount } from '../src/painted';
 
 // painted.ts extends Phaser classes at load; none of them runs here
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 function mount(cast: unknown, baseMode: boolean): { player: { lighting: boolean }; lightKit: ReturnType<typeof vi.fn>; applyLight: ReturnType<typeof vi.fn>; self: unknown } {
   const player = { lighting: false, setLighting(on: boolean) { this.lighting = on; return this; } };

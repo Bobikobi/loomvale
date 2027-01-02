@@ -4,16 +4,7 @@ import { SMOKE_PUFFS } from '../src/hookbridge';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
 
-vi.mock('phaser', () => {
-  const stub: unknown = new Proxy(class {}, {
-    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
-    apply: () => stub,
-  });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
-    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
-    has: () => true,
-  });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 afterEach(() => {
   delete app.painted;

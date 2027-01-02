@@ -25,16 +25,17 @@ import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, BODY_BOX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, SOLE_DRAWN, type Disc, type Open, Walker, boxFree, canEnter, nearestClearTile, trunkDiscsOf } from '../src/walking';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
+import { blocks as whole, valleyScene } from './helpers/valley-files';
+
 const HERE = dirname(fileURLToPath(import.meta.url));
-const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
-const whole = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 /** the hand-drawn lines; the water's edge is made by a tool and has its own test (painted-shore.test.ts) */
 const pools = whole.lines.filter((l) => l.kind === 'water').map((l) => l.pts as [number, number][]);
 const blocks: BlocksFile = { ...whole, lines: whole.lines.filter((l) => l.kind !== 'water' && l.kind !== "picture's edge") };
-const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
 // the painting's end is the scene's own, as the shut tiles round it are: these tests ask what a line does to the ground inside it
 const pictureEnd = blockFeet({ ...whole, lines: whole.lines.filter((l) => l.kind === "picture's edge") });
-scene.feet.push(...pictureEnd);
+const rawScene = valleyScene();
+const scene = { ...rawScene, feet: [...rawScene.feet, ...pictureEnd] };
+const bundle = loadBundle();
 const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: MapShape }).map;
 interface Box { x: number; y: number; w: number; h: number }
 interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: { spots: { x: number; y: number; kind: string }[] }; spawn: { x: number; y: number }; slots: (Box & { id: string })[] }
@@ -550,7 +551,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     };
     // before: the ground the map's own open tiles lead to. A tile named in body-ground.json holds ground behind its wall too, which nobody walked on and its line is there to shut (27.12)
     // and the map's heights count: the terraces are come to by a jump alone, so their drawn rim shuts no way of a walk
-    const goes = stepRuleFor(loadBundle());
+    const goes = stepRuleFor(bundle);
     const before = flood(without, (x, y, from) => walkableCell(scene.cells[y - OY]?.[x - O]) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || goes(from[0], from[1], x, y)));
     const after = flood(withLines);
     expect(before.size).toBeGreaterThan(5000);
@@ -871,7 +872,6 @@ describe('what the walk tests left unjudged', () => {
   });
 
   test('no node to gather stands in a closed ring, laid or made to appear', () => {
-    const bundle = loadBundle();
     const rings = blocks.lines.filter((l) => l.closed);
     const shut: string[] = [];
     for (const [id, n] of [...Object.entries(bundle.instances), ...appearSlots(bundle)]) {
@@ -884,7 +884,6 @@ describe('what the walk tests left unjudged', () => {
 
 describe('the rubble before the broken arch goes when the arch way opens', () => {
   const ARCH = 'core/arch-way';
-  const bundle = loadBundle();
   const walkable = makeWalkable(bundle, true);
   /** The game's own rule for a tile (walking.ts canEnter), with these places restored. */
   const enter = (restored: string[]): Open => {

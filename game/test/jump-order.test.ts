@@ -4,10 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { FEET_TIE } from '../src/prop-depth';
 import { WorldScene } from '../src/scenes/world';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 /** her drawn soles under the sprite's ground point, world units: 44 art px under the body */
 vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), feetBelow: () => 3 }));
 

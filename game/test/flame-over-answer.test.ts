@@ -7,10 +7,7 @@ import { sendNext } from '../src/halo-away';
 
 afterEach(() => vi.unstubAllGlobals());
 
-vi.mock('phaser', () => {
-  const stub: unknown = new Proxy(class {}, { get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub, apply: () => stub });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 // The night copy of the camp fire's loop is cut by the covers once and kept (flame-over.ts). A fire's answer (a flare, a lean, a breath) is a scale and a
 // turn about the foot: it must reach the drawn copy and cost no new cut and no new upload.

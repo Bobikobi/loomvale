@@ -20,10 +20,7 @@ vi.mock('../src/kitart', async (original) => ({
   standingRows: () => ({ top: 0, bottom: 7, h: 8 }),
 }));
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const T = 16;
 const FLAT = 2;

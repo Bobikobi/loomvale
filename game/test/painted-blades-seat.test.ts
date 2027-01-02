@@ -4,10 +4,7 @@ import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 import { PaintedBlades } from '../src/painted-blades';
 
-vi.mock('phaser', () => {
-  const stub: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : stub), apply: () => stub });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? stub)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 test('a stump takes its cached contact shade on the turn frame and bakes a missing shade after the pause', () => {
   const ref = 'core/base-kit:props/tree_oak';

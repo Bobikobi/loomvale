@@ -7,11 +7,7 @@ import { OccIndex } from '../src/painted-occlude';
 import { SignBoards } from '../src/sign-boards';
 import { WorldScene } from '../src/scenes/world';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  const base: Record<string | symbol, unknown> = { BlendModes: { NORMAL: 0 } };
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (base[k] ?? t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub({ BlendModes: { NORMAL: 0 } }));
 
 const sprite = (key: string) => ({ texture: { key }, frame: { cutWidth: 16, cutHeight: 20 }, x: 320, y: 25, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, displayWidth: 16, displayHeight: 20, depth: 25, flipX: false, visible: true });
 

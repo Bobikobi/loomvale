@@ -1,8 +1,4 @@
 /** The painted valley as her body meets it, with its lines, its trunks and the ground her body walks on, and the jumps the scene plans there (world.ts `landingGround`, `flight`). */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { type Bundle, type Tile, flightRule, jumpRule, makeWalkable, newState, step } from '@game/kernel';
 
 import { loadBundle } from '../../../tools/test/helpers/world';
@@ -13,10 +9,11 @@ import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs, stan
 import { LIGHT_STEP_MS } from '../../src/route-run';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, type Open, Walker, boxFree, canEnter, trunkDiscsOf } from '../../src/walking';
 
-const GAME = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const read = <T>(...path: string[]): T => JSON.parse(readFileSync(join(GAME, ...path), 'utf8')) as T;
-const scene = read<{ feet: [number, number, number][] }>('public', 'painted', 'valley-v1', 'scene.json');
-export const valleyBlocks = read<BlocksFile>('painted', 'valley-v1.blocks.json');
+import { blocks as valleyBlocks, valleyScene } from './valley-files';
+
+const scene = valleyScene();
+
+export { valleyBlocks };
 
 export const valley: Bundle = loadBundle();
 const started = step(valley, newState(valley, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);

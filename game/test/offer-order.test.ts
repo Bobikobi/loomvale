@@ -11,10 +11,7 @@ import type { GameSession } from '../src/session-surface';
 import { ART_PX } from '../src/walking';
 import { forgetLocks, nodeLock } from '../src/text';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const b = loadBundle();
 const glade = b.map.slots.find((slot) => slot.id === 'core/west-glade')!;

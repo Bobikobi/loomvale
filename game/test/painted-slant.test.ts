@@ -3,9 +3,6 @@
  * directions, 4 px apart across its whole breadth, on the real land. A stop is a fault when the held direction leans 30 degrees or more off the straight way into the thing and nothing else
  * holds her: no shut tile and no other foot within 6 px beside her (10 px for the picture's end), and no second side of the same thing (the inside of a bend, where a body rests).
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { makeWalkable } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -15,15 +12,15 @@ import { ART_PX, type Disc, FOOT_DRAWN, type Open, SOLE_DRAWN, Walker, boxFree, 
 import bodyGround from '../src/body-ground.json';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
+import { blocks, painted, valleyScene } from './helpers/valley-files';
+
 /** the world row the scene's first row lies on, px */
 const TOP = (1 + PAINTED_TOP_ROWS) * ART_PX;
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(HERE, '..', ...p), 'utf8')) as T;
-const scene = read<{ feet: [number, number, number][] }>('public', 'painted', 'valley-v1', 'scene.json');
-const woods = read<{ trees: { x: number; y: number; r: number }[] }>('painted', 'valley-v1.woods.json').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
-const blocks = read<BlocksFile>('painted', 'valley-v1.blocks.json');
-const walkable = makeWalkable(loadBundle(), true);
+const scene = valleyScene();
+const woods = painted<{ trees: { x: number; y: number; r: number }[] }>('woods').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
+const bundle = loadBundle();
+const walkable = makeWalkable(bundle, true);
 /** the shut tiles her body walks on all the same: most of what stands in the town is walked up to over them */
 const bodyTiles = new Set([...bodyGround.tiles, ...bodyGround.cut].map(String));
 const open: Open = (x, y) => walkable(x, y, { restored: ['core/old-bridge'], camp: [] }) || bodyTiles.has(`${x},${y}`);
@@ -111,7 +108,7 @@ test.each(THINGS)('%s: met at a slant she slides past it', (id) => {
 
 /** The fall before the broken arch as it can be taken from the south, a part at a time, with the tiles of the arch way open. */
 const FALL = ['ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-arch-fall-north'];
-const way = loadBundle().map.slots.find((sl) => sl.id === 'core/arch-way')!;
+const way = bundle.map.slots.find((sl) => sl.id === 'core/arch-way')!;
 const wayOpen: Open = (x, y, from) => open(x, y, from) || (x >= way.x && x < way.x + way.w && y >= way.y && y < way.y + way.h);
 test.each<[number, string]>([[0, 'all three stand'], [1, 'the east part is gone'], [2, 'the east and the west part are gone']])('the fall with %i parts taken: %s, and she slides past the nearest', (gone, _what) => {
   const lines = blocks.lines.filter((l) => !FALL.slice(0, gone).includes(l.id));

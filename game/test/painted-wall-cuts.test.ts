@@ -5,10 +5,7 @@ import { PaintedMount } from '../src/painted';
 import { layerKey } from '../src/painted-stream';
 
 // painted.ts extends Phaser classes at load; none of them runs here
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const raw = JSON.parse(readFileSync(new URL('../painted/valley-v1.walls.json', import.meta.url), 'utf8')) as { rects: number[][] };
 const walled = { ux: 0, uy: 0, x: 0, y: 0, w: 1280, h: 896 };
