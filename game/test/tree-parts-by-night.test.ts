@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { PaintedMount } from '../src/painted';
 import { joinTrees, parseTrees } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
-import { type LightRows, lightRows, parseStands } from '../src/painted-stand';
+import { type LightRows, lightRows, parseStands, PLANT_PARTS } from '../src/painted-stand';
 import { type CasterLight, type CasterRaster, lightBody, oneLevel, pieceLevel, rasterCaster, type ReadyLight, readyLights } from '../src/pool-casters';
 
 vi.mock('phaser', () => {
@@ -97,5 +97,42 @@ describe('a tree of several pieces under a torch', () => {
     const built = (i: number): boolean => mount.pieceIsBuilt(objects.findIndex((o) => o.i === i));
     expect([133, 227, 240, 245, 288].map(built)).toEqual([false, false, false, false, false]);
     expect(built(2)).toBe(true);
+  });
+});
+
+describe('a part of a plant no file joins to it', () => {
+  const at = (i: number): number => objects.findIndex((o) => o.i === i);
+  const numberOf = (id: string): number => Number(Object.keys(ids.pieces).find((i) => ids.pieces[i] === id));
+
+  test('each is a piece of this land the cut gave a built kind, in no other list, and its tree is a plant', () => {
+    const joined = new Set(trees.flatMap((t) => t.parts.map((o) => o.i)));
+    for (const [id, from] of Object.entries(PLANT_PARTS)) {
+      const o = objects[at(numberOf(id))]!;
+      expect(['rock', 'snag', 'terrace'], id).toContain(o.kind);
+      expect(joined.has(o.i), id).toBe(false);
+      if (from) expect(objects[at(numberOf(from))]!.kind, id).toBe('oak');
+    }
+  });
+
+  test('the patches on the trunk at tile 15,17 and its crown take the light of their oak, a plant on one foot row', () => {
+    expect(feet(231)).toEqual([713]);
+    expect([218, 216, 229, 233].map(feet)).toEqual([[713], [713], [713], [713]]);
+    for (const torch of [{ x: 860, y: 730 }, { x: 980, y: 760 }]) {
+      const [patch, trunk] = [lit(229, torch, 918, 702), lit(231, torch, 918, 702)];
+      expect(trunk.level).toBeGreaterThan(0);
+      expect(patch.level).toBeCloseTo(trunk.level, 5);
+      expect(patch.mean).toBeCloseTo(trunk.mean, 5);
+    }
+  });
+
+  test('so do the others, each from the foot of the piece it was cut from', () => {
+    for (const [part, from] of [[215, 232], [79, 106], [581, 576], [577, 576], [358, 354]] as const) expect(feet(part), String(part)).toEqual(feet(from));
+    // a root two rows from its tree's foot, a bush beside an oak and the leaves over a ruin stand where they stood
+    expect([feet(23), feet(620), feet(401).length]).toEqual([[92], [1783], 3]);
+    for (const id of Object.keys(PLANT_PARTS)) expect(mount.pieceIsBuilt(at(numberOf(id))), id).toBe(false);
+  });
+
+  test('a real stump, a stone with leaves on it and a log stay built', () => {
+    for (const i of [499, 622, 627, 143]) expect(mount.pieceIsBuilt(at(i)), String(i)).toBe(true);
   });
 });

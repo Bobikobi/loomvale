@@ -196,6 +196,28 @@ export function treePart(o: { y0: number; w: number; h: number; fy: number }, tr
   return Math.abs(trunk.fy - o.fy) > SAME_FACE ? cutCrown(o, trunk) : undefined;
 }
 
+/**
+ * Parts of a tree or a bush that the painting's cut named as stone, wall or dead wood, each with the piece it was cut from: by night a part is the plant, lit as one and from that piece's foot row
+ * (`treePart`). null: a plant too, but it stands on a row of its own (620 is a bush beside an oak, 401 the leaves over a ruin).
+ * The night's light only. The trees file joins parts too, but a tree it names can be felled, and these trees share a piece with a neighbour. So whoever wants a part lit right, and no more, names it
+ * here. Found by going over every piece that is built by its kind, and named by looking: a real stump or stone is never here, nor a picture that holds stone and leaves together.
+ */
+export const PLANT_PARTS: Readonly<Record<string, string | null>> = {
+  // the oak of trunk 231 (tile 15,17): crown 218, leaves 216, the middle of its trunk 229, its roots 233
+  '3570431a75db': '5a6c9c90588f',
+  f8a3b537ecc4: '5a6c9c90588f',
+  a418d0312e7c: '5a6c9c90588f',
+  '58de7ab551ac': '5a6c9c90588f',
+  e10ce596eb80: '1d9d9fb87013', // 215, the right half of oak 232's crown
+  '2886d7a62e64': '2e2893bf5429', // 79, the top of oak 106
+  '9b90a41b193f': '9c781f78fb1b', // 23, a root of oak 26
+  d40dde5fe23b: '08900a96be67', // 581, the foot of fir 576
+  edbce22a526a: '08900a96be67', // 577, its low branch
+  '30dfe5be2c76': 'de60230f8403', // 358, the lower half of a bush in piece 354
+  af6a9f77d0ff: null, // 620
+  aa4924da2c16: null, // 401
+};
+
 /** The reading the night's light takes for piece `id`: none for a piece the file does not name, or one of LIT_FROM_FOOT. */
 export function litStand(stands: Stands | undefined, id: string | undefined): PieceStand | undefined {
   return id === undefined || LIT_FROM_FOOT.has(id) ? undefined : stands?.pieces[id];
