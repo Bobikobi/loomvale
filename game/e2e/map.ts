@@ -76,7 +76,7 @@ async function openMap(page: Page): Promise<void> {
 async function openMinimap(page: Page): Promise<void> {
   await page.eval(`window.__game.ui.closeAll()`);
   if (await page.eval<boolean>(`!document.querySelector('.hud-map').hidden`)) throw new Error('the pocket chart is already open');
-  await tap(page, '.hud-map-anchor .btn', 'Map');
+  await tap(page, '.hud-map-button', 'Map');
   await page.waitFor(`!!document.querySelector('.hud-map:not([hidden]) svg')`, 'the pocket chart from Map');
 }
 
@@ -144,7 +144,7 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
   await openMinimap(page);
   const note = await text(page, '.hud-map-note');
   if (/stall/i.test(note)) throw new Error(`the pocket chart speaks of a stall before the corner is found: "${note}"`);
-  await tap(page, '.hud-map-anchor .btn', 'Map');
+  await tap(page, '.hud-map-button', 'Map');
   await page.waitFor(`document.querySelector('.hud-map').hidden`, 'the pocket chart to close from Map');
   log('Map opens and closes the pocket chart');
 

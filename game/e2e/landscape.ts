@@ -58,7 +58,7 @@ const LAYOUT = `(() => {
     .map((b) => ({ name: b.className.replace(' down', ''), ...box(b) }));
   let band = 0;
   const hud = [];
-  for (const el of document.querySelectorAll('.top > .hud, .top > .tracker, .hud .btn, .hud .chip, .hud .meter')) { const r = el.getBoundingClientRect(); if (r.height > 0 && !el.matches('.top > .hud')) hud.push({ name: el.className, ...box(el) }); if (r.height > 0 && el.matches('.top > .hud, .top > .tracker')) band = Math.max(band, r.bottom); }
+  for (const el of document.querySelectorAll('.top > .hud, .top > .tracker, .hud .btn, .hud .chip, .hud .meter, .bar .bar-places')) { const r = el.getBoundingClientRect(); if (r.height > 0 && !el.matches('.top > .hud')) hud.push({ name: el.className, ...box(el) }); if (r.height > 0 && el.matches('.top > .hud, .top > .tracker')) band = Math.max(band, r.bottom); }
   let smallest = 99, where = '';
   for (const el of document.querySelectorAll('.top *, .touch *')) {
     if (!el.getBoundingClientRect().width || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;

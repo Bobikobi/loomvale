@@ -12,7 +12,7 @@
  * No Phaser: the scene feeds a frame and draws the events it gets back.
  */
 import {
-  type Bundle, type FightInput, type FightWorld, type FightWorldEvent, type PublicState, type Tile,
+  type Bundle, type FightInput, type FightPlayer, type FightWorld, type FightWorldEvent, type PublicState, type Tile,
   BURNING_BRANCH, fightCreature, fightPlayer, fightTick, hazardsOf, heldTorch, isNight, predatorAt, windowOpen,
 } from '@game/kernel';
 
@@ -74,6 +74,12 @@ export class FightOn {
   /** The kernel's fight world, read only: the tests read the wolf's health and the local player's from it. */
   get held(): Readonly<FightWorld> | undefined {
     return this.world;
+  }
+
+  /** The local player's own body while she fights, for the bar's breath. */
+  get fighter(): Readonly<FightPlayer> | undefined {
+    const me = this.world?.players[FIGHT_PLAYER];
+    return me?.state.player.fight ? me : undefined;
   }
 
   /** The wolf the button can reach on the tile ahead, using the same reading for the prompt and the press. */

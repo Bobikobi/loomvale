@@ -37,7 +37,7 @@ const FORMS = [
 
 /** The HUD's pieces, the boxes they take, and what their words read on. */
 const MEASURE = `(() => {
-  const PIECES = '.hud .meter, .hud .chip, .hud .btn, .tracker, .toast, .hud-map';
+  const PIECES = '.hud .meter, .hud .chip, .hud .btn, .tracker, .toast, .hud-map, .bar .meter, .bar-gold, .bar-place, .bar-win';
   const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const box = (el) => { const r = el.getBoundingClientRect(); return { x: +r.left.toFixed(2), y: +r.top.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) }; };
   const name = (el) => el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).join('.') : '');
@@ -75,7 +75,7 @@ const MEASURE = `(() => {
     while (right < innerWidth && hits(right + 1, cy)) right++;
     return { tapW: right - left + 1, tapH: bottom - top + 1 };
   };
-  const taps = [...document.querySelectorAll('.hud button, .tracker, .hud-map')].filter(shown).map((el) => ({ name: name(el), text: el.textContent.trim().slice(0, 20), ...box(el), ...reach(el) }));
+  const taps = [...document.querySelectorAll('.hud button, .tracker, .hud-map, .bar button')].filter(shown).map((el) => ({ name: name(el), text: el.textContent.trim().slice(0, 20), ...box(el), ...reach(el) }));
   let band = 0, bandTop = 1e9;
   for (const el of document.querySelectorAll('.top > .hud, .top > .tracker')) if (shown(el)) { const r = el.getBoundingClientRect(); band = Math.max(band, r.bottom); bandTop = Math.min(bandTop, r.top); }
   const hud = document.querySelector('.top > .hud').getBoundingClientRect();

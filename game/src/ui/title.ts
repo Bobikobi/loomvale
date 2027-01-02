@@ -305,7 +305,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
         // a signed-in account starts on the server, so the account keeps it; the demo starts in this browser
         let session: GameSession;
         if (remote) {
-          const answer = await remote.act({ t: 'start', race: picked, name: '', look });
+          const answer = await remote.act({ t: 'start', race: picked, name: '', look, places: true });
           if (!answer.ok) {
             error.textContent = answer.error;
             starting = false;
@@ -315,7 +315,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
         } else {
           Session.erase();
           const fresh = Session.fresh(b, debugSeed());
-          const answer = fresh.act({ t: 'start', race: picked, name: '', look });
+          const answer = fresh.act({ t: 'start', race: picked, name: '', look, places: true });
           if (!answer.ok) {
             error.textContent = answer.error;
             starting = false;

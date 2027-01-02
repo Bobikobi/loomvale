@@ -75,6 +75,8 @@ const ANSWERS: Record<Action['t'], Answer> = {
   // the thing moves in the bag's grid
   arrange: drawn('ui/bagwin.ts', "t: 'arrange'"),
   sort: drawn('ui/bagwin.ts', "t: 'sort'"),
+  // the thing stands in its place on the bar
+  quick: drawn('ui/bar.ts', "t: 'quick'"),
   pickup: gain,
   takepack: line(() => ({ e: 'unpack', pack: 1, items: [{ item: 'core/log', qty: 1 }] })),
   takepackitem: line(() => ({ e: 'unpack', pack: 1, index: 0, items: [{ item: 'core/log', qty: 1 }] })),

@@ -83,6 +83,7 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick, runni
   p.rep = keepKeys(p.rep, bundle.npcs);
   p.xp = keepKeys(p.xp, bundle.professions);
   p.journal = p.journal.filter((id) => id in bundle.items);
+  if (p.quick) p.quick = { at: p.quick.at.map((id) => (id !== null && id in bundle.items ? id : null)), had: p.quick.had.filter((id) => id in bundle.items) };
   p.recipes = p.recipes.filter((id) => id in bundle.recipes);
   // a recipe everyone starts with that came with this version is known at once
   if (p.race !== '') {
@@ -332,6 +333,7 @@ const PAIRS: { [K in Action['t']]: { [F in PairField<OfKind<Action, K>>]: 'tile'
   drop: { at: 'tile' },
   arrange: { from: 'cell', to: 'cell' },
   sort: {},
+  quick: {},
   pickup: { at: 'tile' },
   takepack: { at: 'tile' },
   takepackitem: { at: 'tile' },

@@ -14,7 +14,7 @@ import { tagAt, worldAt } from './world';
 export const BURNT_PLACES_KERNEL = '0.75.0';
 export const TOWN_TORCH_KERNEL = '0.76.0';
 export const TORCH_HOOP_KERNEL = '0.79.0';
-export const KERNEL_VERSION = '0.79.0';
+export const KERNEL_VERSION = '0.80.0';
 export const BURNING_BRANCH = 'core/burning-branch';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
@@ -436,6 +436,17 @@ export interface Player {
   breath?: { left: number; at: number };
   /** the loose stones this player has moved (kernel 0.35, DECISIONS.md 2026-11-22); absent until the first stone is lifted, and every field of an old state reads as none */
   stones?: StoneState;
+  /** the quick places (kernel 0.80, decisions/2027-01-02-the-bar-on-the-bottom-edge.md); absent in an older save until the player fills one by hand */
+  quick?: QuickPlaces;
+}
+
+/** How many quick places there are. */
+export const QUICK_PLACES = 8;
+export interface QuickPlaces {
+  /** QUICK_PLACES entries, each an item id or null: an id and never a count, and no id twice */
+  at: (string | null)[];
+  /** every id that was ever in a place: picked up again it takes no place by itself */
+  had: string[];
 }
 
 /**
