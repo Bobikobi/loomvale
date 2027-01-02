@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +8,7 @@ import { FLAME_COLOURS, FlameOutline, flameWood, LIVE_FLAME } from '../src/flame
 import { easeStrength, fireStrength } from '../src/fire-strength';
 import { FIRE_SPARK_KEY, FIRE_SPARK_TINTS, FireSparks, newSparkPlace, sparkLanding, sparkPlace, type SparkFire } from '../src/fire-sparks';
 import { AIR_PREFIX } from '../src/idle-air';
+import { HEARTH_FIELD, HearthFlame } from '../src/room-flames';
 import { flameStills, sheetWood } from './helpers/flame-sheet';
 
 const def = EFFECTS.campfire;
@@ -491,4 +493,43 @@ it('times two thousand draws of the open flame', () => {
     outline.draw(i * 74, air, wood, i);
   }
   console.info({ draws: 2000, totalMs: performance.now() - start });
+});
+
+it('keeps every camp fire pixel across changes of wind, rain, fuel and wood', () => {
+  const flame = new FlameOutline(seed);
+  const hash = createHash('sha256');
+  for (let i = 0; i < 90; i++) {
+    flame.draw(i * 79, { wind: i < 20 ? 0 : i < 55 ? 2.5 : -1.4, rain: i / 90, flare: i % 7 / 12,
+      strength: 0.45 + i / 110, burnt: i / 100, heat: (i % 11) / 10, wild: 1 }, wood, i % 12);
+    hash.update(flame.bytes);
+  }
+  expect(hash.digest('hex')).toBe('3ca5647f29c22febfa10800be974080213ddbaff0abc3c2d8a2ee78485d132b4');
+});
+
+it('moves the hearth tips through at least nine columns and four rows without a round', () => {
+  const hearth = new HearthFlame();
+  const x: number[] = [], y: number[] = [], frames: string[] = [];
+  let split = 0;
+  for (let ms = 0; ms < 60_000; ms += 100) {
+    expect(hearth.step(ms, true, true)).toBe(true);
+    x.push(hearth.outline.seenX);
+    y.push(hearth.outline.seenTall);
+    const { bytes } = hearth.outline;
+    frames.push(Buffer.from(bytes).toString('base64'));
+    const { width } = HEARTH_FIELD;
+    for (let row = 0; row < 12; row++) {
+      let tongues = 0;
+      for (let col = 0; col < width; col++) {
+        const at = 4 * (row * width + col) + 3;
+        if (bytes[at] && (col === 0 || !bytes[at - 4])) tongues++;
+      }
+      if (tongues < 2) continue;
+      split++;
+      break;
+    }
+  }
+  expect(Math.max(...x) - Math.min(...x)).toBeGreaterThanOrEqual(9);
+  expect(Math.max(...y) - Math.min(...y)).toBeGreaterThanOrEqual(4);
+  expect(split).toBeGreaterThan(300);
+  expect(new Set(frames).size).toBe(600);
 });

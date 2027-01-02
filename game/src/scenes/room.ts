@@ -16,10 +16,10 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall } from '../room-native';
-import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowPool } from '../room-shade';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, glowUnder, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowPool } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { RoomAir } from '../room-air';
-import { HouseRoom, type RoomSheet, houseGlows, houseHazes, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
+import { HouseRoom, type RoomSheet, houseFlameGlows, houseHazes, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
 import { strikeGain, strikeOf, STRIKE_TEXEL } from '../room-strike';
 import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
 import { type Outside, paneInk, windowLook } from '../room-window';
@@ -204,6 +204,7 @@ export class RoomScene extends Phaser.Scene {
   private lamp: Phaser.GameObjects.Sprite | undefined;
   /** the glows of all the room's flames, one picture over the shade (room-shade.ts) */
   private glow: Phaser.GameObjects.Image | undefined;
+  private readonly candleGlows: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
   /** the most of `glow` at full night */
   private glowMost = GLOW_GAIN;
   /** the lights and the glow a person's skin is held under white in (room-skin.ts); none: the room has no glow */
@@ -267,6 +268,7 @@ export class RoomScene extends Phaser.Scene {
     this.strikeKeys = undefined;
     this.flash = 0;
     this.glow = this.shade = undefined;
+    this.candleGlows.length = 0;
     this.glowMost = GLOW_GAIN;
     this.burns = undefined;
     this.lamp = undefined;
@@ -536,6 +538,7 @@ export class RoomScene extends Phaser.Scene {
     this.grid = { cols: map.cols, rows: map.rows, cell: CELL, door: map.door };
     this.body = new Walker(CELL * (ART_PX / T));
     const room = new HouseRoom(this, data, Phaser.BlendModes.ADD, this.world.roomPoints(map.outside.piece, data.window.panes));
+    room.prepareFlames();
     for (const k of houseBlocked(map)) this.solid.add(k);
     // what the character's content gives (room-home.ts) is offered by the house's own pieces
     const given = [...homeFaces(this.b, this.npcId).values()];
@@ -551,11 +554,12 @@ export class RoomScene extends Phaser.Scene {
     if (RICH.light) {
       const box = pictureBox(data);
       // the picture's size is no whole number of units: the shade is a whole canvas laid to the picture's edge and no further
-      const glows = houseGlows(data);
+      const groups = houseFlameGlows(data);
+      const glows = groups.flat();
       const floor = { x: 0, y: map.wall * CELL, w: map.cols * CELL, h: (map.rows - map.wall) * CELL };
       this.roomDay = RoomDay.make(this, map.sheet, box, floor, at, glows);
       room.hourlyLight = !!this.roomDay;
-      this.darken(map.sheet, lights, glows, { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) }, at);
+      this.darken(map.sheet, lights, glows, { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) }, at, groups.slice(1 + Number(!!data.lantern)));
       this.shade?.setDisplaySize(box.w, box.h);
       this.strike?.setDisplaySize(box.w, box.h);
       // where the glows could not be made the night has no light to hang a haze in
@@ -609,7 +613,7 @@ export class RoomScene extends Phaser.Scene {
    * The night of a room, the same for all of them: one shade over the room and its outer wall, open around each of its lights, and over it one picture of its flames' glows. Both are made as the room
    * opens and are unseen until dusk (`daylight`); a cellar keeps its shade. A room with a window at `pane` gets the light a strike throws in by it, made here too and unseen until one (`setFlash`).
    */
-  private darken(look: string, lights: readonly RoomLight[], glows: readonly RoomGlow[], box: RoomBox = NIGHT, pane?: { x: number; y: number }): void {
+  private darken(look: string, lights: readonly RoomLight[], glows: readonly RoomGlow[], box: RoomBox = NIGHT, pane?: { x: number; y: number }, candles: readonly RoomGlow[][] = []): void {
     const key = roomShade(this, `room-shade:${look}`, lights, box);
     if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     const gain = gainBlend(this);
@@ -625,11 +629,28 @@ export class RoomScene extends Phaser.Scene {
       this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }, { x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }] };
     }
     if (!glows.length) return;
-    const part = glowBox(glows, box);
-    const soft = roomGlowPicture(this, `room-glow:${look}`, glows, part);
+    const fixed = candles.length ? glows.slice(0, glows.length - candles.flat().length) : glows;
+    const part = glowBox(fixed, box);
+    const soft = roomGlowPicture(this, `room-glow:${look}`, fixed, part);
     if (!soft) return;
     this.glowMost = gain === undefined ? GLOW_ADDED : GLOW_GAIN;
-    this.glow = this.add.image(part.x, part.y, soft).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setVisible(false);
+    const blend = gain ?? Phaser.BlendModes.ADD;
+    this.glow = this.add.image(part.x, part.y, soft).setOrigin(0).setBlendMode(blend).setDepth(GLOW_DEPTH).setVisible(false);
+    for (let i = 0, before = fixed; i < candles.length; i++) {
+      const own = candles[i]!;
+      const through = [...before, ...own];
+      const area = glowBox(own, box);
+      // Bake only the part this candle adds above the fixed lights so the resting glows keep their original strengths.
+      const key = roomGainPicture(this, `room-glow:${look}:candle${i}`, area, (x, y) => {
+        const base = glowUnder(before, x, y);
+        return glowUnder(through, x, y).map((v, c) => v - base[c]!) as [number, number, number];
+      });
+      if (key) {
+        const image = this.add.image(area.x, area.y, key).setOrigin(0).setBlendMode(blend).setDepth(GLOW_DEPTH).setVisible(false);
+        this.candleGlows[i] = { image, x: area.x, y: area.y };
+      }
+      before = through;
+    }
   }
 
   // ------------------------------------------------------------ the day outside
@@ -661,7 +682,8 @@ export class RoomScene extends Phaser.Scene {
     const lamp = sky?.lamp ?? 0;
     const windowSun = Math.round(sun * 20) / 20;
     if (this.window && Number(this.window.frame.name) !== Number(night > 0.5)) this.window.setFrame(night > 0.5 ? 1 : 0);
-    if (this.roomDay?.step(minuteOfDay(this.b, s.tick), sun, night)) this.air?.daylight(!!this.roomDay.hour.look);
+    const minute = minuteOfDay(this.b, s.tick);
+    if (this.roomDay?.step(minute, sun, night)) this.air?.daylight(!!this.roomDay.hour.look);
     // the night over the room moves by hundredths, so no step shows at dusk; by day it is not drawn at all
     const dark = Math.round((night + (1 - night) * shade) * 100) / 100;
     if (this.shade && (this.shade.visible ? this.shade.alpha : 0) !== dark) {
@@ -670,13 +692,14 @@ export class RoomScene extends Phaser.Scene {
     const lampStrength = Math.max(night, lamp);
     const lit = lampStrength > LAMP_LIT;
     this.lamp?.setFrame(lit ? 1 : 0);
-    if (this.house) {
+    const room = this.house?.room;
+    let flameChanged = false;
+    if (room && this.house) {
       // the weather is read four times a second: nothing outside turns faster, and the reading is not free
       if (!this.seen || time >= this.nextLook) {
         this.nextLook = time + LOOK_MS;
         const now = this.world.outsideNow(s, this.npcId);
         if (this.seen?.minute !== now.minute) this.world.lightHomes(false);
-        const room = this.house.room;
         const shares = room.points.map((p) => this.world.roomPointShare(p.house, now.minute));
         if (!same(now, this.seen) || shares.some((share, i) => share !== this.seenPointShares[i])) {
           this.seen = now;
@@ -685,11 +708,23 @@ export class RoomScene extends Phaser.Scene {
           room.window(windowLook(now, shade), room.points.map((p, i) => paneInk(now, shade, shares[i]!, p.house === undefined)));
         }
       }
-      this.house.room.step(time, lit, RICH.motion);
+      flameChanged = room.step(time, lit, RICH.motion, minute, this.sys.settings.visible);
     }
-    this.air?.step(time, lit ? lampStrength : 0, RICH.motion, this.house?.room.hearthBurning ?? false);
-    const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
-    this.glow?.setVisible(lit).setAlpha(this.glowMost * lampStrength * (0.92 + 0.08 * flicker));
+    this.air?.step(time, lit ? lampStrength : 0, RICH.motion, room?.hearthBurning ?? false,
+      room?.candles, room?.data.fire.live ? room.breath : undefined, flameChanged);
+    // a painted fire's glow opens with its flame; a plain room's lantern has a flicker of its own
+    const flicker = this.house?.room.breath ?? 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
+    const glow = this.glowMost * lampStrength * (0.92 + 0.08 * flicker);
+    this.glow?.setVisible(lit).setAlpha(glow);
+    if (room) for (let i = 0; i < this.candleGlows.length; i++) {
+      const held = this.candleGlows[i];
+      if (!held) continue;
+      const flame = room.candles[i];
+      if (flame && flameChanged) held.image.setPosition(held.x + flame.lean / room.data.px, held.y + flame.down / room.data.px);
+      if (held.image.visible !== lit) held.image.setVisible(lit);
+      const alpha = this.glowMost * lampStrength * 0.96 * (flame?.strength ?? 1);
+      if (held.image.alpha !== alpha) held.image.setAlpha(alpha);
+    }
     if (this.motes) {
       this.motes.emitting = night < 0.5 && windowSun > 0.2;
       this.motes.setAlpha(Math.max(0, (windowSun - 0.2) / 0.8));

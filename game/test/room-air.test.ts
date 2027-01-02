@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type * as Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
+import type { CandleFlame } from '../src/room-flames';
 import { type RoomSheet, houseHazes, houseKey, pictureBox } from '../src/house-room';
 import { CAST_DEPTH, COVER_DEPTH, FAR_SIDE, HAZE_DEPTH, RoomAir, castOf, castShape, hazeAt, hazeBox, hazeUnder, puffAt, sideShare, speckAt } from '../src/room-air';
 import { BODY, HOUSES } from '../src/room-house';
@@ -63,6 +64,14 @@ describe.each(Object.values(HOUSES).map((h) => h.sheet))('the air of %s', (name)
       expect(b.x + b.w).toBeLessThanOrEqual(box.x + box.w);
       expect(b.y + b.h).toBeLessThanOrEqual(box.y + box.h);
     }
+  });
+
+  test('a candle that leans or burns down moves no haze: each keeps to the place it was cut for', () => {
+    const { air, of } = build(name);
+    const places = of('haze').map((p) => [p.x, p.y]);
+    const low = { lean: 1, down: 6, strength: 0.88 } as CandleFlame;
+    air.step(1000, 1, true, true, [low, low], 0.5, true);
+    expect(of('haze').map((p) => [p.x, p.y])).toEqual(places);
   });
 
   test('a cold room is clear by day; at night the haze and the specks lie at one depth in one blend, and the shadows at one depth under what covers them', () => {
