@@ -7,6 +7,7 @@ import { type GameEvent, KINDLE_FROM, placeName } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
 import { planBatch, type Cue } from '../audio/heard';
+import { pickupSound } from '../audio/pickup';
 import { feedTooLate } from '../fires';
 import { chargedOnce, describe, gold, goldCharge } from '../text';
 import { eatCue, tookFire } from '../work-sounds';
@@ -64,7 +65,12 @@ const eventSounds: Partial<Record<GameEvent['e'], Cue>> = EVENT_SOUNDS;
 export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer: (text: string) => void = (text) => banner(root, text, 'level')): void {
   const cues: Cue[] = [];
   const add = (cue: Cue) => {
-    // one of each per batch: three items found is one pickup, not three
+    // The batch planner chooses which discovery opens the journal.
+    if ('sfx' in cue && cue.sfx === 'journal') {
+      cues.push(cue);
+      return;
+    }
+    // one of each per batch
     const k = 'sfx' in cue ? cue.sfx : cue.jingle;
     if (!cues.some((c) => ('sfx' in c ? c.sfx : c.jingle) === k)) cues.push(cue);
   };
@@ -76,6 +82,15 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
     let cue = Object.hasOwn(eventSounds, e.e) ? eventSounds[e.e] : undefined;
     if (e.e === 'torch_out' && hungTorch) cue = undefined;
     switch (e.e) {
+      case 'gain':
+        cue = { sfx: pickupSound(app.bundle.items[e.item]) };
+        break;
+      case 'unpack':
+        cue = { sfx: e.items.some(({ item }) => pickupSound(app.bundle.items[item]) === 'pickup-tool') ? 'pickup-tool' : 'pickup' };
+        break;
+      case 'discover':
+        cue = { sfx: 'journal', ...(e.item == null ? {} : { pickup: pickupSound(app.bundle.items[e.item]) }) };
+        break;
       case 'gold':
         if (e.delta > 0) goldIn += e.delta;
         else goldOut -= e.delta;
@@ -132,7 +147,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
   planBatch(batch).forEach((cue, i) =>
     window.setTimeout(() => {
       if ('jingle' in cue) sound.jingle(cue.jingle);
-      else sound.sfx(cue.sfx, { gain: cue.gain, detune: cue.detune, heard: cue.heard });
+      else sound.sfx(cue.sfx, { gain: cue.gain, detune: cue.detune, heard: cue.heard, ...(cue.pickup && { pickup: cue.pickup }) });
     }, i * CUE_GAP_MS),
   );
   if (goldIn > 0) coinsToPurse(root, goldIn);

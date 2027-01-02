@@ -64,3 +64,11 @@ test('a fire that was out takes, and a log on a burning one does not', () => {
   expect(fireOf(s, OWN_FIRE)?.lit).toBe(1_000);
   expect(tookFire(b, s, OWN_FIRE, 121_000)).toBe(false);
 });
+
+test('the hoop and lift classify the item and the pickup notes are never synthesized', () => {
+  expect.soft(read('src/scenes/torch-hoops.ts')).toContain('sound.sfx(pickupSound(');
+  expect.soft(read('src/scenes/world.ts')).toContain('sound.sfx(pickupSound(');
+  expect.soft(read('src/audio/sfx.ts')).not.toContain('659.25, 830.61, 987.77');
+  expect.soft(isRecordedOnly('pickup')).toBe(true);
+  expect.soft(RECORDED_ONLY).toContain('pickup-tool');
+});

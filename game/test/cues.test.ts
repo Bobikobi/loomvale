@@ -177,6 +177,52 @@ describe('G24: visible HUD beats have sound rows', () => {
     }
   });
 
+  function hearPickup(events: GameEvent[]) {
+    const timer = vi.spyOn(window, 'setTimeout');
+    const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
+    try {
+      feedback({} as HTMLElement, events);
+      for (const [run] of timer.mock.calls) if (typeof run === 'function') run();
+      return sfx.mock.calls.map(([id, options]) => [id, options]);
+    } finally {
+      timer.mockRestore();
+      sfx.mockRestore();
+    }
+  }
+
+  test.each([
+    ['axe', 'pickup-tool'], ['weapon', 'pickup-tool'], ['torch', 'pickup-tool'],
+    ['work-clothes', 'pickup-tool'], ['stone', 'pickup'], ['log', 'pickup'], ['herb', 'pickup'],
+  ])('gain, unpack and journal choose the recording for %s', (name, id) => {
+    const item = `core/${name}`;
+    if (name === 'weapon') {
+      bundle.items[item] = { ...bundle.items['core/stone']!, id: item, weapon: { tempo: 'quick', windup_ms: 200, reach: 1, harm: 1 } };
+    }
+    try {
+      const gain = { e: 'gain', item, qty: 1 } as const;
+      // Soft assertions run every route against the old wiring before any production changes.
+      expect.soft(hearPickup([gain]).map(([cue]) => cue)).toEqual([id]);
+      expect.soft(hearPickup([{ e: 'unpack', pack: 1, items: [{ item, qty: 1 }] }]).map(([cue]) => cue)).toEqual([id]);
+      expect.soft(hearPickup([gain, { e: 'discover', item }])).toEqual([['journal', expect.objectContaining({ pickup: id })]]);
+    } finally {
+      if (name === 'weapon') delete bundle.items[item];
+    }
+  });
+
+  test('one tool pickup speaks for a mixed batch', () => {
+    const stone = { item: 'core/stone', qty: 1 };
+    const axe = { item: 'core/axe', qty: 1 };
+    expect.soft(hearPickup([{ e: 'gain', ...stone }, { e: 'gain', ...axe }]).map(([id]) => id)).toEqual(['pickup-tool']);
+    expect.soft(hearPickup([{ e: 'unpack', pack: 1, items: [axe, stone] }]).map(([id]) => id)).toEqual(['pickup-tool']);
+    expect.soft(hearPickup([
+      { e: 'gain', ...stone }, { e: 'discover', item: stone.item }, { e: 'gain', ...axe },
+    ]).map(([id]) => id)).toEqual(['pickup-tool']);
+    expect.soft(hearPickup([
+      { e: 'gain', ...stone }, { e: 'discover', item: stone.item },
+      { e: 'gain', ...axe }, { e: 'discover', item: axe.item },
+    ])).toEqual([['journal', expect.objectContaining({ pickup: 'pickup-tool' })]]);
+  });
+
   test.each([['drop', 'drop'], ['lay', 'log-drop']] as const)('a log action %s beside an existing pile sounds %s', (source, cue) => {
     const at: [number, number] = [8, 6];
     const item = 'core/log';
