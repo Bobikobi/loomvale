@@ -1314,35 +1314,26 @@ export class PaintedPool {
       const right = b.x + b.width;
       const bottom = b.y + b.height;
       if (right <= view.x || bottom <= view.y || b.x >= view.x + view.width || b.y >= view.y + view.height) continue;
-      const leftArt = (b.x - ox) * ART;
-      const rightArt = (right - ox) * ART;
-      const topArt = (b.y - oy) * ART;
-      const bottomArt = (bottom - oy) * ART;
-      const footArtX = ((a.groundX ?? i.x) - ox) * ART;
-      const footArtY = (a.ground - oy) * ART;
-      let reached = false;
-      for (let k = 0; k < lights.length; k++) {
-        const xy = at[k]!;
-        const x = xy[0];
-        const y = xy[1];
-        const cx = x + (lights[k]!.lean ?? 0);
-        // Include the texel's half width on either side of the rounded light grid.
-        const dx = Math.max(0, leftArt - cx - 0.5, cx - rightArt - 0.5);
-        const dy = Math.max(0, topArt - y - 0.5, y - bottomArt - 0.5) / SQUASH;
-        const radius2 = radii[k]! ** 2;
-        if (dx * dx + dy * dy < radius2) {
-          reached = true;
-          break;
+      // Airborne shapes replace the light behind them even when their foot takes no light.
+      if (a.grounded) {
+        const leftArt = (b.x - ox) * ART;
+        const rightArt = (right - ox) * ART;
+        const topArt = (b.y - oy) * ART;
+        const bottomArt = (bottom - oy) * ART;
+        let reached = false;
+        for (let k = 0; k < lights.length; k++) {
+          const [x, y] = at[k]!;
+          const cx = x + (lights[k]!.lean ?? 0);
+          // Include the texel's half width on either side of the rounded light grid.
+          const dx = Math.max(0, leftArt - cx - 0.5, cx - rightArt - 0.5);
+          const dy = Math.max(0, topArt - y - 0.5, y - bottomArt - 0.5) / SQUASH;
+          if (dx * dx + dy * dy < radii[k]! ** 2) {
+            reached = true;
+            break;
+          }
         }
-        // A gain or a flight can carry its foot's light past the pool's edge.
-        const footX = footArtX - x;
-        const footY = (footArtY - y) / SQUASH;
-        if (!a.grounded && k < lasting.length && footX * footX + footY * footY < radius2) {
-          reached = true;
-          break;
-        }
+        if (!reached) continue;
       }
-      if (!reached) continue;
       const alpha = Math.round(i.alpha * 255);
       const key = pose ? pose.key(i, alpha) : `;a${i.texture.key}#${i.frame.name}@${i.x},${i.y},${alpha},${i.rotation},${i.scaleX},${i.scaleY},${i.originX},${i.originY},${i.flipX},${i.flipY},${a.groundX},${a.ground},${a.grounded},${a.before}`;
       if (key !== this.airKeys[air.length]) {

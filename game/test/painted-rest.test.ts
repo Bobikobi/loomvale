@@ -11,6 +11,7 @@ import { MomentLight } from '../src/moment-light';
 import type { PoolCaster } from '../src/painted-pool';
 import { StrikeWatch } from '../src/room-strike';
 import { WorldScene } from '../src/scenes/world';
+import { GainFloats } from '../src/gain-float';
 import { Walker, facingFor, type Facing8 } from '../src/walking';
 
 // Use the scene's update and walking methods, with stand-ins for Phaser's rendering objects.
@@ -118,6 +119,7 @@ function harness({ omitAltSide = false } = {}) {
   }, noopMethods, {
     hazards: [],
     kept: new KeptPress(),
+    gains: new GainFloats(), groundLit: new Map(), pickupAir: [],
     hopFrame: (_s: unknown, ms: number) => ms,
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },

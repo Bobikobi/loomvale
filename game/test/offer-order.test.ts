@@ -63,7 +63,7 @@ describe('the fire buttons', () => {
       fireLogs: { showPrint: vi.fn(), clearPrint: vi.fn() },
       b: bundle, stoneTarget: () => undefined, doors: empty, npcAt: empty, nodeAt: empty, digs: empty, signs: empty,
       notes: empty, searches: empty, fireAt: empty, litBy: empty, empty: [], named: [], creditAt: () => undefined,
-      packs: { firstAt: ([x, y]: Tile) => pickup && x === pos[0] && y === pos[1] ? { item: log } : undefined },
+      packs: { firstAt: ([x, y]: Tile) => pickup && x === pos[0] && y === pos[1] ? { item: log } : undefined, tap: () => undefined },
     });
     return { world, tile, session: { pos, facing, tick: 0, state, check: () => undefined as string | undefined } };
   }
@@ -107,7 +107,7 @@ describe('the fire buttons', () => {
       const throwMousePress = vi.fn();
       const fireAction = vi.fn(() => false);
       Object.assign(world, {
-        session, canControl: () => true, packTap: () => undefined, keepMousePress: () => false, throwMousePress,
+        session, canControl: () => true, keepMousePress: () => false, throwMousePress,
         cameras: { main: { getWorldPoint: () => ({ x: point[0], y: point[1] }) } }, firePromptPlacing: true,
       });
       const click = () => (world as unknown as { mousePress(pointer: object): void }).mousePress({

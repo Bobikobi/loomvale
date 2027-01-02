@@ -135,7 +135,7 @@ describe('the light stamped over pickup pictures', () => {
   const picture = (x: number, y: number) => ({
     x, y, active: true, visible: true, alpha: 1, rotation: 0, scaleX: 1, scaleY: 1,
     originX: 0.5, originY: 1, width: 12, height: 9, displayHeight: 9, texture: { key: 'axe' }, frame: { name: '0' },
-    getBounds(bounds: { x: number; y: number; width: number; height: number }) {
+    getBounds(this: { x: number; y: number }, bounds: { x: number; y: number; width: number; height: number }) {
       return Object.assign(bounds, { x: this.x - 6, y: this.y - 9, width: 12, height: 9 });
     },
   }) as unknown as AirBody['image'];

@@ -8,6 +8,7 @@ import type { GameSession } from '../src/session-surface';
 import { MomentLight } from '../src/moment-light';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
+import { GainFloats } from '../src/gain-float';
 import { Session } from '../src/session';
 
 const made = vi.hoisted(() => [] as { lights: { kind: string }[] }[]);
@@ -50,6 +51,7 @@ function town() {
     b: bundle, falling: false, player: { x: 200, y: 150 }, body: { x: 0, y: 0 }, digs: new Map(),
     lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), campRises: new Map(), campGlows: new Map(), campLights: new Map(), risingFires: new Set(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
     poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(),
+    gains: new GainFloats(), groundLit: new Map(), pickupAir: [],
   });
   const at = (minute: number): void => {
     w['night'] = nightAt(minute);

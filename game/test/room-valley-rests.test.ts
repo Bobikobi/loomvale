@@ -8,6 +8,7 @@ import { nightAt } from '../src/light';
 import { MomentLight } from '../src/moment-light';
 import { RoomScene } from '../src/scenes/room';
 import { WorldScene } from '../src/scenes/world';
+import { GainFloats } from '../src/gain-float';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -26,6 +27,7 @@ function valley(pool: { darkOwed: boolean; mapStands: boolean; update: ReturnTyp
     b: bundle, falling: false, player: { x: 200, y: 150 }, body: { x: 200 * 4, y: 150 * 4 }, digs: new Map(), halos: { open: () => 0 }, stormLamps: 0, stormAhead: false, lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [],
     cameras: { main: { worldView: view, zoom: 4, visible } }, time: { now: 0 }, poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(), pool, prepareIn: 0, wakeOwed: 0,
     twinLifts: new Map([[{}, 1.2]]),
+    gains: new GainFloats(), groundLit: new Map(), pickupAir: [],
   });
   const at = (minute: number): void => {
     Object.assign(w, { night: nightAt(minute) });
