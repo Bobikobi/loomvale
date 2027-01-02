@@ -776,19 +776,20 @@ export class BodyGl<T, Target> {
     const k = m.made.length;
     const w = k === 1 ? from.nw : from.aw;
     const h = k === 1 ? from.nh : from.ah;
+    const bytes = w * h * 4;
     const picture = d.picture(w, h);
     m.made.push(picture);
-    d.send(picture, 0, 0, w, h, k === 0 ? sheetBytes(from) : k === 1 ? new Uint8Array(from.normal.buffer, from.normal.byteOffset, w * h * 4) : colourBytes(from));
+    d.send(picture, 0, 0, w, h, k === 0 ? sheetBytes(from) : k === 1 ? new Uint8Array(from.normal.buffer, from.normal.byteOffset, bytes) : colourBytes(from));
     this.sheetAt = this.drawing;
-    sent.sheetBytes += w * h * 4;
-    if (w * h * 4 > sent.pictureMost) sent.pictureMost = w * h * 4;
+    sent.sheetBytes += bytes;
+    if (bytes > sent.pictureMost) sent.pictureMost = bytes;
     sent.pictureMs = Math.max(sent.pictureMs, performance.now() - t0);
     if (m.made.length < (from.colours ? 3 : 2)) return;
     this.making = undefined;
     this.sheets.set(m.maps, { sheet: m.made[0]!, normal: m.made[1]!, colour: m.made[2], from, bytes: m.bytes, used: this.drawing });
     sent.sheets++;
-    const w8 = this.waited.get(m.maps);
-    if (w8 && w8.n > sent.waitMost) sent.waitMost = w8.n;
+    const waited = this.waited.get(m.maps);
+    if (waited && waited.n > sent.waitMost) sent.waitMost = waited.n;
     this.waited.delete(m.maps);
   }
 
