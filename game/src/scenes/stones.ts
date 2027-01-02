@@ -53,6 +53,8 @@ export class StoneLayer {
   private readonly held: Held[] = [];
   /** Stones already in the bag that are still drawn on their tile, until the hand meets them (`keep`). */
   private readonly kept: Held[] = [];
+  /** Both lists that end by the clock, one array for good: a steady frame allocates nothing. */
+  private readonly timed: readonly Held[][] = [this.held, this.kept];
   private readonly flying: Flying[] = [];
   private last?: { state: PublicState; tick: number };
 
@@ -261,7 +263,7 @@ export class StoneLayer {
       }
     }
     let freed = false;
-    for (const waiting of [this.held, this.kept]) {
+    for (const waiting of this.timed) {
       for (let i = waiting.length - 1; i >= 0; i--) {
         if (waiting[i]!.until > now) continue;
         waiting.splice(i, 1);
