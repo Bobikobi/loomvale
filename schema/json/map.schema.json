@@ -3998,6 +3998,12 @@
                       "minimum": 0,
                       "maximum": 1023,
                       "type": "integer"
+                    },
+                    "dx": {
+                      "minimum": -16,
+                      "maximum": 16,
+                      "description": "For a character's tile alone: how far beside the tile's middle they are drawn, in art px (64 a tile), less than 0 to the west. For a place with something drawn close on one side. Only the picture moves: they are spoken to on their tile. Left out: the middle.",
+                      "type": "integer"
                     }
                   }
                 }
