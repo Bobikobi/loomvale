@@ -97,17 +97,21 @@ const joins = crownJoins(painted('.crown-joins'), 'valley-v1', WOOD, (i) => ids.
 
 test('the gold runs on across the cut of a crown that lies in two pieces', () => {
   const pm = frameAt(1050);
-  const red = (i: number, x: number, y: number): number => {
+  const red = (i: number, x: number, y: number, of: typeof joins): number => {
     const o = WOOD.find((p) => p.i === i)!;
     const sprite = { ...tint(), flipX: false };
-    mountPiece(sprite, o, plateCrownBox(o, joins.get(i)), 0);
+    mountPiece(sprite, o, plateCrownBox(o, of.get(i)), 0);
     const [tl, tr, bl] = [sprite.tint2TopLeft, sprite.tint2TopRight, sprite.tint2BottomLeft].map(unpackCrown);
     const u = tl![0] + (tr![0] - tl![0]) * ((x - o.x0) / o.w);
     const v = tl![1] + (bl![1] - tl![1]) * ((y - o.y0) / o.h);
     return Math.round(crownPixel(lit, leaf, 0.97, [u, v, 1], pm)[0] * 255);
   };
-  // with a box to each piece the red of one leaf jumps from 27 to 95 and up at the cut
-  for (const y of [915, 925, 935, 945]) expect(Math.abs(red(385, 1556, y) - red(340, 1556, y))).toBeLessThanOrEqual(3);
+  const jump = (y: number, of: typeof joins): number => Math.abs(red(385, 1556, y, of) - red(340, 1556, y, of));
+  for (const y of [915, 925, 935, 945]) {
+    // the fault as it stood, a box to each piece: the red of one leaf went from 27 to 95 and up at the cut
+    expect(jump(y, new Map())).toBeGreaterThan(60);
+    expect(jump(y, joins)).toBeLessThanOrEqual(3);
+  }
 });
 
 test('a piece of its own keeps its box, its mesh corners and its share', () => {
