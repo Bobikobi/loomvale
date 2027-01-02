@@ -4,7 +4,7 @@
  */
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { HANDLE, writeCreatorExample } from '../src/creator-example';
@@ -17,7 +17,8 @@ describe("the creator guide's example", () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
   cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
-  cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
+  // without the example's own kit: the workflow runs this test in a checkout the example already stands in
+  cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true, filter: (from) => basename(from) !== HANDLE });
   cpSync(join(CONTENT_DIR, 'world.lock.json'), join(root, 'world.lock.json'));
   writeCreatorExample(root);
   const result = runCheck(root);
