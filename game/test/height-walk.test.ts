@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type Rect, type State, type Tile, MAX_LEVEL_STEP, levelAt, makeWalkable, newState, step, stepRuleFor } from '@game/kernel';
+import { type Bundle, type Rect, type State, type Tile, MAX_LEVEL_STEP, levelAt, makeWalkable, newState, npcTile, step, stepRuleFor } from '@game/kernel';
 import { STEP_MS } from '../src/config';
 import { peekOnStep, route } from '../src/peek';
 import { firstStep } from '../src/predator';
@@ -494,13 +494,13 @@ describe('the opening e2e plans its walks by the same rule, as its page runs it'
     const inTangle = (i: { x: number; y: number }) => i.x >= tangle.x && i.x < tangle.x + tangle.w && i.y >= tangle.y && i.y < tangle.y + tangle.h;
     const nodes = (source: string): Rect[] => Object.values(b.instances).filter((i) => i.source === source && !inTangle(i)).map((i) => ({ x: i.x, y: i.y, w: 1, h: 1 }));
     const camp = slot('core/camp');
-    const elder = slot('core/elder-house');
+    const elder = named(npcTile(b, 'core/elder'), 'Maru');
     const trader = slot('core/trader-stall');
     // the day's first walks begin at the fire, and every walk after the shop at Pell's doorstep
     const starts: [string, Tile][] = [['the fire', [camp.x + 2, camp.y + 2]], ["Pell's doorstep", [trader.x, trader.y + 1]]];
     const places: [string, Rect][] = [
       ['the town square', slot('core/town-square')],
-      ['Elder Maru', { x: elder.x + 1, y: elder.y + 1, w: 1, h: 1 }],
+      ['Elder Maru', { x: elder[0], y: elder[1], w: 1, h: 1 }],
       ["Pell's door", { x: trader.x, y: trader.y, w: 1, h: 1 }],
       ['the ruined house', slot('core/town-edge')],
       ['the broken arch', slot('core/arch-mouth')],

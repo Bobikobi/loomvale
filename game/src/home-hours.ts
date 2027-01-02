@@ -146,8 +146,12 @@ export function homeMove(a: MoveAsk): 'stay' | 'place' | 'walk' {
 
 export type Point = readonly [number, number];
 
-/** The way in, in world px: from the character's place along the step to the middle of the door, then up to its sill. The way out is the same points from the other end. */
+/**
+ * The way in, in world px: from the character's place along the step to the middle of the door, then up to its sill. The way out is the same points from the other end.
+ * A place below the door, less than a quarter of the way to its side, is walked from in one leg that leans: two short turns for a few px read as a twitch.
+ */
 export function wayIn(place: Point, doorX: number, sill: number): Point[] {
+  if (Math.abs(doorX - place[0]) * 4 < place[1] - sill) return [place, [doorX, sill]];
   return [place, [doorX, place[1]], [doorX, Math.min(place[1], sill)]];
 }
 
@@ -160,7 +164,7 @@ export interface OnWay {
   done: boolean;
 }
 
-/** Where a character stands `walked` px along a way of straight legs, and the view they are seen from: east and west from the side, north from the back, south from the front. */
+/** Where a character stands `walked` px along a way of straight legs (one that leans is seen as its longer side), and the view they are seen from: east and west from the side, north from the back, south from the front. */
 export function wayAt(way: readonly Point[], walked: number): OnWay {
   let left = Math.max(0, walked);
   let at: OnWay = { x: way[0]![0], y: way[0]![1], view: 'front', flip: false, done: false };
@@ -170,7 +174,7 @@ export function wayAt(way: readonly Point[], walked: number): OnWay {
     const len = Math.abs(bx - ax) + Math.abs(by - ay);
     if (len === 0) continue;
     const t = Math.min(1, left / len);
-    const side = ax !== bx;
+    const side = Math.abs(bx - ax) > Math.abs(by - ay);
     at = { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, view: side ? 'left' : by < ay ? 'back' : 'front', flip: side && bx > ax, done: false };
     if (left < len) return at;
     left -= len;
@@ -203,7 +207,7 @@ export function onWay(way: readonly Point[], p: Point, reach: number, walked = 0
     if (from > 1) continue;
     const sx = ax + (bx - ax) * from;
     const sy = ay + (by - ay) * from;
-    // the leg's nearest point to the body, for a leg along one axis
+    // the leg's nearest point to the body, for a leg along one axis, or one that leans by a few px
     const nx = Math.min(Math.max(p[0], Math.min(sx, bx)), Math.max(sx, bx));
     const ny = Math.min(Math.max(p[1], Math.min(sy, by)), Math.max(sy, by));
     if (Math.abs(p[0] - nx) < reach && Math.abs(p[1] - ny) < reach) return true;

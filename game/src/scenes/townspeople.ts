@@ -10,7 +10,7 @@ import { adopt, fitOf, footOrigin, kitImage, kitSprite, retex, unitOf } from '..
 import { doorsOf } from '../room-doors';
 import type { GameSession } from '../session-surface';
 import { readyToHandIn } from '../text';
-import { aliveWith, newMind, noticeFireFeed, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
+import { aliveWith, besideOf, newMind, noticeFireFeed, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { ART_PX } from '../walking';
 
@@ -216,7 +216,7 @@ export class Townspeople {
         continue;
       }
       const bottom = (t[1] + 1) * T;
-      const cx = t[0] * T + T / 2;
+      const cx = t[0] * T + T / 2 + (besideOf(this.world.b, id) * T) / TILE_ART_PX;
       // a blink sheet (frame 0 = the plain sprite, frame 1 = eyes closed) replaces the image when it exists
       const blinkRef = `${npc.sprite}_blink`;
       const spec = personOf(npc.sprite);
