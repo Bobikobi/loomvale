@@ -130,6 +130,32 @@ test('stationary sprite refreshes skip reading the source and building placement
   }
 });
 
+test('a kit prop that takes a cut of the painting is seated by the cut, not by the kit picture it was made with', async () => {
+  const { mount, sprite, image, postMessage } = spriteSeatRig();
+  vi.stubGlobal('Worker', class {});
+  vi.stubGlobal('OffscreenCanvas', class {});
+  vi.stubGlobal('createImageBitmap', async () => ({}));
+  try {
+    sprite.texture = { key: 'core/base-kit:props/rubble' };
+    mount.seatSprite(image);
+    const wear = (mount as unknown as { wearCut(o: typeof image): boolean }).wearCut.bind(mount);
+    expect(wear(image), 'a land with no cuts').toBe(false);
+    Object.assign(mount, { cuts: { dress: (o: typeof sprite) => {
+      o.texture = { key: 'cut10:core/base-kit:props/rubble' };
+      o.displayWidth = 3;
+      return true;
+    } } });
+    expect(wear(image)).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    const seated = postMessage.mock.calls.flatMap(([msg]) => 'seatChange' in msg && msg.seatChange.source ? [msg.seatChange.source] : []);
+    expect(seated).toHaveLength(1);
+    expect(seated[0]).toMatchObject({ art: 'sprite:cut10:core/base-kit:props/rubble:__BASE', kind: 'rubble', w: 12 });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test.each(['lain', 'seatGroundOnly'])('keeps the original art for a pick-up (%s) and still seats its ground', async (marker) => {
   const { mount, image, postMessage } = spriteSeatRig(marker);
   vi.stubGlobal('Worker', class {});

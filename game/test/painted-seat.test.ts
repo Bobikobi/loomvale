@@ -139,6 +139,26 @@ it.each(['plate', 'piece'] as const)('keeps a planted wall foot run and its flow
 });
 
 it.each([
+  ['a gap of 5 between two plants', 30, [0, 29], []],
+  ['the last 5 past a plant', 18, [0], []],
+  ['a long bare foot past a plant', 30, [0], Array.from({ length: 17 }, (_, i) => i + 13)],
+] as const)('a planted foot has no notch of soil: %s', async (_name, w, leaves, soil) => {
+  const source: SeatSource = { id: 'log', kind: 'log_mossy', rest: 'lying', x: 20, y: 20, w, h: 6, art: 'log', sx: 0, sy: 0 };
+  const unit = { key: 'unit', ground: 'ground', x: 0, y: 0, w: 72, h: 48 };
+  const plate = { width: unit.w, height: unit.h, data: new Uint8ClampedArray(unit.w * unit.h * 4) } as ImageData;
+  const art = { width: w, height: 6, data: new Uint8ClampedArray(w * 6 * 4) } as ImageData;
+  for (let p = 0; p < plate.data.length; p += 4) plate.data.set([230, 190, 110, 255], p);
+  for (let p = 0; p < art.data.length; p += 4) art.data.set([90, 60, 40, 255], p);
+  for (const x of leaves) art.data.set([60, 120, 40, 255], (5 * w + x) * 4);
+  const bake = new SeatBake({ units: [unit], heather: [], sources: [source] });
+  vi.spyOn(bake as unknown as { read(): Promise<{ unit: typeof unit; ground: ImageData }> }, 'read').mockResolvedValue({ unit, ground: plate });
+  bake.art(source.art, art);
+  const seat = await bake.bounds(source) as Seat;
+  expect(seat.columns).toHaveLength(w);
+  expect(seat.columns.filter((c) => c.material !== 'grass').map((c) => c.column)).toEqual(soil);
+});
+
+it.each([
   ['tree_oak', 'rooted', [187, 139, 65], [25, 32, 15]],
   ['rock', 'embedded', [142, 122, 33], [74, 68, 22]],
 ] as const)('borrows earth hue without outlining a %s foot', (kind, rest, borrowed, ink) => {
