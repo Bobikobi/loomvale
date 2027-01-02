@@ -62,6 +62,45 @@ export const RAIN_DIP = { left: 0.75, fall: 0.3, hold: 3, back: 1.2 } as const;
 export const PACE = [0.88, 1.12] as const;
 export const ROLL_SHARE = [0.6, 1] as const;
 const ROLL_FADE = 0.8;
+/** How long a roll takes to give way to the next clap, or to a cellar, s. */
+export const ROLL_CUT = 0.25;
+
+/** The roll under a clap. The offsets skip into the approved recordings. Shares leave headroom below the clap. */
+export const CLAP_ROLL = {
+  chance: 1 / 3, // share of near strikes
+  startsSeconds: 0.65, // after the blow
+  endsSeconds: 8.8, // after the blow
+  floorHz: 140, // keep the roll audible on small speakers
+  rate: 0.83, // share of the recording's original playback rate
+  points: [ // seconds after the blow, share of the roll's gain
+    [0.65, 0], [1.05, 1], [3.9, 0.48], [5, 0.72], [7.8, 0.35], [8.8, 0],
+  ],
+  takes: [
+    { file: 'sounds/thunder-near-2.mp3', offsetSeconds: 0.9, share: 0.70 },
+    { file: 'sounds/thunder-far-1.mp3', offsetSeconds: 0.24, share: 0.64 },
+    { file: 'sounds/thunder-far-2.mp3', offsetSeconds: 0.24, share: 0.60 },
+  ],
+  // Share of the roll take's level with a clap whose headroom differs from the usual one.
+  shareByPair: {
+    'sounds/thunder-tear.mp3:sounds/thunder-far-1.mp3': 0.88,
+    'sounds/thunder-close-3.mp3:sounds/thunder-far-2.mp3': 0.48,
+    'sounds/thunder-close-3.mp3:sounds/thunder-near-2.mp3': 0.58,
+    'sounds/thunder-far-1.mp3:sounds/thunder-far-2.mp3': 0.54,
+    'sounds/thunder-far-1.mp3:sounds/thunder-near-2.mp3': 0.58,
+    'sounds/thunder-far-2.mp3:sounds/thunder-far-1.mp3': 0.59,
+  } as Readonly<Record<string, number>>,
+} as const;
+
+export function pickRoll(strike: ThunderStrike, clap: ThunderTake): (typeof CLAP_ROLL.takes)[number] | undefined {
+  if (strike.distanceMetres > REACH_METRES.near) return;
+  const draw = seeded(strike.seed ^ 0xb7e15162);
+  if (draw() >= CLAP_ROLL.chance) return;
+  // The first far roll would need too much attenuation under the short close clap.
+  const choices = CLAP_ROLL.takes.filter(({ file }) => file !== clap.file
+    && !(clap.file === 'sounds/thunder-close-3.mp3' && file === 'sounds/thunder-far-1.mp3'));
+  return choices[Math.floor(draw() * choices.length)];
+}
+
 /** After a file that would not come, the wait to the next try, s. */
 const RETRY = 60;
 
@@ -110,6 +149,7 @@ export class ThunderSound {
   private readonly loaded: Loaded[] = [];
   private readonly retryAt = new Map<ThunderTake, number>();
   private readonly waiting = new Map<AudioBufferSourceNode, number>();
+  private playingRoll?: { source: AudioBufferSourceNode; gate: GainNode; end: number };
   private heard: readonly Loaded[] = [];
 
   /** `rain`: the level of the way the rain takes, which gives way under a near blow and dips under the others. */
@@ -145,8 +185,8 @@ export class ThunderSound {
     if (!signal.aborted) this.strike(strike, { destination, signal, take });
   }
 
-  /** The strike flashes now: its blow is laid where its sound arrives, and what crackles before it starts that much sooner, with the first faint flicker for the nearest. */
-  strike(strike: ThunderStrike, cue?: { destination: AudioNode; signal: AbortSignal; take: ThunderTake }): void {
+  /** Lay the clap where sound arrives, with any leading crackle beginning nearer the flash. A cue or a cellar plays the original single take. */
+  strike(strike: ThunderStrike, cue?: { destination: AudioNode; signal: AbortSignal; take: ThunderTake }, cellar = false): void {
     const take = cue ? this.loaded.find(({ file }) => file === cue.take.file) : pickTake(strike, this.loaded, this.heard);
     if (!take) return;
     if (!cue) this.heard = [take, ...this.heard].slice(0, REST);
@@ -184,15 +224,70 @@ export class ThunderSound {
       cue.signal.addEventListener('abort', () => source.stop(), { once: true });
       return;
     }
+    this.endRoll(at);
+    const tail = cellar ? undefined : pickRoll(strike, take);
+    const loaded = tail && this.loaded.find(({ file }) => file === tail.file);
+    if (tail && loaded) {
+      const share = CLAP_ROLL.shareByPair[`${take.file}:${tail.file}`] ?? tail.share;
+      this.playRoll(strike.pan, at, at + crackle, loaded, tail.offsetSeconds, level * loaded.gain * share, cutoff);
+    }
     const { fall, hold, back } = rainWay(strike.distanceMetres);
     this.rain?.setTargetAtTime(rain, at + crackle, fall);
     this.rain?.setTargetAtTime(1, at + crackle + hold, back);
   }
 
+  /** An arriving clap takes precedence over an old roll, and a cellar keeps its original sound. */
+  endRoll(at = this.context.currentTime): void {
+    if (!this.playingRoll || at >= this.playingRoll.end) return;
+    // eased shut, for a sound cut in the middle clicks
+    this.playingRoll.gate.gain.setTargetAtTime(0, at, ROLL_CUT / 5);
+    this.playingRoll.source.stop(at + ROLL_CUT);
+    this.playingRoll.end = at;
+  }
+
+  private playRoll(side: number, clapStart: number, blow: number, take: Loaded, offset: number, level: number, cutoff: number): void {
+    const source = this.context.createBufferSource();
+    const clear = this.context.createBiquadFilter();
+    const floor = this.context.createBiquadFilter();
+    const air = this.context.createBiquadFilter();
+    const gain = this.context.createGain();
+    const pan = this.context.createStereoPanner();
+    const gate = this.context.createGain();
+    source.buffer = take.buffer;
+    source.playbackRate.value = CLAP_ROLL.rate;
+    clear.type = 'highshelf';
+    clear.frequency.value = CLEAR_FROM;
+    clear.gain.value = take.clear ?? 0;
+    floor.type = 'highpass';
+    floor.frequency.value = CLAP_ROLL.floorHz;
+    air.type = 'lowpass';
+    air.frequency.value = cutoff;
+    gain.gain.value = 0;
+    pan.pan.value = side;
+    source.connect(clear).connect(floor).connect(air).connect(gain).connect(pan).connect(gate).connect(this.destination);
+    const end = blow + CLAP_ROLL.endsSeconds;
+    this.playingRoll = { source, gate, end };
+    this.waiting.set(source, clapStart);
+    source.onended = () => {
+      this.waiting.delete(source);
+      if (this.playingRoll?.source === source) this.playingRoll = undefined;
+      for (const node of [source, clear, floor, air, gain, pan, gate]) node.disconnect();
+    };
+    for (const [seconds, share] of CLAP_ROLL.points) {
+      gain.gain.linearRampToValueAtTime(level * share, blow + seconds);
+    }
+    source.start(blow + CLAP_ROLL.startsSeconds, offset);
+    source.stop(end);
+  }
+
   /** The storm is left (a reset, a mute): a thunder still on its way does not come, and the rain does not give way to it. */
   drop(): void {
     const now = this.context.currentTime;
-    for (const [source, at] of this.waiting) if (at > now) source.stop();
+    for (const [source, at] of this.waiting) {
+      if (at <= now) continue;
+      source.stop();
+      if (this.playingRoll?.source === source) this.playingRoll = undefined;
+    }
     this.waiting.clear();
     this.rain?.cancelScheduledValues(now);
     this.rain?.setTargetAtTime(1, now, RAIN_UNDER.back);
