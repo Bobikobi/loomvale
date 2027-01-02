@@ -14,7 +14,7 @@ import { tagAt, worldAt } from './world';
 export const BURNT_PLACES_KERNEL = '0.75.0';
 export const TOWN_TORCH_KERNEL = '0.76.0';
 export const TORCH_HOOP_KERNEL = '0.79.0';
-export const KERNEL_VERSION = TORCH_HOOP_KERNEL;
+export const KERNEL_VERSION = '0.79.0';
 export const BURNING_BRANCH = 'core/burning-branch';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */

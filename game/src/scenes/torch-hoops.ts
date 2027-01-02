@@ -1,6 +1,7 @@
 import type * as Phaser from 'phaser';
 import { TORCH_HOOPS } from '@game/kernel';
 import { sound } from '../audio';
+import { RICH } from '../config';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS } from '../held-torch';
 import { baseOf, kitSprite } from '../kitart';
 import { type Lamp, paintedLamps } from '../light';
@@ -79,12 +80,12 @@ export class TorchHoops {
     this.take(id);
   }
 
-  hang(id: string, own: boolean, time: number, head: { x: number; y: number }, ground: number, depth: number, motion: boolean): void {
+  hang(id: string, own: boolean, time: number, head: { x: number; y: number }, ground: number, depth: number): void {
     const hoop = this.shown.get(id);
     if (!hoop) return;
     if (this.flight) this.land(this.flight.hoop);
     this.hers = own ? id : undefined;
-    if (!motion) {
+    if (!moves()) {
       this.land(hoop);
       return;
     }
@@ -129,8 +130,9 @@ export class TorchHoops {
     this.flightLight = { x: foot.x, y: ground, kind: 'torch', seed: 0, high: Math.max(0, ground - foot.y) };
   }
 
-  frame(time: number, view: Phaser.Geom.Rectangle, motion: boolean): void {
+  frame(time: number, view: Phaser.Geom.Rectangle): void {
     this.stepFlight(time);
+    const motion = moves();
     for (const { cell, flame } of this.shown.values()) {
       const visible = cell.x < view.right && cell.x + cell.displayWidth > view.left
         && cell.y + (HEAD[1] - 12) / ART < view.bottom && cell.y + cell.displayHeight > view.top;
@@ -146,4 +148,5 @@ export class TorchHoops {
   }
 }
 
+const moves = (): boolean => RICH.motion && document.documentElement.dataset.motion !== 'reduced';
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;

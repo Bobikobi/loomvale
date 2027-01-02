@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { type Action, type Bundle, type State, type Tile, newState, step } from '@game/kernel';
-import { loadPixelBundle } from '../../tools/test/helpers/world';
+import { loadBundle, loadPixelBundle } from '../../tools/test/helpers/world';
 import type { Light, LightLayer } from '../src/light-layer';
 import { LYING_TURN, LyingTorches, TORCH_FLAME_SHEET, TORCH_SHEET, flameFoot } from '../src/scenes/lying-torches';
 import { StoneLayer } from '../src/scenes/stones';
@@ -94,7 +94,7 @@ describe('what A offers for a torch', () => {
   });
 
   test('the hoop offers the fire actions on the stairs and stays quiet in town', () => {
-    const valley = loadPixelBundle();
+    const valley = loadBundle();
     const s = holding();
     const at: Tile = [17, 12];
     const hoop = 'core/torch-hoop-south';

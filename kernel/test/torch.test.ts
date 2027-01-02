@@ -689,10 +689,9 @@ describe('the town stair hoop', () => {
   const entry: Action = { t: 'move', at: [2, 1] };
   const layout = () => {
     const paved = Object.entries(base.map.legend).find(([, tile]) => tile.tag === 'town')![0];
-    const stair = base.map.props.find((p) => p.id === 'core/valley-steps-17-6')!;
     return world({
       ground: ['............', `..${paved}.........`, '............', '............', '............', '............'],
-      props: [hearth(1, 2), { ...stair, x: 2, y: 3 }],
+      props: [hearth(1, 2), { id: 'core/valley-steps-17-6', sprite: 'core/base-kit:props/crossing_mark', x: 2, y: 3, w: 1, h: 1, solid: false, crossing: true }],
     });
   };
   const take = (at: Tile = START): Action => ({ t: 'feed', fire: hoop, item: branch, at });

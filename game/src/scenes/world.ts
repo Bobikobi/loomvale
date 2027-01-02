@@ -3466,8 +3466,7 @@ export class WorldScene extends Phaser.Scene {
           if (event.e === 'torch_hung' && this.torchHoops && app.painted) {
             const hand = heldLight(session.facing, ...app.painted.standingSole(this.player), 4, session.state.player.race);
             const head = this.torchFlame?.visible ? this.torchFlame : { x: hand.x, y: hand.y - hand.hand.high };
-            this.torchHoops.hang(event.hoop, event.item !== BURNING_BRANCH, this.time.now, head, hand.y, this.player.depth + 0.001,
-              RICH.motion && document.documentElement.dataset.motion !== 'reduced');
+            this.torchHoops.hang(event.hoop, event.item !== BURNING_BRANCH, this.time.now, head, hand.y, this.player.depth + 0.001);
             this.torchFlame?.setVisible(false);
           }
         }
@@ -4670,9 +4669,9 @@ export class WorldScene extends Phaser.Scene {
     this.dimInCover(s);
     this.stillReports.frame(this.b, s, this.hazards, !this.body.moving && !this.falling, app.ui.blocking);
     this.playSong(s);
+    this.torchHoops?.frame(time, this.cameras.main.worldView);
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
-    this.torchHoops?.frame(time, this.cameras.main.worldView, RICH.motion && document.documentElement.dataset.motion !== 'reduced');
     this.placeNightPools(s);
     this.wakeOwed = this.valleyRests ? VALLEY_WAKE : Math.max(0, this.wakeOwed - 1);
     this.placeHalos(s);
