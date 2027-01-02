@@ -14,7 +14,7 @@ let b: Bundle;
 beforeAll(() => { b = loadBundle(); });
 
 function standing(at: Tile, kernel = KERNEL_VERSION): State {
-  const r = step(b, newState(b, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+  const r = step(b, newState(b, 7), { t: 'start', race: 'core/human', name: 'Tess' }, 0);
   if (!r.ok) throw new Error(r.error);
   const s: State = { ...r.state, kernel, player: { ...r.state.player, at: [at[0], at[1]] } };
   return s;

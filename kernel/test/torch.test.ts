@@ -12,7 +12,6 @@ import {
   type State,
   type Tile,
   FULL_POWER,
-  KERNEL_VERSION,
   OWN_FIRE,
   adaptState,
   bagCapacity,
@@ -531,7 +530,8 @@ test('a log stored by kernel 0.55.0 replays to the same state and the same event
   // and the other way: a recipe that has left the game since (the baskets, #2146) is taught by no start
   const today = (state: string): State => {
     const then = JSON.parse(state) as State;
-    return { ...then, kernel: KERNEL_VERSION, content: b.tag, player: { ...then.player, recipes: then.player.recipes.filter((id) => id in base.recipes || id.includes('+')) } };
+    // its figure stood through the lift of a small stone: the last kernel with that wait (TAKEN_AT_ONCE_KERNEL)
+    return { ...then, kernel: '0.78.0', content: b.tag, player: { ...then.player, recipes: then.player.recipes.filter((id) => id in base.recipes || id.includes('+')) } };
   };
   const r = replay(b, today(old.start), old.log);
   expect(r.error).toBeUndefined();
