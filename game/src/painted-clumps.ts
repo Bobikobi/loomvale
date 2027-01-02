@@ -1,5 +1,5 @@
 /**
- * Leaf clumps (track #1310): a leafy bush is cut into a few clumps from its own painted pixels, and each clump sways on the one gust front (wind.ts) with a lag of its own.
+ * Leaf clumps (track #1310): a leafy bush is cut into a few clumps from its own painted pixels, and each clump sways on the gust at its own place (wind.ts) with a little sway of its own.
  * Pure (no Phaser). The bush stays ONE sprite for everything that reads it (shadow, shine, tint, depth, the see-through masks); what is drawn is a mesh (painted-clump-mesh.ts) whose
  * clumps bend in a few bands, each row shifted by the clump's lean by `shiftWeight`, less toward the foot, so no lean gives the drawn bush pixel for pixel.
  *
@@ -25,8 +25,6 @@ export const CLUMPS3 = 44;
 export const CLUMP_MIN_SHARE = 0.15;
 /** a seam must leave at least this many opaque pixels on each side, or the clump is not made */
 export const CLUMP_MIN_PIXELS = 12;
-/** the extra lag of a clump behind the gust front at its place, seconds (neighbour phase correlation 0.30 to 0.85, measured in .scratch of the lane: 0.35 to 0.63 quantised) */
-export const CLUMP_LAG: readonly [number, number] = [0.25, 0.6];
 
 /** how many clumps a bush of this width has (1 = whole: it keeps today's single sheared copy) */
 export const clumpCountOf = (w: number): 1 | 2 | 3 => (w < CLUMPS2 ? 1 : w < CLUMPS3 ? 2 : 3);
@@ -43,8 +41,8 @@ function isGreen(rgba: Uint8ClampedArray, p: number): boolean {
 }
 
 /**
- * The share of a small tree's height that stands, its trunk and what lies beside it: up to the lowest rows where the leaves are about half as wide as the crown. Undefined where the piece is
- * no crown on a trunk (a stump, a barrel in the leaves, a strip of wood's edge): it keeps its baked lean.
+ * The share of a small tree's height that stands, its trunk and what lies beside it: up to the lowest rows where the leaves are about half as wide as the crown. Leaves down to the
+ * ground still hold `CROWN.hold`. Undefined where the piece is no crown (a stump, a barrel or stones in its top) or too much of it is bare: it keeps its baked lean.
  */
 export function crownHold(rgba: Uint8ClampedArray, w: number, h: number): number | undefined {
   if (w < CLUMPS2 || h < CROWN.from || w > CROWN.to || h > CROWN.to) return undefined;
@@ -346,14 +344,6 @@ export function rippleWeight(r: number, top: number, foot: number, hold: number 
 
 /** a clump's id for the sway's own hash: unique per bush and clump */
 export const clumpId = (i: number, j: number): number => i * 8 + j + 1;
-
-const hashOf = (n: number): number => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
-
-/** a clump's extra lag behind the front at its place, seconds, between CLUMP_LAG's ends */
-export const clumpLag = (i: number, j: number): number => CLUMP_LAG[0] + (CLUMP_LAG[1] - CLUMP_LAG[0]) * hashOf(clumpId(i, j) * 3.7 + 0.5);
 
 const sample = windSample();
 

@@ -6947,7 +6947,7 @@ export class PaintedMount {
     }
   }
 
-  /** a bush in clumps: each clump's lean now (the one gust with a lag of its own), set on the mesh's rows */
+  /** a bush in clumps: each clump's lean now (the gust at its place) and its ripple, set on the mesh's bands */
   private stepClumps(l: Leaner, t: number, dt: number): void {
     const ks = this.clumpLeans;
     const qs = this.clumpRipples;

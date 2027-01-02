@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { CLUMP_LEAN, clumpCountOf, clumpLag, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, CROWN, crownHold, cutClumps, isLeafy, rippleWeight, shiftWeight, CLUMP_LAG } from '../src/painted-clumps.js';
+import { CLUMP_LEAN, clumpCountOf, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, CROWN, crownHold, cutClumps, isLeafy, rippleWeight, shiftWeight } from '../src/painted-clumps.js';
 import { WindField } from '../src/wind-field';
 
 /** Issue #1310: a leafy bush is cut into clumps that sway apart, with no gap and no change at rest. */
@@ -93,13 +93,6 @@ describe('the sway', () => {
       const a = clumpLeanNow(0, 0, 2400, 970, t, wind);
       const b = clumpLeanNow(1, 3, 2400, 970, t, wind);
       expect(Math.abs(a - b)).toBeLessThanOrEqual(2 * .22 * CLUMP_LEAN);
-    }
-  });
-  test('the lag is inside its band and the same each time', () => {
-    for (let i = 0; i < 200; i++) for (let j = 0; j < 3; j++) {
-      expect(clumpLag(i, j)).toBeGreaterThanOrEqual(CLUMP_LAG[0]);
-      expect(clumpLag(i, j)).toBeLessThanOrEqual(CLUMP_LAG[1]);
-      expect(clumpLag(i, j)).toBe(clumpLag(i, j));
     }
   });
   test('the lean is continuous, inside the widest lean, and moves by a fraction of a pixel a frame at 60 Hz', () => {
