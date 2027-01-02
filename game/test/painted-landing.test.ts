@@ -19,6 +19,7 @@ import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnte
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { valleyLand } from './helpers/valley-jumps';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -589,3 +590,33 @@ describe('a tile the session hands back is left for the nearest clear one her ow
     expect(stepOutTile([x, y], walkRule([x, y]), land, inBlock)).toEqual(reached);
   });
 });
+
+test('probe: on the game\'s own ground', () => {
+  const L = valleyLand();
+  const counts: Record<string, number> = {};
+  const samples: Record<string, string[]> = {};
+  for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 8) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 8) {
+    const at = tileOf(x, y);
+    if (!L.air(at[0], at[1]) || !L.free(x, y)) continue;
+    const told = L.toldAt(x, y)[0];
+    if (!told) continue;
+    for (const way of FACING) {
+      const to = aim(told, way[0]);
+      if (!to) continue;
+      const discs = L.near(x, y);
+      const g = { air: L.air, walk: L.walk, over: L.over, shut: (px: number, py: number) => inBlock(px, py) || !L.ground.lands(px, py, discs), discs };
+      const a = hopLanding({ ...g, over: undefined }, [x, y], [way[1], way[2]], to);
+      const b = hopLanding(g, [x, y], [way[1], way[2]], to);
+      const freeAhead = L.free(x + way[1] * ART_PX, y + way[2] * ART_PX);
+      if (!a && freeAhead) counts['refused before, free ahead'] = (counts['refused before, free ahead'] ?? 0) + 1;
+      if (!b && freeAhead) counts['refused after, free ahead'] = (counts['refused after, free ahead'] ?? 0) + 1;
+      if (String(a) === String(b)) continue;
+      const up = levelAt(base.map, to[0], to[1]) - levelAt(base.map, ...at);
+      const kind = `${a ? 'moved' : 'refused'}->${b ? 'place' : 'refused'} up ${up} ${shut(to[0], to[1]) ? 'drawn' : 'clear'}`;
+      counts[kind] = (counts[kind] ?? 0) + 1;
+      const list = (samples[kind] ??= []);
+      if (list.length < 8 && x % 16 === 8) list.push(`[${x}, ${y}, '${way[0]}', ${to[0]}, ${to[1]}] told ${told} before ${a} after ${b} freeAhead ${freeAhead}`);
+    }
+  }
+  console.log('PROBE ' + JSON.stringify(counts) + '\n' + JSON.stringify(samples, null, 1));
+}, 240_000);

@@ -20,6 +20,8 @@ export interface FlightGround {
   air: (x: number, y: number) => boolean;
   /** the walk's own rule of a step, for the ground she lands on */
   walk: Open;
+  /** `walk` with the step up or down a level lifted and every other rule kept, for a standing jump (G68); without it a level stops her as it stops a walk */
+  over?: Open;
   /** a tile the kernel lets a jump land on */
   land: (x: number, y: number) => boolean;
   /** a body point inside a drawn block */
@@ -125,7 +127,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
  * level parts from her comes first; with no such place either, the middle, or undefined when it is drawn on. The fallback also checks the footprint on a
  * joined painted oak's tile, where the trunk is recorded as a painted disc.
  */
-export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile, checkMiddle = false): Point | undefined {
+export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'over' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile, checkMiddle = false): Point | undefined {
   const start = tileOf(from);
   const tiles = Math.abs(tile[0] - start[0]) + Math.abs(tile[1] - start[1]);
   // told two tiles from her body (body-ground.ts) the key can aim at a third: no jump goes so far
@@ -167,8 +169,8 @@ export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'disc
   };
   const straight = place((far, to) => ahead(far) || (!walled(to) && on(to)));
   if (straight || (clear && boxFree(clear[0], clear[1], g.walk, near))) return straight ?? clear;
-  // a change of level stops a walk and never a jump (G68): how far up `tile` may lie was asked when it was aimed at. A tile asked from itself is asked for its ground alone
-  const overLevel: Open = (x, y) => (between?.(x, y) && g.air(x, y)) || g.walk(x, y, [x, y]);
+  // a change of level stops a walk and never a jump (G68): how far up `tile` may lie was asked when it was aimed at
+  const overLevel: Open = (x, y, at) => (between?.(x, y) && g.air(x, y)) || (g.over ?? g.walk)(x, y, at);
   const up = place(lineFrom(from, way, overLevel, between ? stops.filter((d) => !d.flat) : stops));
   // a clear middle is here only when a foot reaches it
   return up ?? (checkMiddle ? undefined : clear);
