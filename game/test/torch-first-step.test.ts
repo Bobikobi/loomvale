@@ -75,6 +75,7 @@ function night(race: string, look = 0) {
     setTexture: (key: string) => void (player.texture = { key }),
   };
   const own: Record<string, unknown> = {
+    wolfState: undefined,
     b, unbind: [], look: 'down', time, player, night: 1, normals: undefined, wild: undefined, people: [], torchHeld: false, heldBack: new Map(),
     textures: {
       game: { loop: { get frame() { return frame; } } },
@@ -92,7 +93,7 @@ function night(race: string, look = 0) {
     loadClips: () => undefined, room: undefined, entering: false, peek: { active: false, end: () => undefined }, wakeHeld: undefined, restLoop: undefined, hazards: [], fires: new Map(), campFireAir: new Map(),
   };
   const world = new Proxy(own, {
-    get: (t, k) => (k in t ? t[k as string] : k in WorldScene.prototype ? (WorldScene.prototype as unknown as Record<string | symbol, unknown>)[k] : stub),
+    get: (t, k, receiver) => (k in t ? t[k as string] : k in WorldScene.prototype ? Reflect.get(WorldScene.prototype, k, receiver) : stub),
     set: (t, k, v) => ((t[k as string] = v), true),
   }) as unknown as { bind(s: unknown): void; showPlayer(k: string, frame: number, flip: boolean): void; askNormals(): unknown };
   const session = { state: { player: { race, look, worn: {}, restored: [], bag: {}, attrs: {} } }, started: true, facing: 'down', pos: [9, 9], tick: 0, on: () => () => undefined };

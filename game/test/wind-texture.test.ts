@@ -8,8 +8,8 @@ const SRC = join(__dirname, '../src');
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
 
-// the parity rig draws in a bare context of its own, where no picture was ever laid
-const OWN_CONTEXT = new Set(['box-parity.ts']);
+// the parity rigs draw in a bare context of their own, where no picture was ever laid
+const OWN_CONTEXT = new Set(['box-parity.ts', 'body-parity.ts']);
 
 describe('the wind on the graphics card', () => {
   it('goes up as it is, whatever a picture laid before it left on', () => {

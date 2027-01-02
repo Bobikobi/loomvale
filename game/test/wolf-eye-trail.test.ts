@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { app } from '../src/app';
 import type { FoundCreature } from '../src/clips';
-import { WorldScene } from '../src/scenes/world';
+import { Wolves } from '../src/scenes/wolves';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -19,7 +19,7 @@ function streak(over?: (x: number, y: number, ground: number, known?: boolean) =
   app.painted = { baseMode: true, standsOver: (...a: [number, number, number, boolean?]) => { asks.push(a); return over?.(...a) ?? false; } } as unknown as typeof app.painted;
   let lines: number[][] = [];
   const trailGfx = { lineStyle: () => undefined, lineBetween: (...l: number[]) => { lines.push(l); } };
-  const scene = Object.assign(Object.create(WorldScene.prototype) as object, { trailGfx }) as unknown as {
+  const wolves = Object.assign(Object.create(Wolves.prototype) as object, { trailGfx }) as unknown as {
     trailEye(h: object, found: FoundCreature, frame: number, x: number, y: number, now: number, row: number): void;
   };
   const h = { art: {}, spr: { base: 0.1866, depth: ROW - 9 } };
@@ -28,7 +28,7 @@ function streak(over?: (x: number, y: number, ground: number, known?: boolean) =
   for (let i = 0; i <= 4 * every; i++) {
     lines = [];
     asks.length = 0;
-    scene.trailEye(h, FOUND, 2 + Math.floor(i / every), 300 - (i / every) * 0.4, 200, 1000 + (i * 1000) / rate, ROW);
+    wolves.trailEye(h, FOUND, 2 + Math.floor(i / every), 300 - (i / every) * 0.4, 200, 1000 + (i * 1000) / rate, ROW);
   }
   return { lines, asks };
 }

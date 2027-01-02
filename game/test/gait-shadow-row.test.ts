@@ -76,7 +76,7 @@ function lay(gait: { key: string; info: Sheet; png: Pic }, rest: { key: string; 
   const tex = { [gait.key]: texOf(gait.key, gait.png), [rest.key]: texOf(rest.key, rest.png) };
   const player = { x: 100, y: 200, originX: 0.5, originY: 0, displayWidth: 0, displayHeight: 0, scaleX: 0, flipX: false, texture: tex[gait.key]!, frame: { name: '0', cutHeight: 128 } };
   const scene = Object.assign(Object.create(WorldScene.prototype), {
-    session: {}, game: { loop: { frame: 0 } }, player, lift: 0, flinch: [0, 0], textures: { get: (k: string) => tex[k] }, restStand: () => ({ key: rest.key, flip: false }), bobEnds: { running: false },
+    session: {}, game: { loop: { frame: 0 } }, player, lift: 0, textures: { get: (k: string) => tex[k] }, restStand: () => ({ key: rest.key, flip: false }), bobEnds: { running: false },
   }) as { player: typeof player; lift: number; bobEnds: { running: boolean }; gaitBelow?(): number | undefined };
   const feet = new Map([gait, rest].map((s) => [s.key, { x: 0, stand: 0, sole: new Map(solesOf(s.png).map((r, f) => [String(f), r])) }]));
   const m = Object.assign(Object.create(PaintedMount.prototype), { world: scene, feetOff: feet }) as Mount;
@@ -159,7 +159,7 @@ describe('the ground under her does not move while she walks', () => {
     let asked = 0;
     const loop = { frame: 1 };
     const scene = Object.assign(Object.create(WorldScene.prototype), {
-      session: {}, game: { loop }, player: { texture: tex[gait.key] }, lift: 0, flinch: [0, 0], textures: { get: (k: string) => tex[k] }, restStand: () => { asked++; return { key: rest, flip: false }; },
+      session: {}, game: { loop }, player: { texture: tex[gait.key] }, lift: 0, textures: { get: (k: string) => tex[k] }, restStand: () => { asked++; return { key: rest, flip: false }; },
     }) as { gaitBelow(): number; lift: number };
     const before = scene.gaitBelow();
     // a lift within the frame counts at once, the row is not asked for again
