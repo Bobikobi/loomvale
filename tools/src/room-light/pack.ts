@@ -29,8 +29,10 @@ export function packed(made: readonly Made[]): Lit {
   return { w: WIDE, h, frames, data };
 }
 
-/** What the pictures were worked out from: every row of the sheet but their own. */
-export function sheetMark(rows: Readonly<Record<string, unknown>>): string {
-  const { light: _light, ...rest } = rows;
-  return createHash('sha256').update(JSON.stringify(rest)).digest('hex').slice(0, 16);
+/** What the pictures were worked out from: every row of the sheet but their own; with `picture`, the sheet's file too. */
+export function sheetMark(rows: Readonly<Record<string, unknown>>, picture?: Uint8Array): string {
+  const { light: _light, formed: _formed, ...rest } = rows;
+  const hash = createHash('sha256').update(JSON.stringify(rest));
+  if (picture) hash.update(picture);
+  return hash.digest('hex').slice(0, 16);
 }

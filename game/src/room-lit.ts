@@ -4,7 +4,7 @@
  * drawn, to its glow, to the shade every object throws from it and to the haze round it. Nothing here makes a picture, a list or an object while the room stands open.
  */
 import type * as Phaser from 'phaser';
-import type { RoomSheet } from './house-room';
+import { type RoomSheet, houseKey } from './house-room';
 import type { HourLight } from './room-hours';
 import { type Burn, burning, candleAt, draughtAt, hearthAt, woodAt } from './room-burn';
 import { COVER_DEPTH } from './room-air';
@@ -14,10 +14,16 @@ import { GLOW_DEPTH, SHADE_DEPTH } from './room-shade';
 
 export const litKey = (sheet: string): string => `house:${sheet}:light`;
 export const litUrl = (sheet: string): string => `painted/rooms/${sheet}.light.png`;
+/** What a lit house loads in place of its sheet: the sheet itself, and under it its things as the flames find them by their form (`RoomSheet.formed`). */
+export const formedUrl = (sheet: string): string => `painted/rooms/${sheet}.formed.png`;
 
 /** The shades lie over the room's picture and over what room-air.ts lays again above the shadows of people (`COVER_DEPTH`), under every person; on a piece that stands apart they lie right over it. */
 const SHADE_ON_FLOOR = COVER_DEPTH + 0.01;
 const SHADE_ON_PIECE = 0.004;
+/** The things lit by their form lie right under their shades: on the room's picture, or on the piece that stands apart. */
+const FORM_UNDER = 0.002;
+/** How much of a thing's form its flame holds at its lowest: the light it throws back from the walls stays. */
+const FORM_KEPT = 0.7;
 /** The air, over the glows; its specks and the sparks over that. */
 const AIR_DEPTH = GLOW_DEPTH + 0.05;
 const SPECK_DEPTH = GLOW_DEPTH + 0.06;
@@ -38,6 +44,7 @@ const NEEDS = ['dark', 'back', 'noise', 'speck'] as const;
 
 type Loader = { texture: Phaser.Textures.Texture; frames: NonNullable<RoomSheet['light']>['frames'] };
 interface Lamp { burn: Burn; glow?: Phaser.GameObjects.Image; x: number; y: number; far: number; way: number; reach: readonly [number, number, number]; at: readonly [number, number] }
+interface Form { image: Phaser.GameObjects.Image; of: number }
 interface Shade { image: Phaser.GameObjects.Image; of: 'touch' | 'left' | 'right' | 'low' | number }
 
 /** What the room knows this frame. `night`: how far the flames' light is laid, 0 by day; `dark`: how far the room's dark is; `flash`: a stroke outside, 0 to 1; `look`: the sun on the floor. */
@@ -58,6 +65,7 @@ export const lowShade = (level: number): number => {
 export class RoomLit {
   private readonly lamps: Lamp[] = [];
   private readonly shades: Shade[] = [];
+  private readonly forms: Form[] = [];
   private readonly dark: Phaser.GameObjects.Image;
   private readonly air: Phaser.GameObjects.Shader;
   private readonly flames: Phaser.GameObjects.Shader[] = [];
@@ -97,6 +105,17 @@ export class RoomLit {
       const [what, on] = name.slice(6).split('@') as [string, string?];
       const of = what === 'touch' ? 'touch' : what.startsWith('fire:') ? (what.slice(5) as 'left' | 'right' | 'low') : this.candleLamp(Number(what.slice(6)));
       this.shades.push({ image: this.lay(name, on ? foot.get(on)! + SHADE_ON_PIECE : SHADE_ON_FLOOR).setTint(INK).setVisible(of === 'touch'), of });
+    }
+    const sheet = scene.textures.get(houseKey(d.id));
+    for (const [name, [x, y, w, h, atX, atY]] of Object.entries(d.formed?.frames ?? {})) {
+      // an older file than these rows, kept by a browser: the things are then as flat as they are painted
+      const source = sheet.source[0]!;
+      if (x + w > source.width || y + h > source.height) continue;
+      if (!sheet.has(name)) sheet.add(name, 0, x, y, w, h);
+      const [what, on] = name.slice(5).split('/')[0]!.split('@') as [string, string?];
+      const of = what === 'fire' ? 0 : what === 'lantern' ? 1 : this.candleLamp(Number(what.slice(6)));
+      const depth = (on ? foot.get(on)! + SHADE_ON_PIECE : SHADE_ON_FLOOR) - FORM_UNDER;
+      this.forms.push({ image: scene.add.image(...this.unit(atX, atY), houseKey(d.id), name).setOrigin(0).setDisplaySize(w / px, h / px).setDepth(depth).setVisible(false), of });
     }
     const door = [d.size[0] / 2, d.size[1]] as const;
     const lamp = (name: string, x: number, y: number, reach: readonly [number, number, number]): void => {
@@ -228,6 +247,10 @@ export class RoomLit {
       const tint = glowTint(l.burn.light);
       if (l.glow.tintTopLeft !== tint) l.glow.setTint(tint);
       l.glow.x = l.x + GLOW_SWAY * l.burn.lean;
+    }
+    for (let i = 0; i < this.forms.length; i++) {
+      const { image, of } = this.forms[i]!;
+      show(image, night * (FORM_KEPT + (1 - FORM_KEPT) * this.lamps[of]!.burn.light));
     }
     const fire = this.lamps[0]!.burn;
     const low = lowShade(fire.level);

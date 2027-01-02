@@ -5,7 +5,8 @@ import { describe, expect, test } from 'vitest';
 
 import { type RoomSheet } from '../../game/src/house-room';
 import { HOUSES } from '../../game/src/room-house';
-import { cutsOf, floorTopOf, flameNames, place } from '../src/room-light/bake';
+import { Field, cutsOf, flameNames, floorTopOf, laid, place } from '../src/room-light/bake';
+import { type Flame, facing, shapes, standing } from '../src/room-light/form';
 import { sheetMark } from '../src/room-light/pack';
 import { tileAt } from '../src/room-light/tile';
 import { AIR_TILE } from '../../game/src/room-lit-shaders';
@@ -46,6 +47,37 @@ describe.each(lit)('the light of %s', (id) => {
     }
   });
 
+  test('the sheet it is drawn from is the painted one, its rings alone let go, with its things by their form under it', () => {
+    const painted = readFileSync(join(root, 'game/painted/rooms', `${id}.png`));
+    expect(d.formed?.of).toBe(sheetMark(d as unknown as Record<string, unknown>, painted));
+    const was = PNG.sync.read(painted);
+    const now = PNG.sync.read(readFileSync(join(root, 'game/painted/rooms', `${id}.formed.png`)));
+    expect(now.width).toBe(was.width);
+    for (const [x, y, w, h] of Object.values(d.formed!.frames)) expect(x >= 0 && y >= was.height && x + w <= now.width && y + h <= now.height).toBe(true);
+    let changed = 0;
+    for (let i = 0; i < was.width * was.height; i++) {
+      if (was.data[i * 4 + 3] !== now.data[i * 4 + 3]) throw new Error(`the shape of the sheet changed at ${i}`);
+      if (was.data[i * 4 + 3] && [0, 1, 2].some((c) => was.data[i * 4 + c] !== now.data[i * 4 + c])) changed++;
+    }
+    if (d.outline === 'soft') { expect(changed).toBeGreaterThan(0); expect(changed / (d.size[0] * d.size[1])).toBeLessThan(0.08); } else expect(changed).toBe(0);
+  });
+
+  test('a thing keeps its own colour where the flames find it by its form', () => {
+    const now = PNG.sync.read(readFileSync(join(root, 'game/painted/rooms', `${id}.formed.png`)));
+    const at = (x: number, y: number): number[] => [...now.data.subarray((y * now.width + x) * 4, (y * now.width + x) * 4 + 4)];
+    for (const [name, [x, y, w, h, atX, atY]] of Object.entries(d.formed!.frames)) {
+      if (name.includes('@')) continue;
+      const sums = [0, 0, 0, 0, 0, 0];
+      for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) {
+        const lit = at(x + u, y + v);
+        if (!lit[3]) continue;
+        const flat = at(1 + atX + u, 1 + atY + v);
+        for (let c = 0; c < 3; c++) { sums[c]! += flat[c]!; sums[c + 3]! += lit[c]!; }
+      }
+      for (const c of [1, 2]) expect(Math.abs(sums[c + 3]! / sums[3]! / (sums[c]! / sums[0]!) - 1), name).toBeLessThan(0.12);
+    }
+  });
+
   test('every object has its own shape, and one rule says how each is held', () => {
     for (const c of cuts) expect(c.mask.some((v) => v > 0), c.o.id).toBe(true);
     const held = new Map(place(cuts, floorTopOf(d)).map((p) => [p.o.id, p.stance]));
@@ -59,4 +91,18 @@ test('the air’s noise meets itself at every edge', () => {
     expect(tileAt(c, 0, i)).toBe(tileAt(c, AIR_TILE, i));
     expect(tileAt(c, i, 0)).toBe(tileAt(c, i, AIR_TILE));
   }
+});
+
+test('a round thing turns from its flame by degrees: no line stands down its middle', () => {
+  const [W, H] = [60, 60];
+  const o = { id: 'jar', name: 'jar', at: [20, 20] as const, frame: [0, 0, 20, 24] as const, foot: [10, 24] as const, fixed: true, form: 'round' as const, from: 'approved' };
+  const d = { size: [W, H], stones: [] } as unknown as RoomSheet;
+  const room = laid(d, [{ o, mask: new Uint8Array(20 * 24).fill(1), w: 20, h: 24 }], 10, () => [120, 80, 50]);
+  const turn = shapes(room.shaped, room.shown, new Field(W, H, new Float32Array(W * H).fill(0.3)));
+  const flame: Flame = { at: [58, 30], ground: 46, lift: 0 };
+  const takes = facing(flame, room.shaped, room.shown, turn, standing(room.shaped, room.shown, W, H, 10), W, () => false);
+  const row = Array.from({ length: 20 }, (_, u) => takes[32 * W + 20 + u]!);
+  expect(row[17]! / row[2]!).toBeGreaterThan(2);
+  const steps = row.slice(1).map((v, i) => v - row[i]!);
+  expect(Math.max(...steps)).toBeLessThan((Math.max(...row) - Math.min(...row)) * 0.25);
 });

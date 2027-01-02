@@ -12,7 +12,7 @@ const d = JSON.parse(readFileSync(join(__dirname, '..', 'painted', 'rooms', 'mar
 type Said = (name: string, value: unknown) => void;
 interface Drawn { frame: string; x: number; y: number; depth: number; blend: number; alpha: number; visible: boolean; tintTopLeft: number; config?: { setupUniforms(set: Said): void } }
 
-function build(sheet: RoomSheet = d) {
+function build(sheet: RoomSheet = d, tall = 700) {
   const made: Drawn[] = [];
   const thing = (frame: string, x: number, y: number, config?: Drawn['config']): Drawn => {
     const it: Record<string, unknown> & Drawn = { frame, x, y, depth: 0, blend: 0, alpha: 1, visible: true, tintTopLeft: 0xffffff, ...(config && { config }) };
@@ -21,7 +21,7 @@ function build(sheet: RoomSheet = d) {
     made.push(it);
     return it;
   };
-  const texture = { key: 'light', source: [{ width: 1024, height: 400 }], setFilter: () => undefined, has: () => false, add: () => undefined };
+  const texture = { key: 'light', source: [{ width: 1024, height: tall }], setFilter: () => undefined, has: () => false, add: () => undefined };
   const scene = {
     textures: { exists: () => true, get: () => texture },
     add: { image: (x: number, y: number, _k: string, frame: string) => thing(frame, x, y), shader: (c: { name: string; setupUniforms(set: Said): void }, x: number, y: number) => thing(c.name, x, y, c) },
@@ -72,6 +72,28 @@ describe('a room lit by its flames', () => {
     lit.step(frame({ night: 0, dark: 0, minute: 780 }));
     expect([...of('glow:'), ...of('dark'), ...of('shade:fire'), ...of('shade:candle')].some((p) => p.visible)).toBe(false);
     expect(of('shade:touch').every((p) => p.visible)).toBe(true);
+  });
+
+  test('the things lit by their form lie under their own shades and under people, each with its flame, and by day not at all', () => {
+    const { lit, frame, of } = build();
+    expect(of('form:').map((p) => p.frame).sort()).toEqual(Object.keys(d.formed!.frames).sort());
+    for (const f of of('form:')) {
+      const on = f.frame.split('/')[0]!.split('@')[1];
+      const shade = of('shade:').filter((s) => s.frame.split('@')[1] === on);
+      expect(f.depth).toBeGreaterThan(COVER_DEPTH);
+      if (shade.length) expect(f.depth).toBeLessThan(Math.min(...shade.map((s) => s.depth)));
+      expect(f.depth).toBeLessThan(SHADE_DEPTH);
+    }
+    lit.step(frame({}));
+    for (const f of of('form:fire')) expect(f.alpha).toBeCloseTo(0.7 + 0.3 * lit.hearth.light, 6);
+    lit.step(frame({ night: 0, dark: 0, minute: 780 }));
+    expect(of('form:').some((p) => p.visible)).toBe(false);
+  });
+
+  test('a sheet of an older file than its rows has no such things, and the room is lit all the same', () => {
+    const { lit, of } = build(d, 473);
+    expect(lit).toBeDefined();
+    expect(of('form:')).toHaveLength(0);
   });
 
   test('a low fire throws the soft shades in place of the sharp ones', () => {

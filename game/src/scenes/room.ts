@@ -19,7 +19,7 @@ import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, ho
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, glowUnder, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowPool } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { RoomAir } from '../room-air';
-import { type LitFrame, RoomLit, litKey, litUrl } from '../room-lit';
+import { type LitFrame, RoomLit, formedUrl, litKey, litUrl } from '../room-lit';
 import { HouseRoom, type RoomSheet, houseFlameGlows, houseHazes, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
 import { strikeGain, strikeOf, STRIKE_TEXEL } from '../room-strike';
 import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
@@ -117,7 +117,7 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, npcId: string, p
   const sheet = HOUSES[npcId]?.sheet;
   // each asked for on its own: a file that failed on one visit is fetched again on the next
   if (sheet && !scene.textures.exists(houseKey(sheet))) {
-    scene.load.image(houseKey(sheet), houseUrl(sheet, 'png'));
+    scene.load.image(houseKey(sheet), HOUSES[npcId]?.lit ? formedUrl(sheet) : houseUrl(sheet, 'png'));
     queued = true;
   }
   if (sheet && !scene.cache.json.exists(houseKey(sheet))) {

@@ -111,6 +111,11 @@ vec4 hearth (vec2 p) {
   // the hollow between the logs is a bed of coals: it glows dull red, brighter and darker in patches that wander
   float bed = 1.0 - smoothstep(0.35, 1.0, length(vec2((p.x - uFoot.x) / (uFoot.w * 0.72), (p.y - uFoot.y + 4.0) / 6.5)));
   bed *= (0.45 + 0.55 * smoothstep(10.0, 3.0, over)) * (0.2 + 0.8 * smoothstep(0.3, 0.75, noise(vec2(p.x * 0.42 + 5.0, p.y * 0.5 - uTime * 0.3))));
+  // and the whole of it breathes: it swells and sinks over some seconds, no patch with the next, deepest when little wood is left and the flames hide none of it
+  float swell = 0.5 + 0.34 * sin(uTime * 0.95 + p.x * 0.035) + 0.16 * sin(uTime * 0.57 + p.x * 0.1 + p.y * 0.2);
+  float breath = mix(1.0, 0.38 + 1.24 * swell * swell * (3.0 - 2.0 * swell), 0.9 - 0.45 * uBurn.w);
+  ember *= breath;
+  bed *= breath;
   vec3 coals = vec3(1.0, 0.42, 0.12) * glow + vec3(0.72, 0.22, 0.04) * ember * (0.55 + 0.4 * uBurn.w) + vec3(0.5, 0.11, 0.02) * bed * (0.45 + 0.4 * uBurn.w);
   vec4 fire = vec4(c * a + coals * (1.0 - a), a);
   // no flame is ever before the pot; its bottom and its lower sides take the light from under them instead, the more the fire gives

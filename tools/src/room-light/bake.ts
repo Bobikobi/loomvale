@@ -5,6 +5,7 @@
  */
 import { HOUSES, CELL } from '../../../game/src/room-house';
 import { type RoomObject, type RoomSheet, flameLights, houseFlameGlows, houseLights } from '../../../game/src/house-room';
+import { type Flame, type Stand, facing, shapes, standing, thrownBy } from './form';
 import { SHADE_FAR, type RoomLight, type Share, glowUnder, shadeAt, shadeUnder } from '../../../game/src/room-shade';
 
 export type Spot = readonly [number, number];
@@ -13,7 +14,7 @@ type Box = [x: number, y: number, w: number, h: number];
 /** Art pixels to a texel of every picture here: half the plate each way. */
 export const TEXEL = 2;
 /** The floor is seen from above at a slant (room-air.ts). */
-const SLANT = 0.62;
+export const SLANT = 0.62;
 /** What the still dark keeps of each flame's light; the rest is in the flame's own picture, so a flame that dips takes its light with it. Together at full strength they are the night the room had. */
 const KEPT = { fire: 0.56, lantern: 0.85, candle: 0.55 } as const;
 /** The light a flame has through most of its life (room-burn.ts): at it the room is as light as the night it had, so a flame at its fullest stands a little over and a low one under. */
@@ -24,14 +25,23 @@ const MOST = { fire: 1.62, candle: 1.85 } as const;
 const RIM = 0.55;
 /** How much of the fire's light its own logs do not take. */
 const BED = 0.6;
-const STONES = 0.35;
+const STONES = 0.75;
 /** How much more the fire gives halfway out in its circle than the night it had. */
 const OUTER = 0.36;
 /** How far to each side of its middle the fire's light leans, art px: the two shades between which the flame sways. */
 const SWAY = 9;
-/** How much the near side of a thing gains and its far side loses of a flame's light. */
-const NEAR_SIDE = 0.32;
-const FAR_SIDE = 0.6;
+/** The most of a flame's light a thing keeps off another one, by the flame, and off the boards right behind it: the far side of a thing is dim and never black, and keeps its own colour. */
+const OFF = { fire: 0.5, lantern: 0, candle: 0.8 } as const;
+const OFF_WALL = 0.34;
+/** What stands under a table is in its shade already. */
+const UNDER = 0.45;
+/** The fire lies lower than a table's top and its hood throws its light down again: for what stands high it is this much higher, art px. */
+const LIFT = 40;
+/** No lit piece of a painting goes over this, or it would lose its inner drawing; and how far a thing may be brought back to the light it had as a whole. */
+const WHITE = 0.86;
+const EVEN = [0.8, 1.6] as const;
+/** The rest of the room's light comes from the flames too, thrown back by its walls: how much less of it a side turned from them has, and how much more one turned to them. */
+const BACK = [0.45, 0.16] as const;
 
 /** One picture of numbers at the plate's own size. */
 export class Field {
@@ -185,31 +195,12 @@ function touch(p: Placed, w: number, h: number): Field {
 }
 
 /** Who is seen at each pixel, by its place in the list, -1 for the bare room: a thing on another lies over it, and one that stands nearer lies over one behind. */
-function owners(all: readonly Placed[], w: number, h: number): Int16Array {
+export function owners(all: readonly Placed[], w: number, h: number): Int16Array {
   const deep = (p: Placed): number => (p.host ? 1 + deep(p.host) : 0);
   const root = (p: Placed): Placed => (p.host ? root(p.host) : p);
   const order = all.map((p, i) => ({ p, i })).sort((a, b) => (root(a.p).stance === 'wall' ? 0 : root(a.p).foot) - (root(b.p).stance === 'wall' ? 0 : root(b.p).foot) || deep(a.p) - deep(b.p) || a.p.foot - b.p.foot);
   const out = new Int16Array(w * h).fill(-1);
   for (const { p, i } of order) for (let v = 0; v < p.h; v++) for (let u = 0; u < p.w; u++) if (p.mask[v * p.w + u]) out[(p.o.at[1] + v) * w + p.o.at[0] + u] = i;
-  return out;
-}
-
-/** How each pixel of a thing is turned, as if every thing were round: out from its middle, strongest at its edge. */
-function turned(all: readonly Placed[], w: number, h: number): { x: Float32Array; y: Float32Array } {
-  const out = { x: new Float32Array(w * h), y: new Float32Array(w * h) };
-  for (const p of all) {
-    if (p.stance === 'flat') continue;
-    const f = new Field(w, h);
-    for (let v = 0; v < p.h; v++) for (let u = 0; u < p.w; u++) if (p.mask[v * p.w + u]) f.a[(p.o.at[1] + v) * w + p.o.at[0] + u] = 1;
-    const s = Math.max(1.2, Math.min(4.5, Math.min(p.w, p.h) * 0.16));
-    const b = soft(f, s, [p.o.at[0] - 2, p.o.at[1] - 2, p.o.at[0] + p.w + 2, p.o.at[1] + p.h + 2]);
-    for (let v = 0; v < p.h; v++) for (let u = 0; u < p.w; u++) {
-      if (!p.mask[v * p.w + u]) continue;
-      const [x, y] = [p.o.at[0] + u, p.o.at[1] + v];
-      out.x[y * w + x] = -(b.at(x + 1, y) - b.at(x - 1, y)) * s * 1.25;
-      out.y[y * w + x] = -(b.at(x, y + 1) - b.at(x, y - 1)) * s * 1.25;
-    }
-  }
   return out;
 }
 
@@ -220,12 +211,35 @@ export interface Made { name: Name; box: Box; w: number; h: number; rgba: Float3
 /** The flames of a room in the order of `flameLights`: the fire, the lantern where it has one, its candles. */
 export const flameNames = (d: RoomSheet): string[] => ['fire', ...(d.lantern ? ['lantern'] : []), ...d.candles.map((_, i) => `candle${i}`)];
 
-/** `painted`: the colour of the room's own picture at an art pixel, 0 to 255. */
-export function bake(d: RoomSheet, cuts: readonly Cut[], floorTop: number, painted: (x: number, y: number) => readonly [number, number, number]): Made[] {
+export type Colour = (x: number, y: number) => readonly [number, number, number];
+/** The things of a room and who is seen where; `shaped` and `shown` have the parts of its own walls that stand out from them too (`stones`: the grey ones in a box). */
+export interface Laid { all: Placed[]; seen: Int16Array; shaped: Placed[]; shown: Int16Array }
+export function laid(d: RoomSheet, cuts: readonly Cut[], floorTop: number, painted: Colour): Laid {
   const [W, H] = d.size;
   const all = place(cuts, floorTop);
   const seen = owners(all, W, H);
-  const round = turned(all, W, H);
+  const [shaped, shown] = [[...all], seen.slice()];
+  for (const { id, at, size: [w, h] } of d.stones ?? []) {
+    const f = new Field(W, H);
+    for (let y = at[1]; y < at[1] + h; y++) for (let x = at[0]; x < at[0] + w; x++) {
+      const c = painted(x, y);
+      if (seen[y * W + x]! < 0 && Math.max(...c) - Math.min(...c) < 41 && 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 25) f.a[y * W + x] = 1;
+    }
+    const b = soft(f, 2);
+    const mask = Uint8Array.from({ length: w * h }, (_, i) => Number(b.at(at[0] + (i % w), at[1] + Math.floor(i / w)) > 0.5 && seen[(at[1] + Math.floor(i / w)) * W + at[0] + (i % w)]! < 0));
+    const o: RoomObject = { id, name: id, at, frame: [0, 0, w, h], foot: [w / 2, h], fixed: true, form: 'stone', from: 'approved' };
+    mask.forEach((on, i) => { if (on) shown[(at[1] + Math.floor(i / w)) * W + at[0] + (i % w)] = shaped.length; });
+    shaped.push({ o, mask, w, h, stance: 'wall', foot: at[1] + h, tall: h });
+  }
+  return { all, seen, shaped, shown };
+}
+
+/** How the flames find each pixel of a thing beside the flat light, 1 where nothing has a form; `of`: the flame that lights its thing most, by its place in `flameNames`, -1 for none; `over`: the piece that stands apart it is seen on, by its place in `front`. */
+export interface Formed { takes: Float32Array; /** how the flames find it by its turn alone */ found: Float32Array; of: Int8Array; over: Int16Array; front: RoomSheet['stand'] }
+
+/** `painted`: the colour of the room's own picture at an art pixel, 0 to 255. */
+export function bake(d: RoomSheet, { all, seen, shaped, shown }: Laid, floorTop: number, painted: Colour): { made: Made[]; formed: Formed } {
+  const [W, H] = d.size;
   const names = flameNames(d);
   const house = Object.values(HOUSES).find((h) => h.sheet === d.id)!;
   const lights = houseLights(d, house);
@@ -269,24 +283,7 @@ export function bake(d: RoomSheet, cuts: readonly Cut[], floorTop: number, paint
     for (let c = 0; c < 3; c++) light[0]![c]!.a[i]! *= 1 + OUTER * 4 * half * (1 - half);
     for (let n = 0; n < names.length; n++) share[n]!.a[i] = sum > 0 ? Math.sqrt(Math.min(1, parts[n]! * 2.2) * (parts[n]! / sum)) : 0;
   }
-  // the near side of a thing takes more of each flame, the far side less
-  const shine = names.map((_, n) => {
-    const at = art(flames[n]!);
-    const from: Spot = n === 0 ? [d.fire.floor[0], d.fire.at[1] + 10] : at;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      const [nx, ny] = [round.x[i]!, round.y[i]!];
-      if (!nx && !ny) continue;
-      // the fire's own stones stand in its light all round
-      if (n === 0 && (all[seen[i]!]?.o.id === d.fire.on || all[seen[i]!]?.host?.o.id === d.fire.on)) continue;
-      const [lx, ly] = [from[0] - x, from[1] - y];
-      const far = Math.hypot(lx, ly) || 1;
-      const face = Math.max(-1, Math.min(1, (nx * lx + ny * ly) / far));
-      const k = 1 + face * (face > 0 ? NEAR_SIDE : FAR_SIDE);
-      for (let c = 0; c < 3; c++) light[n]![c]!.a[i] = Math.min(1, light[n]![c]!.a[i]! * k);
-    }
-    return from;
-  });
+  const shine = names.map((_, n): Spot => (n === 0 ? [d.fire.floor[0], d.fire.at[1] + 10] : art(flames[n]!)));
 
   // the logs of an open fire are seen against the light that stands over them: they take less of it, or their dark sides and their embers are one
   const open = d.fire.open;
@@ -354,6 +351,83 @@ export function bake(d: RoomSheet, cuts: readonly Cut[], floorTop: number, paint
     }
   });
 
+  // ---- the form: how much of the flames' light each pixel of a thing takes by how it is turned, and what another thing keeps off it
+  const colour = Array.from({ length: W * H }, (_, i) => painted(i % W, Math.floor(i / W)));
+  const grey = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  const turn = shapes(shaped, shown, new Field(W, H, Float32Array.from(colour, (c) => grey(c) / 255)));
+  const stands: Stand = standing(shaped, shown, W, H, floorTop);
+  const isOn = (p: Placed, id?: string): boolean => p.o.id === id || p.host?.o.id === id;
+  const spots = names.map((name, n): { f: Flame; mute: (p: Placed) => boolean } => {
+    if (n === 0) return { f: { at: open ? [open.foot[0], open.foot[1] - 0.45 * open.tall] : d.fire.at, ground: d.fire.floor[1], lift: LIFT }, mute: (p) => isOn(p, d.fire.on) };
+    if (name === 'lantern') return { f: { at: [d.lantern!.at[0] + d.lantern!.lit[2] / 2, d.lantern!.at[1] + d.lantern!.lit[3] * 0.6], ground: floorTop + 8, lift: 0 }, mute: () => true };
+    const c = d.candles[n - 1 - Number(!!d.lantern)]!;
+    const body = all.find((p) => p.o.id === c.on)!;
+    return { f: { at: [c.at[0] + 6.6, c.at[1] + 6], ground: body.foot + (body.host?.tall ?? 0), lift: 0 }, mute: (p) => p === body || p === body.host };
+  });
+  /** What the shades leave of the light at a place when each flame is as it usually is. */
+  const left = (i: number): number => [...shades].reduce((v, [name, f]) => v * (1 - f.a[i]! * (name === 'touch' ? 1 : name === 'fire:low' ? 0 : name.startsWith('fire:') ? 0.6 : 0.98)), 1);
+  const before = Float32Array.from({ length: W * H }, (_, i) => left(i));
+  spots.forEach(({ f, mute }, n) => {
+    const most = OFF[kind(n)];
+    if (!most) return;
+    const off = thrownBy(f, shaped, shown, stands, W, H, floorTop, mute);
+    for (let i = 0; i < W * H; i++) {
+      if (!off.a[i]) continue;
+      const on = shaped[shown[i]!];
+      if (!on || on.stance === 'flat') { if (i >= floorTop * W) continue; }
+      const v = off.a[i]! * share[n]!.a[i]! * (on && on.stance !== 'flat' ? most * (on.stance === 'floor' && on.host ? UNDER : 1) : OFF_WALL);
+      for (const name of n === 0 ? ['fire:left', 'fire:right', 'fire:low'] : [names[n]!]) { const into = shades.get(name)!; into.a[i] = Math.max(into.a[i]!, v); }
+    }
+  });
+  const k = spots.map(({ f }, n) => facing(f, shaped, shown, turn, stands, W, (p) => n === 0 && !!open && p.host?.o.id === d.fire.on));
+  const takesLight = new Float32Array(W * H).fill(1);
+  const turnedTo = new Float32Array(W * H).fill(1);
+  const flat = new Float32Array(W * H);
+  const most = new Float32Array(W * H);
+  const soup = d.pot?.soup;
+  for (let i = 0; i < W * H; i++) {
+    const [x, y] = [i % W, Math.floor(i / W)];
+    const by = (even: boolean): number[] => [0, 1, 2].map((c) => dark[c]!.a[i]! * names.reduce((v, _, n) => v * (1 + Math.min(1, light[n]![c]!.a[i]!) * USUAL[kind(n)] * (even ? 1 : k[n]![i]!)), 1));
+    const even = by(true);
+    flat[i] = grey(even);
+    most[i] = Math.max(...even.map((v, c) => (v * colour[i]![c]!) / 255));
+    // where the logs glow and the soup lies the light is their own
+    const own = Math.max(bedOf(x, y), soup && ((x + 0.5 - soup[0]) / (soup[2] + 1)) ** 2 + ((y + 0.5 - soup[1]) / (soup[3] + 1)) ** 2 < 1 ? 1 : 0);
+    const all3 = names.reduce((v, _, n) => v + light[n]![0]!.a[i]!, 0.1);
+    const found = names.reduce((v, _, n) => v + light[n]![0]!.a[i]! * k[n]![i]!, 0.1) / all3;
+    turnedTo[i] = found;
+    const rest = 1 - BACK[0] * Math.max(0, 1 - found) + BACK[1] * Math.min(1, Math.max(0, found - 1));
+    takesLight[i] = 1 + ((grey(by(false)) / flat[i]!) * rest - 1) * (1 - own);
+  }
+  const of = new Int8Array(shaped.length).fill(-1);
+  shaped.forEach((p, n) => {
+    if (!p.o.form) return;
+    const mine: number[] = [];
+    for (let y = p.o.at[1]; y < p.o.at[1] + p.h; y++) for (let x = p.o.at[0]; x < p.o.at[0] + p.w; x++) if (shown[y * W + x] === n) mine.push(y * W + x);
+    if (!mine.length) return;
+    const sums = names.map((_, m) => mine.reduce((v, i) => v + light[m]![0]!.a[i]!, 0));
+    of[n] = sums.indexOf(Math.max(...sums));
+    // as a whole a thing keeps the light it had, and where it would go white it stops short, by its soft picture, so that what is drawn in it stays
+    const face = new Field(W, H);
+    const has = new Field(W, H);
+    for (const i of mine) { face.a[i] = most[i]!; has.a[i] = 1; }
+    const box = [p.o.at[0] - 4, p.o.at[1] - 4, p.o.at[0] + p.w + 4, p.o.at[1] + p.h + 4] as const;
+    const [a, b] = [soft(face, 1.4, box), soft(has, 1.4, box)];
+    const want = mine.reduce((v, i) => v + grey(colour[i]!) * flat[i]! * before[i]!, 0);
+    const raw = mine.map((i) => takesLight[i]!);
+    let bring = 1;
+    for (let round = 0; round < 4; round++) {
+      mine.forEach((i, j) => {
+        const [to, v] = [raw[j]! * bring, (a.a[i]! / b.a[i]!) * raw[j]! * bring];
+        const knee = WHITE * 0.68;
+        const held = v <= knee ? 1 : (knee + (WHITE - knee) * (1 - Math.exp(-(v - knee) / (WHITE - knee)))) / v;
+        takesLight[i] = Math.max(Math.min(1, to), to * held);
+      });
+      const got = mine.reduce((v, i) => v + grey(colour[i]!) * flat[i]! * left(i) * takesLight[i]!, 0);
+      bring = Math.min(EVEN[1], Math.max(EVEN[0], bring * (want / got)));
+    }
+  });
+
   // ---- cut to their boxes, half the size
   const out: Made[] = [];
   const small = (name: Name, get: (i: number, c: number) => number, channels: 3 | 1, [bx, by, bw, bh]: Box): void => {
@@ -418,7 +492,7 @@ export function bake(d: RoomSheet, cuts: readonly Cut[], floorTop: number, paint
     }
     out.push({ name: 'before', box: [bx, by, w, h], w, h, rgba });
   }
-  return out;
+  return { made: out, formed: { takes: takesLight, found: turnedTo, of: Int8Array.from(shown, (o) => (o < 0 ? -1 : of[o]!)), over, front } };
 }
 
 export const floorTopOf = (d: RoomSheet): number => Object.values(HOUSES).find((h) => h.sheet === d.id)!.wall * CELL * d.px + d.inside[1] - 7;

@@ -28,6 +28,9 @@ export interface RoomObject {
   on?: string;
   /** how high it stands, art px, where its picture shows its top too (a bed, a table, a wall seen from above); 0: it lies flat and throws no shade. Left out, its picture's own height */
   tall?: number;
+  /** what kind of body it is, for how the flames light it (tools/src/room-light/form.ts). Left out, it is as flat as it is painted. `mouth`: the opening of a round one: its row, half its width and half its depth */
+  form?: 'round' | 'iron' | 'box' | 'seat' | 'bed' | 'pan' | 'post' | 'stone' | 'logs' | 'balls' | 'rod' | 'soft';
+  mouth?: readonly [row: number, across: number, deep: number];
   from: string;
 }
 
@@ -89,6 +92,12 @@ export interface RoomSheet {
   /** where its pictures come from; a row's `from` names one */
   sources: Readonly<Record<string, string>>;
   objects: RoomObject[];
+  /** parts of the room's own walls that stand out from them and have a form as an object has: the grey stones in a box */
+  stones?: { id: string; at: Spot; size: Spot }[];
+  /** `soft`: the near-black ring drawn round each thing is laid in the thing's own darker colour, in `<id>.formed.png` alone. Without this row it stays as it was painted */
+  outline?: 'soft';
+  /** where the things lit by their own form lie in `<id>.formed.png` (the sheet itself with these pictures under it, loaded in its place by a lit house), full size; the numbers as in `light`. `of`: the rows and the sheet they were worked out from */
+  formed?: { of: string; frames: Readonly<Record<string, readonly [x: number, y: number, w: number, h: number, atX: number, atY: number]>> };
   /** the pictures of the room's light and shades (room-lit.ts), worked out from all of the above by tools/src/room-light: each one's place in `<id>.light.png` and its corner in the room's picture. `of`: the sheet they were worked out from. `wall`: the art px row where the back wall meets the floor */
   light?: { of: string; wall: number; frames: Readonly<Record<string, readonly [x: number, y: number, w: number, h: number, atX: number, atY: number]>> };
 }
