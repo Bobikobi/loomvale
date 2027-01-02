@@ -112,6 +112,8 @@ export function roomFigure(
 
 /** The longest the waking stays dark for the figure's own sheets, ms: past it she wakes as she is and each sheet comes in when it lands. */
 export const WAKE_HOLD_MS = 2000;
+/** The longest it stays dark in all, ms, while the ground she stands on is not whole yet (a slow line): past it she wakes on the overview and the ground comes in under her. */
+export const GROUND_HOLD_MS = 4000;
 
 /**
  * The player as they stand facing the viewer, the sheet and the frame: what the world draws at rest, for a window that shows the player's own figure.

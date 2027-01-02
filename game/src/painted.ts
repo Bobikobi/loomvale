@@ -138,7 +138,7 @@ import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
 import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
-import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
+import { PaintedStream, STREAM, decodeLayer, fileKey, firstLayers, layerKey, viewOn, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { bleedOf, bushHold, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, crownSized, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
@@ -4454,7 +4454,34 @@ export class PaintedMount {
     if (!st || !(st.standingLit() || (!this.hold.has('nonear4c') && st.nearLit())) || this.litMinute < 0) return false;
     const now = performance.now();
     this.litSince ??= now;
+    if (this.onRoundLit && st.roundLit()) {
+      this.onRoundLit();
+      this.onRoundLit = undefined;
+    }
     return now - this.litSince >= SETTLE_MS;
+  }
+
+  private onRoundLit?: () => void;
+  /** A tile's middle in scene px. */
+  private scenePx(at: readonly [number, number]): [number, number] {
+    return [(at[0] - this.x0 + 0.5) * 64, (at[1] - this.y0 + 0.5) * 64];
+  }
+
+  /**
+   * Whether, for a game that begins at `at` (tiles) on a streamed land, the units round her are still to come; `then` is called once as they and the view stand, in place of the last one that
+   * waited. It is asked of her place, not of the land: the title's own view may stand while a saved game's place is still on its way.
+   * False where there is nothing to wait for: `then` is not called.
+   */
+  untilRoundLit(at: readonly [number, number], then: () => void): boolean {
+    if (!this.tiles || (this.litSince !== undefined && this.stream?.roundLit(this.scenePx(at)))) return false;
+    this.onRoundLit = then;
+    return true;
+  }
+
+  /** Whether the ground at `at` (tiles) stands: the unit it lies in is lit. True where there is none to wait for (a land laid whole, a place outside the painted one). */
+  groundStands(at: readonly [number, number]): boolean {
+    const unit = this.stream?.unitAt(this.scenePx(at));
+    return !unit || this.stream!.isLit(unit);
   }
 
   /** Whether a unit's grass is still on its way: asked of the worker, or its ground picture not yet laid. The rigs wait for it (deferredDone, painted-gate, stepped-clock); the game's own work does not. */
@@ -9124,38 +9151,33 @@ export class PaintedMount {
 
 export { PREVIEW_QUERY, presenceOf, zoomOf };
 
-/** the land's whole pictures in the order the first frame needs them: the plate, the walls, the pieces and the water's bed, then their relief */
-/**
- * The first layers of the units round the player's start, nearest first, for the early fetch: the start is the map's spawn, the view the window's size at one scene px a CSS px
- * (the phone's camera, zoom 4), padded as the stream pads it. The stream takes them over at build (its port's fetch reads the early ones first).
- */
 function earlyUnitKey(key: string, bare: string, selected: string): string {
   return selected === bare ? key : `${key}:${selected}`;
 }
 
-function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string, seats?: BuiltSeats): { key: string; url: string }[] {
+/**
+ * The first layers of the units round the player's start, for the early fetch: the start is the map's spawn, the units those within the window's size at one scene px a CSS px (the phone's
+ * camera, zoom 4), padded as the stream pads it, and the first of them the ones the camera shows (firstLayers). The stream takes them over at build (its port's fetch reads the early ones first).
+ */
+function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string, seats?: BuiltSeats): { key: string; url: string; of: string }[] {
   const spawn = (mount.bundle.map as { spawn?: { x: number; y: number } }).spawn ?? { x: mount.x0, y: mount.y0 };
   const px = (spawn.x - mount.x0 + 0.5) * 64;
   const py = (spawn.y - mount.y0 + 0.5) * 64;
-  const hw = (typeof window === 'undefined' ? 422 : window.innerWidth / 2) + STREAM.pad;
-  const hh = (typeof window === 'undefined' ? 195 : window.innerHeight / 2) + STREAM.pad;
-  const near = tiles.units
-    .filter((u) => {
-      const r = u.reach ?? u;
-      return r.x < px + hw && r.x + r.w > px - hw && r.y < py + hh && r.y + r.h > py - hh;
-    })
-    .sort((a, b) => Math.hypot(a.x + a.w / 2 - px, a.y + a.h / 2 - py) - Math.hypot(b.x + b.w / 2 - px, b.y + b.h / 2 - py));
-  const out: { key: string; url: string }[] = [];
-  for (const name of ['ground', 'walls', 'objects']) for (const u of near) {
-    const l = u.layers.find((x) => x.name === name);
-    if (l) {
-      const selected = seats?.files[l.file] ?? l.file;
-      out.push({ key: earlyUnitKey(layerKey(u, name), l.file, selected), url: `${base}/${selected}` });
-    }
-  }
-  return out;
+  // the camera shows fewer scene px than the window has: what it shows comes first, what the window's size takes in beside it after
+  const ratio = (typeof window === 'undefined' ? undefined : window.devicePixelRatio) || 1;
+  const [cw, ch] = typeof window === 'undefined' ? [844, 390] : [window.innerWidth, window.innerHeight];
+  const shown = ratio / (mount.artPx(ch, ratio) || mount.zoom() / ART);
+  // the edges the camera is held at: the scene's own, and the whole map's where the preview lays the two side by side (PaintedMount.frame)
+  const { width, height } = mount.bundle.map;
+  const edges = mount.link ? { x: -mount.x0 * 64, y: -mount.y0 * 64, w: width * 64, h: height * 64 } : { x: 0, y: 0, w: mount.scene.width, h: mount.scene.height };
+  const view = viewOn([px, py], cw * shown, ch * shown, edges);
+  return firstLayers(tiles.units, [px, py], view, { w: cw + 2 * STREAM.pad, h: ch + 2 * STREAM.pad }).map(({ unit, layer }) => {
+    const selected = seats?.files[layer.file] ?? layer.file;
+    return { key: earlyUnitKey(layerKey(unit, layer.name), layer.file, selected), url: `${base}/${selected}`, of: `${unit.ux},${unit.uy}` };
+  });
 }
 
+/** the land's whole pictures in the order the first frame needs them: the plate, the walls, the pieces and the water's bed, then their relief */
 export const EARLY_ORDER = ['painted:ground', 'painted:walls', 'painted:objects', 'painted:water-bed', 'painted:footline', 'painted:ground-n', 'painted:walls-n', 'painted:objects-n'];
 
 /** Loads the scene file and builds the mount for the query, or throws. */
@@ -9248,6 +9270,9 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const [scene, means] = await Promise.all([sceneFile, read<[number, number, number]>('water.json')]);
   const tiles = scene.tiles?.format === 1 ? scene.tiles : undefined;
   const mount = new PaintedMount(raw, scene, base, hold, means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles, await pieces, await trees);
+  const zoom = zoomOf(search);
+  mount.setZoomValue(zoom.value);
+  mount.zoomAuto = zoom.auto;
   // The land's pictures start alongside the side files and wait only for the seats' small index, which names them: a wrong first ask costs 2 MB. An index that fails gives the bare ones.
   if (!q.has('late')) {
     if (tiles) void seatIndex.then((index) => mount.early.want(earlyUnits(mount, tiles, base, index)));
@@ -9280,9 +9305,6 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base, mount.builtSeats));
   mount.setWoods(await woods);
   mount.cutsLoad = await cuts;
-  const zoom = zoomOf(search);
-  mount.setZoomValue(zoom.value);
-  mount.zoomAuto = zoom.auto;
   mount.directFrame = new URLSearchParams(search).get('reduce') === '0';
   mount.wetOn = q.get('wet') === '1';
   // for the pictures: the ground as so many seconds of full rain leave it, and a step held at so many ms

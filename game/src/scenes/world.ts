@@ -150,7 +150,7 @@ import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, HAND_FIRE_FLAME_LIFT, OWN_FIRE_FIT, TOO_DARK, type FireSpot, type FireStage, feedTooLate, fireName, fireSpot, fireStage, fireWood, readable, woodToFeed, type FireLook } from '../fires';
 import { FIRE_FULL, type FireRise, fireTint, lastGlow, newFireRise, loopGrown, setFireWood, stepFireRise, stepPieces } from '../fire-rise';
-import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, litSheets, restSheet, walkLookSheet } from '../figure-base';
+import { BASE_FRAME, GROUND_HOLD_MS, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, litSheets, restSheet, walkLookSheet } from '../figure-base';
 import { emptyPlaceWords, emptySlots, isVacantPost, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
@@ -3491,24 +3491,24 @@ export class WorldScene extends Phaser.Scene {
     return this.noKitNormals || (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).warmCopy(key, immediate, waitedMs);
   }
 
-  /** When the waking began to wait in the dark for her own sheets (`wakeUp`), scene ms; undefined when it does not. */
+  /** When the waking began to wait in the dark for her own sheets and her ground (`wakeUp`), scene ms; undefined when it does not. */
   private wakeHeld: number | undefined;
 
-  /** Waking up: the valley comes out of the dark once her own sheets are here, so neither the first thing seen nor the first step is the race's retired walk sheet (`figureSheets`). */
+  /** Waking up: the valley comes out of the dark once her own sheets are here, so neither the first thing seen nor the first step is the race's retired walk sheet (`figureSheets`), and once the ground she stands on is whole: its pictures go up in the dark, not under her first steps. */
   private wakeUp(s: GameSession): void {
     performance.mark('wake');
     this.wakeHeld = undefined;
-    if (this.figureHere(s)) return this.wakeLight();
+    if (this.figureHere(s) && this.groundHere(s)) return this.wakeLight();
     this.wakeHeld = this.time.now;
     this.sheetsInDark(true);
     this.cameras.main.fadeOut(1, 27, 26, 46);
   }
 
-  /** One frame of that wait: it ends when the sheets land, or after `WAKE_HOLD_MS` whatever happened to them. True while it is dark: the world's clock stands, so nothing comes at her unseen. */
+  /** One frame of that wait: it ends when the sheets and the ground are in; the sheets are waited for `WAKE_HOLD_MS` at the most, the ground `GROUND_HOLD_MS`, whatever happened to them. True while it is dark: the world's clock stands, so nothing comes at her unseen. */
   private holdWake(s: GameSession): boolean {
     if (this.wakeHeld === undefined) return false;
     const held = this.time.now - this.wakeHeld;
-    if (!this.figureHere(s) && held < WAKE_HOLD_MS) return true;
+    if ((held < WAKE_HOLD_MS && !this.figureHere(s)) || (held < GROUND_HOLD_MS && !this.groundHere(s))) return true;
     this.wakeHeld = undefined;
     this.faceFrame();
     this.wakeLight();
@@ -3525,6 +3525,10 @@ export class WorldScene extends Phaser.Scene {
   /** Whether every sheet she stands and walks on is here; true where the look has none to wait for, and on the pixel ground, which stands her on the walk sheet. */
   private figureHere(s: GameSession): boolean {
     return !app.painted || figureSheets(this.b, s.state, window.location.search).every((key) => this.textures.exists(key));
+  }
+
+  private groundHere(s: GameSession): boolean {
+    return app.painted?.groundStands(s.pos) ?? true;
   }
 
   /** The race card picked on the title: her sheets come in while the player reads the cards. */
@@ -4041,14 +4045,20 @@ export class WorldScene extends Phaser.Scene {
     if (sheets) {
       const own = app.painted && this.session ? figureSheets(this.b, this.session.state, window.location.search) : [];
       const all = [...own, ...clips.map(([ref]) => ref)];
+      // on a slow line what she cannot need yet would take the line from the ground under her
+      const held = this.session !== undefined && app.painted?.untilRoundLit(this.session.pos, () => sheets.freeRest()) === true;
+      if (held) sheets.holdRest();
       // another race's sheets, still on their way from the title's cards or the last game, are not waited for
       sheets.keep(all);
+      if (!held) sheets.freeRest();
       const turn = clipsInTurn(clips);
       // the first of them stand like a verb she pressed: they leave no frame to the land's uploads
       sheets.ask(turn.first, RANK.pressed);
       sheets.ask(turn.gaits, RANK.gait);
       sheets.ask(turn.rest, RANK.rest);
       sheets.whenIn(gaitSheets(this.b.sprites as ClipSprites, race).map(([ref]) => ref), readContacts);
+      // the copies of what she stands and walks on, made from these and the blow's stance, do not wait for work and fight
+      sheets.whenIn([...own, ...[...turn.first, ...turn.gaits].map(([ref]) => ref)], torchCopies);
       sheets.whenIn(all, torchCopies);
       return;
     }

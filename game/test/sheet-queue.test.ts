@@ -240,6 +240,76 @@ describe('her sheets come in while she plays', () => {
   });
 });
 
+describe('on a slow line the ground comes before her work and fight', () => {
+  /** A land whose units round her are still to come; `stands` says they are there. */
+  const coming = () => {
+    let then: (() => void) | undefined;
+    app.painted = new Proxy({}, { get: (_t, k) => (k === 'untilRoundLit' ? (_at: unknown, f: () => void) => ((then = f), true) : (stub as Record<string | symbol, unknown>)[k]) }) as typeof app.painted;
+    return { stands: () => then!() };
+  };
+  const firstOnes = ['run', 'jump', 'hit', 'sneak'];
+  const verbs = (p: Page) => new Set(p.asked.map((a) => sprites[keyOf(a.url)]?.clip?.verb));
+
+  it('until the land round her stands only what she stands, walks, runs, jumps and is hit by is sent for; then the rest comes', async () => {
+    const land = coming();
+    const p = page();
+    scene(p, 'core/human').bind();
+    await p.run(200);
+    for (const verb of firstOnes) expect(verbs(p)).toContain(verb);
+    for (const verb of ['fell', 'quarry', 'fish', 'strike', 'guard', 'die', 'slow_walk']) expect(verbs(p)).not.toContain(verb);
+    land.stands();
+    await p.run();
+    expect(clipsOf('core/human').filter((k) => !p.made.has(k))).toEqual([]);
+  });
+
+  it('a verb she presses before that is sent for at once, and she keeps today\'s motion until it is here', async () => {
+    coming();
+    const p = page();
+    const w = scene(p, 'core/human');
+    w.bind();
+    await p.run(200);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const pressed = clipFor(sprites, 'fell', 'core/human', 'down', 0)!.key;
+    const before = p.asked.length;
+    expect(w.world.playClip('fell')).toBe(false);
+    expect(p.asked.slice(before).map((a) => keyOf(a.url))).toEqual([pressed]);
+    await p.run(20);
+    expect(p.made.has(pressed)).toBe(true);
+    expect(w.world.playClip('fell')).toBe(true);
+  });
+
+  it('a lit torch does not wait for work and fight: the copies are asked for once her standing, her gaits and the blow are in, and again with the rest', async () => {
+    const land = coming();
+    const p = page();
+    const w = scene(p, 'core/human');
+    const warmed: number[] = [];
+    (w.world as unknown as { warmTorch: () => void }).warmTorch = () => void warmed.push(p.made.size);
+    w.bind();
+    await p.run(200);
+    const now = [...figureSheets(b, player('core/human'), ''), ...clipsOf('core/human').filter((k) => firstOnes.includes(sprites[k]?.clip?.verb ?? ''))];
+    expect(warmed).toEqual([new Set(now).size]);
+    land.stands();
+    await p.run();
+    expect(warmed).toHaveLength(2);
+  });
+
+  it('a land that never comes does not keep them for good', async () => {
+    coming();
+    const p = page();
+    scene(p, 'core/human').bind();
+    await p.run(200);
+    const now = performance.now();
+    const before = p.asked.length;
+    vi.spyOn(performance, 'now').mockReturnValue(now + 30_001);
+    p.step();
+    // let go, they come as they always did: two out at a time, one band a frame
+    expect(p.asked.length - before).toBe(2);
+    const frames = await p.run();
+    expect(Math.max(...frames)).toBe(1);
+    expect(clipsOf('core/human').filter((k) => !p.made.has(k))).toEqual([]);
+  });
+});
+
 describe('what comes first', () => {
   it('the sheets she stands and walks on, then her gaits, then work and fight; two out at a time, three for her own', async () => {
     const p = page();

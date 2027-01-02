@@ -135,6 +135,11 @@ export const decodeLayer = <Source, Picture>(
   make: (b: Source, x: number, y: number, w: number, h: number, options?: ImageBitmapOptions) => Promise<Picture>,
 ): Promise<[Picture, Picture]> => Promise.all([make(b, 0, 0, l.w, l.h, { imageOrientation: 'flipY' }), make(b, 0, 0, l.w, l.h)]);
 
+/** What a camera on `at` shows of a land, held at the edges of `bounds` as the engine's camera is: a view wider than the land starts at its edge. */
+export const viewOn = (at: readonly [number, number], w: number, h: number, bounds: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number } => ({
+  x: Math.max(bounds.x, Math.min(bounds.x + bounds.w - w, at[0] - w / 2)), y: Math.max(bounds.y, Math.min(bounds.y + bounds.h - h, at[1] - h / 2)), w, h,
+});
+
 const overlaps = (a: { x: number; y: number; w: number; h: number }, r: { x: number; y: number; w: number; h: number }): boolean => a.x < r.x + r.w && a.x + a.w > r.x && a.y < r.y + r.h && a.y + a.h > r.y;
 /** whether anything the unit shows lies in the rectangle (its reach) */
 const touches = (u: StreamUnitMeta, r: { x: number; y: number; w: number; h: number }): boolean => overlaps(u.reach ?? u, r);
@@ -147,6 +152,20 @@ export const distTo = (u: StreamUnitMeta, p: readonly [number, number]): number 
 const inside = (u: StreamUnitMeta, p: readonly [number, number]): boolean => p[0] >= u.x && p[0] < u.x + u.w && p[1] >= u.y && p[1] < u.y + u.h;
 /** how far a point lies inside a unit, from its nearest edge (negative outside) */
 const depthIn = (u: StreamUnitMeta, p: readonly [number, number]): number => Math.min(p[0] - u.x, u.x + u.w - p[0], p[1] - u.y, u.y + u.h - p[1]);
+
+/**
+ * The first layers of the units `near` the start, in the order the first view needs them: unit by unit, each one whole (ground, walls, objects), those the view shows first and then the
+ * nearest. A layer's kind over all the units at once brought the grounds of two units nobody sees yet ahead of the pieces of the one she stands in: it lights with its last layer.
+ */
+export function firstLayers(units: readonly StreamUnitMeta[], at: readonly [number, number], view: { x: number; y: number; w: number; h: number }, near: { w: number; h: number }): { unit: StreamUnitMeta; layer: StreamLayerMeta }[] {
+  const round = { x: at[0] - near.w / 2, y: at[1] - near.h / 2, w: near.w, h: near.h };
+  const middle = (u: StreamUnitMeta): number => Math.hypot(u.x + u.w / 2 - at[0], u.y + u.h / 2 - at[1]);
+  const seen = (u: StreamUnitMeta): number => (touches(u, view) ? 0 : 1);
+  return units
+    .filter((u) => touches(u, round))
+    .sort((a, b) => seen(a) - seen(b) || distTo(a, at) - distTo(b, at) || middle(a) - middle(b))
+    .flatMap((unit) => [...FIRST_LAYERS].flatMap((name) => unit.layers.filter((l) => l.name === name).map((layer) => ({ unit, layer }))));
+}
 
 export class PaintedStream<Blob = unknown, Bitmap = unknown> {
   readonly units: readonly StreamUnitMeta[];
@@ -225,6 +244,11 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
     let best: StreamUnitMeta | undefined;
     for (const u of this.units) if (distTo(u, p) <= this.cfg.ring && (!best || distTo(u, p) < distTo(best, p))) best = u;
     return !!best && this.isLit(best) && this.unlitInView(this.last.view).length === 0;
+  }
+
+  /** Whether every unit within the ring of `p` (the player, where none is given) is lit: what the stream brings ahead of her is in. */
+  roundLit(p: readonly [number, number] | undefined = this.last?.player): boolean {
+    return !!p && this.units.every((u) => this.isLit(u) || distTo(u, p) > this.cfg.ring);
   }
 
   /** whether every unit is lit and every layer resident (a whole-scene rig waits for it) */

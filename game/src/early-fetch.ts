@@ -17,16 +17,19 @@ export class EarlyImages<B, I> {
   /** the keys whose fetch or decode failed, with their file: the next `get` asks for it again */
   private readonly failed = new Map<string, string>();
   private readonly queue: { key: string; url: string; resolve: (i: I) => void; reject: (e: unknown) => void }[] = [];
+  /** what each picture asked for is a part of */
+  private readonly unit = new Map<string, string>();
   private running = 0;
   constructor(
     private readonly port: EarlyPort<B, I>,
     private readonly atOnce = EARLY_AT_ONCE,
   ) {}
 
-  /** Queues the pictures in the order given (what the first frame needs first). */
-  want(items: readonly { key: string; url: string }[]): void {
-    for (const { key, url } of items) {
+  /** Queues the pictures in the order given (what the first frame needs first). `of`: what the picture is a part of; one part come for brings the others along (`get`). */
+  want(items: readonly { key: string; url: string; of?: string }[]): void {
+    for (const { key, url, of } of items) {
       if (this.done.has(key)) continue;
+      if (of !== undefined) this.unit.set(key, of);
       this.done.set(
         key,
         new Promise<I>((resolve, reject) => {
@@ -45,14 +48,20 @@ export class EarlyImages<B, I> {
     return [...this.done.keys()];
   }
 
-  /** The decoded picture of a key asked for, or undefined if it was never asked. One that failed is fetched again here, or the first failure would stand for good (public #1672). */
+  /**
+   * The decoded picture of a key asked for, or undefined if it was never asked. Where it is a part of a unit, whatever of that unit still waits goes to the front: the land's stream asks here
+   * for what she stands in and walks toward, and the last it asked for is where she is now, not what the start or the title's view was thought to need.
+   * One that failed is fetched again here, or the first failure would stand for good (public #1672).
+   */
   get(key: string): Promise<I> | undefined {
     const url = this.failed.get(key);
     if (url !== undefined) {
       this.failed.delete(key);
       this.done.delete(key);
-      this.want([{ key, url }]);
+      this.want([{ key, url, of: this.unit.get(key) }]);
     }
+    const of = this.unit.get(key);
+    if (of !== undefined) this.queue.sort((a, b) => Number(this.unit.get(b.key) === of) - Number(this.unit.get(a.key) === of));
     return this.done.get(key);
   }
 

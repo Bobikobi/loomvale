@@ -116,6 +116,29 @@ describe('a unit narrower than its padded file', () => {
 });
 
 describe('the painted stream (V5b)', () => {
+  test('the units round a place are in once every one within the ring is lit, and one beyond it is not waited for', async () => {
+    const r = rig(land(3, 2));
+    const near: [number, number] = [864, 608];
+    const last = () => r.s.roundLit(near);
+    r.s.tick(at(...near));
+    expect(last()).toBe(false);
+    const seen: string[] = [];
+    for (let i = 0; i < 200 && !last(); i++) {
+      r.advance(16);
+      r.pending.shift()?.done();
+      await r.flush();
+      r.decodes.shift()?.done();
+      await r.flush();
+      r.s.tick(at(...near));
+      if (r.s.standingLit() && !last()) seen.push('first light, the round still to come');
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    expect(last()).toBe(true);
+    expect([...r.lit].sort()).toEqual(['0,0', '0,1', '1,0', '1,1']);
+    // a place far off in the same land has its own round
+    expect(r.s.roundLit([3000, 400])).toBe(false);
+  });
+
   test('the standing unit lights first: its three first layers are the first fetched, two at once, and the relief comes after', async () => {
     const r = rig(land(2, 2));
     r.s.tick(at(600, 450));

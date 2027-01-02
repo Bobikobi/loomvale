@@ -22,13 +22,14 @@ const reply = (data: unknown): Reply => ({ ok: true, json: async () => data, blo
 const seatFiles = { 'woods.png': 'seats/woods.png', 'ground.webp': 'seats/ground.webp' };
 const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-/** The valley's page opened on a land of one unit; `held` answers a file by hand. */
-function openLand(held: Record<string, Promise<Reply>>) {
+const oneUnit = [{ ux: 0, uy: 0, x: 0, y: 0, w: 64, h: 64, layers: [{ name: 'ground', file: 'ground.webp' }, { name: 'walls', file: 'walls.webp' }] }];
+
+/** The valley's page opened on a land of one unit, or of `land`'s; `held` answers a file by hand. */
+function openLand(held: Record<string, Promise<Reply>>, land: { units: unknown[]; cols: number; rows: number; spawn?: { x: number; y: number } } = { units: oneUnit, cols: 1, rows: 1 }, window = { innerWidth: 800, innerHeight: 600 }, query = '') {
+  const { units, cols, rows, spawn } = land;
   const scene = {
-    id: 'valley-v1', width: 64, height: 64, cols: 1, rows: 1, objects: [], river: { sLength: 0 },
-    tiles: { format: 1, units: [{ ux: 0, uy: 0, x: 0, y: 0, w: 64, h: 64, layers: [
-      { name: 'ground', file: 'ground.webp' }, { name: 'walls', file: 'walls.webp' },
-    ] }] },
+    id: 'valley-v1', width: cols * 64, height: rows * 64, cols, rows, objects: [], river: { sLength: 0 },
+    tiles: { format: 1, units },
   };
   const fetch = vi.fn(async (url: string): Promise<Reply> => {
     const file = url.replace('painted/valley-v1/', '');
@@ -40,16 +41,16 @@ function openLand(held: Record<string, Promise<Reply>>) {
       default: return held[file] ?? (file.endsWith('.json') ? { ok: false, status: 404 } : reply({}));
     }
   });
-  const raw = { map: { width: 3, ground: Array(PAINTED_TOP_ROWS + 3).fill('...') }, sprites: {}, params: {} };
+  const raw = { map: { width: cols + 2, ground: Array(PAINTED_TOP_ROWS + rows + 2).fill('.'.repeat(cols + 2)), ...(spawn ? { spawn } : {}) }, sprites: {}, params: {} };
   vi.stubEnv('PROD', true);
   vi.stubGlobal('fetch', fetch);
-  vi.stubGlobal('window', { innerWidth: 800, innerHeight: 600 });
+  vi.stubGlobal('window', window);
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => undefined }) });
   vi.stubGlobal('Worker', class {});
   vi.stubGlobal('OffscreenCanvas', class {});
   vi.stubGlobal('Image', class { async decode() {} });
   vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close() {} }));
-  const ready = mountPainted(raw as Parameters<typeof mountPainted>[0], '?painted=valley-v1&base=1');
+  const ready = mountPainted(raw as Parameters<typeof mountPainted>[0], `?painted=valley-v1&base=1${query}`);
   /** the land's own pictures asked for, by name */
   const landPictures = () => fetch.mock.calls.map(([url]) => url.replace('painted/valley-v1/', '')).filter((file) => file.endsWith('.webp')).sort();
   return { fetch, ready, landPictures };
@@ -459,6 +460,69 @@ test.each(['lain', 'seatGroundOnly'])('keeps the original art for a pick-up (%s)
     mount.seatSprite(image, false);
     expect(postMessage).toHaveBeenLastCalledWith({ seatChange: { id: source?.id, off: true, forget: false } });
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+/** The valley's four units, as its scene file cuts them. */
+const valley = {
+  cols: 39, rows: 28, spawn: { x: 6, y: 12 },
+  units: [[0, 0, 0, 0, 1280, 896], [1, 0, 1280, 0, 1203, 896], [0, 1, 0, 896, 1280, 896], [1, 1, 1280, 896, 1203, 896]].map(([ux, uy, x, y, w, h]) => ({
+    ux, uy, x, y, w, h, layers: ['ground', 'walls', 'ground-n', 'walls-n', 'objects', 'objects-n'].map((name) => ({ name, file: `${name}-${ux}-${uy}.webp` })),
+  })),
+};
+
+test.each([
+  ['a desktop at 1080', { innerWidth: 1920, innerHeight: 1080 }, ['0,0', '0,1', '1,0', '1,1']],
+  ['a phone', { innerWidth: 844, innerHeight: 390 }, ['0,0']],
+])('the unit she wakes in comes whole before any other unit\'s picture: %s', async (_name, window, units) => {
+  // the line's two places stay taken: the order is read, no picture is
+  const taken = new Promise<Reply>(() => {});
+  const { ready } = openLand({ 'grass.png': Promise.resolve(reply({})), 'ground-0-0.webp': taken, 'walls-0-0.webp': taken }, valley, window, '&zoom=auto');
+  try {
+    const mount = await ready;
+    expect(mount.early.keys()).toEqual(units.flatMap((u) => ['ground', 'walls', 'objects'].map((layer) => `painted:${layer}@${u}`)));
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
+});
+
+test('work and fight are let go once the units round her are in, not at the first light; the title\'s own view says nothing of a saved game\'s place', async () => {
+  const { ready } = openLand({ 'grass.png': Promise.resolve(reply({})) });
+  try {
+    const mount = await ready;
+    let stands = true;
+    // the two places: at the start the round is in or not as `round` says, the unit to the east is still to come
+    const round = { start: false, east: false };
+    const of = ([x]: readonly [number, number]) => (x < 1280 ? 'start' : 'east');
+    let last: readonly [number, number] = [352, 416];
+    Object.assign(mount, { litMinute: 480, stream: { unitAt: (p: [number, number]) => ({ ux: of(p) === 'start' ? 0 : 1, uy: 0 }), isLit: (u: { ux: number }) => u.ux === 0, standingLit: () => stands, nearLit: () => false, roundLit: (p = last) => round[of(p)] } });
+    const settled = () => (mount as unknown as { settled(): boolean }).settled();
+    const then = vi.fn();
+    expect(mount.untilRoundLit([6, 12], then), 'nothing stands yet').toBe(true);
+    settled();
+    expect(then, 'the first light alone').not.toHaveBeenCalled();
+    round.start = true;
+    settled();
+    settled();
+    expect(then).toHaveBeenCalledTimes(1);
+    expect(mount.untilRoundLit([6, 12], then), 'all round her is in').toBe(false);
+    expect(mount.untilRoundLit([26, 8], then), 'a save in the unit to the east').toBe(true);
+    last = [1632, 160];
+    stands = false;
+    settled();
+    expect(then).toHaveBeenCalledTimes(1);
+    stands = true;
+    round.east = true;
+    settled();
+    expect(then).toHaveBeenCalledTimes(2);
+    // what she stands on, for the waking: the unit's own layers, not the ones round it
+    expect([mount.groundStands([6, 12]), mount.groundStands([26, 8])]).toEqual([true, false]);
+    Object.assign(mount, { tiles: undefined, stream: undefined });
+    expect(mount.groundStands([26, 8]), 'a land laid whole').toBe(true);
+  } finally {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   }
 });
