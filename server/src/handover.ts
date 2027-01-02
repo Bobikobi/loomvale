@@ -24,7 +24,7 @@
 import { ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, jumpRule, kernelBefore, newState, recordAction, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
 import { createPlayerRecord, isAction, paceOf, spendWalk, type PlayerRecord } from './api';
-import { crossesReplayBreak, goldRowsOf, readsAsKernel, torchReplayKernel, type LedgerRow } from './ledger';
+import { crossesReplayBreak, goldRowsOf, readsAsKernel, replayKernel, type LedgerRow } from './ledger';
 
 /**
  * The most game time an opening may claim, in ms. The ladder's opening runs ten minutes at the screen
@@ -150,7 +150,7 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
   const claimed = kernelOfCopy(upload);
   // Only a hop that kernel had goes at its old price.
   const oldHop = claimed !== undefined && kernelBefore(claimed, JUMP_PAYS_KERNEL) ? jumpRule(bundle) : undefined;
-  let state: State = { ...newState(bundle, upload.seed), kernel: torchReplayKernel(claimed), ...(sky === undefined ? {} : { sky }) };
+  let state: State = { ...newState(bundle, upload.seed), kernel: replayKernel(claimed), ...(sky === undefined ? {} : { sky }) };
   const gold: LedgerRow[] = [];
   const log: OpeningUpload['log'] = [];
   let movementAt = 0;
@@ -186,7 +186,7 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
 
 /**
  * Which compare let an opening through: `same` (the replay is the phone's copy, token for token), `break` (the copy names a kernel the replay
- * cannot cross) or `adapt` (the copy is what `adaptState` makes of the replay). The sign-up logs it, so each can be counted.
+ * cannot cross) or `adapt` (the copy is what `adaptState` makes of the replay, or the replay with a wait of an older kernel that is over). The sign-up logs it, so each can be counted.
  */
 export type OpeningCompare = 'same' | 'break' | 'adapt';
 
@@ -211,8 +211,22 @@ function phoneCopyAgrees(bundle: Bundle, replayed: State, sent: string): Opening
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
   const kernel = (parsed as { kernel?: unknown }).kernel;
   if (readsAsKernel(kernel) && crossesReplayBreak(kernel, replayed.kernel)) return 'break';
-  const adapted = adaptState(bundle, replayed, replayed.tick, replayed.kernel);
+  const waited = withSpentWait(replayed, parsed);
+  if (serialize(waited) === sent) return 'adapt';
+  const adapted = adaptState(bundle, waited, waited.tick, waited.kernel);
   return adapted !== undefined && serialize(adapted) === sent ? 'adapt' : undefined;
+}
+
+/**
+ * The replay as the phone's copy tells its last wait. A guest who took a small stone under a kernel that made them wait over it (before `TAKEN_AT_ONCE_KERNEL`) and was
+ * then brought to this one still holds the tick that wait ended at, and a replay under today's rule never sets it. A wait that is over holds nobody, so it is read from
+ * the copy; one that still runs, on either side, stays what the replay says it is.
+ */
+function withSpentWait(replayed: State, copy: object): State {
+  const player: unknown = (copy as { player?: unknown }).player;
+  const until = isRecord(player) ? player.busyUntil : undefined;
+  const over = (tick: unknown): tick is number => Number.isSafeInteger(tick) && (tick as number) >= 0 && (tick as number) <= replayed.tick;
+  return over(until) && over(replayed.player.busyUntil) ? { ...replayed, player: { ...replayed.player, busyUntil: until } } : replayed;
 }
 
 /** One line for the log of a sign-up: which compare kept the opening, or why the account started fresh. No name, no address. */
