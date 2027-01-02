@@ -184,6 +184,29 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(at).toEqual(tile);
   });
 
+  test.each([
+    [[29, 17], [32, 17], [28, 17], 2547, []],
+    [[29, 17], [32, 17], [28, 17], 2630, []],
+    [[29, 17], [32, 17], [28, 17], 2689, []],
+    [[29, 17], [32, 17], [28, 17], 2747, []],
+    // The next ordinary step still draws on the credit left by the crossing.
+    [[19, 14], [21, 14], [19, 14], 2518, [{ tick: 150, to: [19, 15] }]],
+  ] as const)('the crossing at %j from %j to %j pays for its reports with %i ms', (body, from, target, creditMs, next) => {
+    let at: [number, number] = [...from];
+    let purse: NonNullable<ReturnType<typeof spendWalk>> = { at: 0, creditMs, leg: null };
+    const reports = ground.told(body[0] * 64 + 32, body[1] * 64 + 32, at);
+    expect(reports.at(-1)).toEqual(target);
+    expect((body[0] === target[0] && body[1] === target[1]) || ground.holds(body[0], body[1], target)).toBe(true);
+    for (const { tick, to } of [...reports.map((to) => ({ tick: 0, to })), ...next]) {
+      expect(walkDistance(b, down, at, [...to], 2), `told ${at} then ${to}`).toBeDefined();
+      const view = { ...down, player: { ...down.player, at, movedAt: purse.at } };
+      const paid = spendWalk(b, view, at, [...to], tick, purse.at, purse.creditMs, purse.leg);
+      expect(paid, `told ${at} then ${to} with ${purse.creditMs} ms`).toBeDefined();
+      purse = paid!;
+      at = [...to];
+    }
+  });
+
   test('the yard of the hut by the lake is told on the shore path alone, and from the path and from the meadow what is drawn stops her there', () => {
     expect(ground.beside(3, 21)).toEqual([[2, 22]]);
     const land = landOf(down);
