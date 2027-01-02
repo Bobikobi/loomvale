@@ -78,8 +78,8 @@ export class PackLayer {
     // TRIAL, never landed: `?inklay` lays things by the camp for the stills
     if (new URLSearchParams(window.location.search).has('inklay') && !this.shown.has(-1)) {
       for (const [i, [item, x, y]] of ([['core/satchel', 16.4, 19.1], ['core/trowel', 16.6, 19.4], ['core/bandage', 18.5, 18.6], ['core/walking-staff', 16.5, 17.7], ['core/whole-bowl', 19.5, 19.2], ['core/stone-blade', 18.5, 19.5], ['core/whole-bowl', 18.7, 17.9],
-        ['core/bandage', 25.4, 12.95], ['core/stone-blade', 26.1, 13.25], ['core/whole-bowl', 26.9, 12.95], ['core/satchel', 27.6, 13.2],
-        ['core/bandage', 19.3, 8.4], ['core/stone-blade', 19.9, 8.95], ['core/whole-bowl', 19.1, 9.3], ['core/satchel', 20.3, 8.4]] as const).entries()) {
+        ['core/bandage', 25.4, 12.95], ['core/stone-blade', 26.2, 13.5], ['core/whole-bowl', 26.9, 12.95], ['core/satchel', 27.6, 13.3],
+        ['core/bandage', 19.3, 8.4], ['core/stone-blade', 17.4, 8.4], ['core/whole-bowl', 17.3, 9.4], ['core/satchel', 18.4, 8.2]] as const).entries()) {
         const at: Tile = [Math.floor(x), Math.floor(y)];
         this.shown.set(-1 - i, { at, until: Infinity, spots: [], drops: new Map([[0, this.draw({ x, y, size: 0.6, pack: -1 - i, index: 0, item })]]) });
       }
