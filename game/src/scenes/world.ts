@@ -8214,12 +8214,14 @@ export class WorldScene extends Phaser.Scene {
         if (f && !f.wild && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10, f.spr.y + 0.5);
       }
       if (e.e !== 'gain') continue;
-      const ref = this.b.items[e.item]?.sprite;
+      // a stone by the picture it lies and flies with: its item's own is the large drawing of the bag
+      const ref = this.b.params.liftables[e.item]?.sprite ?? this.b.items[e.item]?.sprite;
       if (!ref || !this.b.sprites[ref]) continue;
       // at the size it lies and is carried at: a felled log rose larger than the one who cut it
       const img = layOnGround(kitImage(this, this.player.x, this.player.y, app.painted?.skinOf(ref, this.player.x, this.player.y) ?? ref)).setDepth(DEPTH.fx);
       if (i === 0) this.gainHead = this.headNow();
-      this.gains.add(img, this.drawnExtent(img), this.time.now, i, this.gainHead.tall);
+      // a thing taken in passing is over her head once it is in her hand, never at both places
+      this.gains.add(img, this.drawnExtent(img), this.time.now + (this.stones?.takeLeft(this.time.now) ?? 0), i, this.gainHead.tall);
       i++;
     }
   }

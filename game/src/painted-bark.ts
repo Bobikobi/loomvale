@@ -38,6 +38,9 @@ interface SheetStore {
   update(source: unknown, width: number, height: number, flipY: boolean, wrapS: number, wrapT: number, minFilter: number, magFilter: number, format: number): void;
 }
 
+/** The key of a copy this class made, seated on stone or not. */
+const COPY_KEY = /^(?:stone:)?bark\d+:/;
+
 export class PaintedBark {
   readonly base = new Map<string, Recoloured | null>();
   /** milliseconds spent making the copies, and how many (a rig reads them) */
@@ -51,6 +54,8 @@ export class PaintedBark {
 
   /** The key a kit piece is drawn from at a place (world units): its own, or the recoloured copy for its kind and its tree's variant. */
   skin(key: string, x: number, y: number): string {
+    // a copy is its own skin (a stone that leaves the ground is drawn from the picture it lay in): made again from itself it would be recoloured twice
+    if (COPY_KEY.test(key)) return key;
     const copy = this.copyOf(key, x, y);
     if (!copy || this.pending.has(copy.nk)) return key;
     if (this.textures.exists(copy.nk)) return copy.nk;
@@ -68,7 +73,7 @@ export class PaintedBark {
 
   /** The key `skin` would give, without making anything: undefined while its copy has still to be made. */
   had(key: string, x: number, y: number): string | undefined {
-    if (/^(?:stone:)?bark\d+:/.test(key)) return key;
+    if (COPY_KEY.test(key)) return key;
     const copy = this.copyOf(key, x, y);
     if (!copy) return key;
     return !this.pending.has(copy.nk) && this.textures.exists(copy.nk) ? copy.nk : undefined;

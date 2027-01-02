@@ -194,7 +194,7 @@ export class StoneLayer {
    * stone out of a heap instead. The caller hides what lay there, and says when the act was taken (`landed`) or refused (`drop`).
    */
   take(from: Phaser.GameObjects.Image, to: Taker, reach: number, now: number, what: { kind?: string; item?: string; torch?: boolean; done?: () => void } = {}): { landed(): void; drop(): void } {
-    const image = what.kind === undefined ? kitImage(this.scene, 0, 0, from.texture.key, from.frame.name) : this.throwImage(what.kind);
+    const image = what.kind === undefined ? kitImage(this.scene, 0, 0, skinAt(from.texture.key, from.x, from.y), from.frame.name) : this.throwImage(what.kind);
     if (what.kind === undefined) image.setOrigin(...(what.item === HAND_STONE_KIND ? STONE_CENTRE.small : MIDDLE)).setScale(from.scaleX, from.scaleY).setFlipX(from.flipX);
     else image.setScale(baseOf(image) * SMALL_STONE_SCALE);
     const shadow = this.scene.add.ellipse(0, 0, Math.max(4, Math.min(10, image.displayWidth / 2)), 3, INK, 0.35);
@@ -214,6 +214,13 @@ export class StoneLayer {
         if (i >= 0) this.endTake(i);
       },
     };
+  }
+
+  /** How long until all that flies to the hand is there, ms: 0 with nothing on its way. */
+  takeLeft(now: number): number {
+    let left = 0;
+    for (const f of this.taking) left = Math.max(left, f.start + TAKE_MS - now);
+    return left;
   }
 
   /** One frame of a thing on its way to the hand; true once it is there. */

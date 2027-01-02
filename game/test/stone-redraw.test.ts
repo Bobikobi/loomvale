@@ -9,8 +9,11 @@ import { type Action, type Bundle, type PublicState, type State, type Tile, newS
 import { loadBundle } from '../../tools/test/helpers/world';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../src/stone-art';
 import { app } from '../src/app';
+import { GainFloats } from '../src/gain-float';
 import { torchAhead } from '../src/held-torch';
+import { PaintedBark } from '../src/painted-bark';
 import { StoneLayer } from '../src/scenes/stones';
+import { TAKE_MS } from '../src/take-flight';
 import { WorldScene } from '../src/scenes/world';
 
 vi.mock('phaser', () => {
@@ -27,15 +30,15 @@ vi.mock('../src/held-torch', async (original) => ({ ...await original<object>(),
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
-  const image = (): Record<string, unknown> => {
-    const i: Record<string, unknown> = { alive: true, active: true, alpha: 1, x: 0, y: 0, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, displayWidth: 16, displayHeight: 16, rotation: 0, flipX: false, texture: { key: 'stone' }, frame: { name: 0 } };
-    for (const m of ['setOrigin', 'setDepth', 'setScale', 'setVisible', 'setRotation', 'setFlipX']) i[m] = () => i;
+  const image = (key: string): Record<string, unknown> => {
+    const i: Record<string, unknown> = { alive: true, active: true, alpha: 1, x: 0, y: 0, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, displayWidth: 16, displayHeight: 16, rotation: 0, flipX: false, texture: { key }, frame: { name: 0 } };
+    for (const m of ['setData', 'setLighting', 'setOrigin', 'setDepth', 'setScale', 'setVisible', 'setRotation', 'setFlipX']) i[m] = () => i;
     i.setPosition = (x: number, y: number) => Object.assign(i, { x, y });
     i.setAlpha = (alpha: number) => Object.assign(i, { alpha });
     i.destroy = () => { i.alive = false; i.active = false; };
     return i;
   };
-  return { ...real, kitImage: () => image(), baseOf: () => 1 };
+  return { ...real, kitImage: (_scene: unknown, _x: number, _y: number, key: string) => image(key), baseOf: () => 1 };
 });
 
 let base: Bundle;
@@ -131,6 +134,38 @@ describe('the stone layer follows an accepted act at once', () => {
     layer.frame(141);
     expect([taking.length, shades.size, image.alive]).toEqual([0, 0, false]);
     expect(layer.inAir(0)).toBe(layer.inAir(1));
+  });
+
+  test('a stone keeps the painted land\'s picture on its way to the hand, and the gain\'s picture of it comes once it is there', async () => {
+    const spot = stoneSpots(base).find((s) => s.kind === undefined || s.kind === HAND_STONE_KIND)!;
+    const painted = app.painted;
+    (app as { painted: unknown }).painted = { skinOf: (ref: string) => (ref.startsWith('painted:') ? ref : `painted:${ref}`) };
+    try {
+      const { world, layer, settle } = scene([spot.x, spot.y]);
+      const gains = new GainFloats();
+      const hung = vi.spyOn(gains, 'add');
+      Object.assign(world, { gains, drawnExtent: () => ({ width: 6, below: 3 }), fires: new Map() });
+      const celebrate = () => (world as unknown as { celebrate(e: unknown): void }).celebrate([{ e: 'gain', item: HAND_STONE_KIND, qty: 1 }]);
+      const own = `painted:${base.params.liftables[HAND_STONE_KIND]!.sprite}`;
+      world.liftStone(HAND_STONE_KIND);
+      const [flying] = (layer as unknown as { taking: { image: { texture: { key: string } } }[] }).taking;
+      expect(flying!.image.texture.key).toBe(own);
+      // the lying picture is the recoloured copy already: asked for its skin it stays as it is, and is not recoloured twice
+      const copy = `bark0:${base.params.liftables[HAND_STONE_KIND]!.sprite}`;
+      expect(new PaintedBark({} as never, {} as never).skin(copy, 5, 5)).toBe(copy);
+      celebrate();
+      const over = hung.mock.calls[0]![0] as unknown as { alpha: number; texture: { key: string } };
+      expect(over.texture.key).toBe(own);
+      for (const [now, seen] of [[TAKE_MS - 1, 0], [TAKE_MS + 1, 1]] as const) {
+        layer.frame(now);
+        gains.step(now, 0, 0, 20, true);
+        expect([over.alpha, (layer as unknown as { taking: unknown[] }).taking.length], `at ${now}`).toEqual([seen, 1 - seen]);
+      }
+      expect(layer.takeLeft(TAKE_MS + 1)).toBe(0);
+      await settle();
+    } finally {
+      (app as { painted: unknown }).painted = painted;
+    }
   });
 
   test('a refused stone lies as it lay, and with no room for it nothing flies', async () => {
