@@ -101,6 +101,7 @@
   },
   {
    "on": "candle:low_wall",
+   "wax": [936, 91, 16, 19],
    "stand": "low_wall_front",
    "at": [472, 286],
    "frame": [690, 385, 16, 5]

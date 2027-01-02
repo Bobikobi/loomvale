@@ -68,7 +68,8 @@ export interface RoomSheet {
   shaft?: { frame: Rect; at: Spot; mote: Rect; beam: Beam };
   /** `stand`: the lantern is a piece of its own that stands before a person; without it, it hangs in the room's picture */
   lantern?: Flame & { on: string; stand?: string; at: Spot; lit: Rect };
-  candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect })[];
+  /** `wax`: the whole candle, where the picture of its stand leaves it out above the edge, so spent wax uncovers what is behind */
+  candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect; wax?: Rect })[];
   /** `breath`: how large the flame of each frame is, 0 the smallest to 1, as measured on the frames: its glow follows it. `next`: the frames each one may turn into, all near it in size and shape. `embers`: the glowing wood of an open hearth in patches, its own pixels cut out of the approved picture; a closed stove shows none. `spark`: an open hearth lets one spark go now and then, from the flame's edge (art px), so far up and aside; a closed stove lets none `floor`: the middle of the fire on the floor, where every shadow of the room falls away from */
   fire: Flame & { on: string; live?: true; at: Spot; floor: Spot; frames: Rect[]; breath: number[]; next: number[][]; embers?: { at: Spot; frame: Rect }[]; spark?: { frame: Rect; from: Spot; rise: number; drift: number }; always: true };
   /** the pot over the fire: the middle of its mouth, where its steam comes out, and what the haze leaves dark, the pot and one who always stands by the flame, as ovals [x, y, half width, half height, and how much of its own dark it keeps where that is not the pot's]; `on`: the piece it stands with; `steam`: how much its steam shows beside the common pot's (over bright wood it needs more); `keeps`: how much of its own dark it keeps under the haze, all of it if not said */
@@ -318,9 +319,7 @@ export class HouseRoom {
       const body = d.objects.find((o) => o.id === c.on);
       const paint = body && this.flameCanvas(`candle${i}`, CANDLE_SIZE.width, CANDLE_SIZE.height);
       if (!paint || !body) continue;
-      const [x, y] = body.at;
-      const behind = paint.read([d.room[0] + x, d.room[1] + y, CANDLE_SIZE.width, CANDLE_SIZE.height]);
-      this.candles[i] = new CandleFlame(i, paint.read(body.frame), paint.read(c.frame), behind);
+      this.candles[i] = new CandleFlame(i, paint.read(c.wax ?? body.frame), paint.read(c.frame));
       this.candlePaint[i] = paint;
       this.candleSprites[i]!.setTexture(paint.key);
     }

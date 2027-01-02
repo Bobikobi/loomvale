@@ -28,10 +28,10 @@ export class HearthFlame {
   get height(): number { return this.outline.seenTall / HEARTH_FIELD.logRow; }
 }
 
-const EVENING = 20 * 60;
+const EVENING = 19 * 60;
 const DAY = 24 * 60;
 
-/** A fresh candle at 20:00. Its dish and a short stub stay through the day. */
+/** A fresh candle at 19:00, before the room's lights are on, so nobody sees it change. Its dish and a short stub stay through the day. */
 export function candleWaxLoss(minute: number): number {
   return Math.min(5, Math.floor(((minute - EVENING + DAY) % DAY) / 90));
 }
@@ -49,7 +49,6 @@ export class CandleFlame {
   readonly bytes = new Uint8ClampedArray(this.pixels.buffer);
   private readonly painted: Uint32Array;
   private readonly flame: Uint32Array;
-  private readonly behind: Uint32Array;
   private readonly seed: number;
   private shown = -1;
   private loss = -1;
@@ -57,11 +56,10 @@ export class CandleFlame {
   down = 0;
   strength = 1;
 
-  constructor(index: number, wax: Uint8ClampedArray, flame: Uint8ClampedArray, behind = wax) {
+  constructor(index: number, wax: Uint8ClampedArray, flame: Uint8ClampedArray) {
     this.seed = 971 + 97 * index;
     this.painted = new Uint32Array(wax.buffer, wax.byteOffset, wax.length / 4);
     this.flame = new Uint32Array(flame.buffer, flame.byteOffset, flame.length / 4);
-    this.behind = new Uint32Array(behind.buffer, behind.byteOffset, behind.length / 4);
   }
 
   step(time: number, minute: number, motion: boolean, visible: boolean): boolean {
@@ -93,15 +91,15 @@ export class CandleFlame {
 
   private draw(loss: number, lean: number): void {
     const { width } = CANDLE_SIZE;
-    const { pixels, painted, flame, behind } = this;
+    const { pixels, painted, flame } = this;
     pixels.set(painted);
     if (loss) {
-      // Restore each vacated column from the same painted row, then lay the crown lower.
+      // Restore each vacated column from the same painted row (clear where nothing stands behind the wax), then lay the crown lower.
       for (let y = WAX_TOP; y <= WAX_BOTTOM; y++) {
         const row = y * width;
         const backdrop = painted[row + 3]!;
         for (let x = WAX_LEFT[y - WAX_TOP]!; x < WAX_END[y - WAX_TOP]!; x++) {
-          pixels[row + x] = backdrop || behind[row + x]!;
+          pixels[row + x] = backdrop;
         }
       }
       for (let y = WAX_TOP; y <= WAX_BOTTOM - loss; y++) {
