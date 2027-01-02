@@ -4755,7 +4755,7 @@ export class PaintedMount {
    * The new trees' wind, one frame: nothing for a tree out of view, and none at all with motion off (the sprites stand). A tree the window asks to rest eases to its drawn picture
    * before the window opens on its sprite, and out of it after.
    */
-  private stepTrees(dt: number, held: boolean): void {
+  private stepSways(dt: number, held: boolean): void {
     const view = this.world.cameras.main.worldView;
     const still = !RICH.motion;
     const cut = this.world.felling?.();
@@ -7518,13 +7518,13 @@ export class PaintedMount {
       // a held wind stands every bush at rest; only the meshes near the view are drawn, as in play, so a measure with the wind held counts the draws a player's frame has
       const view = this.world.cameras.main.worldView;
       for (const l of this.leaners) l.mesh?.setReach(inReach(l.box, view));
-      this.stepTrees(0, true);
+      this.stepSways(0, true);
       return;
     }
     const t = time / 1000;
     const dt = this.partAt === undefined ? 0 : Math.min(100, time - this.partAt);
     this.partAt = time;
-    this.stepTrees(dt, false);
+    this.stepSways(dt, false);
     const view = this.world.cameras.main.worldView;
     const work = this.windWork;
     work.frames++;
@@ -8258,7 +8258,7 @@ export class PaintedMount {
     const sprites = this.sprites;
     if (!this.seeThrough) {
       for (const s of [...this.seeMasks.keys()]) this.dropSeeMask(s);
-      for (const q of this.treeSways?.values() ?? []) q.rest = false;
+      for (const q of this.treeSways.values()) q.rest = false;
       for (const { o } of this.stand?.shown() ?? []) this.stand!.see(o.i, false);
       this.standSee.clear();
       return;
@@ -8359,7 +8359,7 @@ export class PaintedMount {
       }
       const want = this.hidden.now && pointsUnder(s, pts, box, p.depth, this.readMask) >= SEE_THROUGH.cover ? 1 : 0;
       if (!m) {
-        const tree = this.treeSways?.get(s);
+        const tree = this.treeSways.get(s);
         if (want === 0) {
           if (tree) tree.rest = false;
           continue;

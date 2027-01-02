@@ -25,7 +25,7 @@ function land() {
   const places: [number, number, number][] = [];
   const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
     world: { player, nodes: new Map([['oak', tree]]), fellTrees: new Set([tree]) },
-    seeThrough: true, seeAmount: 0, sprites: [], spriteObj: [], cutSides: new Map(), standSee: new Map(), seeMasks: masks, seeTreeSize: new WeakMap(), hidden: new HiddenBody(), figPts: points, seeFade: 1,
+    seeThrough: true, seeAmount: 0, sprites: [], spriteObj: [], cutSides: new Map(), standSee: new Map(), seeMasks: masks, treeSways: new Map(), seeTreeSize: new WeakMap(), hidden: new HiddenBody(), figPts: points, seeFade: 1,
     hasAlpha: () => true, soleOf: () => [0, 100], figScale: () => 1, figShare: () => 1, readBody: () => undefined, readMask: () => crown,
     addSeeMask: (s: object, sort: string) => {
       const m: Mask = { sort, k: 0, img: { scaleX: 1, setScale(v) { this.scaleX = v; } }, padX: 0, padY: 0 };
@@ -39,7 +39,7 @@ function land() {
     self.stepSeeThrough(ms);
     self.hidden.settle(points);
   };
-  return { step, self, tree, masks, places };
+  return { step, self, tree, masks, places, sways: (self as unknown as { treeSways: Map<object, object> }).treeSways };
 }
 
 test('the crown of a tree one can fell opens over whoever it hides, as leaves do, and closes again', () => {
@@ -67,4 +67,21 @@ test('a tree felled under the window drops its mask at once: the filter was made
   Object.assign(tree, { width: 64, height: 40, displayWidth: 16, displayHeight: 10 });
   step(16);
   expect(masks.get(tree)).not.toBe(standing);
+});
+
+test('the window waits for a swaying crown to rest, and lets it sway again once it is out of the way', () => {
+  const { step, tree, masks, sways } = land();
+  const sway = { rest: false, share: 1, mesh: { drawn: true, setSee: () => undefined } };
+  sways.set(tree, sway);
+  step(16);
+  step(16);
+  expect(sway.rest).toBe(true);
+  expect(masks.size).toBe(0);
+  sway.share = 0;
+  step(16);
+  expect(masks.size).toBe(1);
+  tree.depth = 90;
+  for (let i = 0; i < 200; i++) step(16);
+  expect(masks.size).toBe(0);
+  expect(sway.rest).toBe(false);
 });

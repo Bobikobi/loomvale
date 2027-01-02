@@ -358,7 +358,7 @@ describe('with the wind held a bush mesh is drawn only near the view, as in play
     const b = far.make();
     const view = { x: 0, y: 0, right: 240, bottom: 135 };
     const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
-      hold: new Set(['wind']),
+      hold: new Set(['wind']), treeSways: new Map(),
       world: { cameras: { main: { worldView: view } } },
       leaners: [{ box: [100, 50, 110, 60], mesh: a }, { box: [600, 50, 610, 60], mesh: b }, { box: [100, 50, 110, 60] }],
     });
