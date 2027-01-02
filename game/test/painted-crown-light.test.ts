@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 import { sunAt, SUN_TODAY } from '../src/cast';
-import { coord, crownCorners, crownFrame, crownJoins, crownPixel, crownShare, cutCrownTint, mountCrown, mountPiece, plateCrownBox, setCrownShare, sharesOf, unpackCrown } from '../src/painted-crown-light';
+import { coord, crownCorners, crownFrame, crownJoins, crownPixel, crownShare, crownStrip, cutCrownTint, mountCrown, mountPiece, plateCrownBox, setCrownShare, sharesOf, unpackCrown } from '../src/painted-crown-light';
 
 const frameAt = (minute: number, weather = 1, held = false) => crownFrame(sunAt(SUN_TODAY, minute), minute, 0.4, weather, held);
 const leaf = [0.22, 0.39, 0.10] as const;
@@ -139,4 +139,16 @@ test('the joins file is of this cut of the land (`pnpm painted:crown-joins` writ
   expect(named.filter((id) => !known.has(id))).toEqual([]);
   expect(new Set(named).size).toBe(named.length);
   expect(Math.min(...file.joins.map((g) => g.length))).toBeGreaterThan(1);
+});
+
+test('a clump that holds only some columns of its crown takes the light of those columns, not the whole crown\'s span', () => {
+  const at = { x: 5, y: 3 };
+  const bush = { w: 40, h: 30 };
+  const [wide, high] = [256, 64];
+  const box = { x: -10, y: 0, w: 60, h: 30 };
+  const place = crownStrip(at, bush, box, wide, high);
+  // the corner of column c, row r of clump n, as meshGeometry (painted-clump-mesh.ts) lays it
+  const corner = (n: number, c: number, r: number): number => place((at.x + n * (bush.w + 1) + c) / wide, 1 - (at.y + r) / high);
+  for (const n of [0, 1, 2]) for (const c of [0, 7, 21, bush.w]) for (const r of [0, 12, bush.h])
+    expect(corner(n, c, r), `clump ${n}, column ${c}, row ${r}`).toBe((coord((c + 10) / 60) << 16) | (coord(r / 30) << 8));
 });

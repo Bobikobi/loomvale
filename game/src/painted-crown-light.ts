@@ -33,6 +33,16 @@ export const crownShare = (shade: number, cloud: number): number => shade > 0 ? 
 /** RGB holds u, v, share. The outer half in u and v allows the sprite to extend past its crown box. */
 export const coord = (v: number): number => Math.round(clamp((v + 0.5) / 2) * 255);
 
+/** A corner's place on its crown (`u` << 16 | `v` << 8) from its place on a clump sheet `wide` by `high`: the bush's strips
+ * start at `at`, one a clump, each a column wider than the bush (painted-clump-mesh.ts). Worked out once a bush. */
+export function crownStrip(
+  at: { x: number; y: number }, bush: { w: number; h: number }, box: CrownRect, wide: number, high: number,
+): (u: number, v: number) => number {
+  const rows = Uint16Array.from({ length: bush.h + 1 }, (_, r) => coord((r - box.y) / box.h) << 8);
+  const columns = Uint32Array.from({ length: bush.w + 1 }, (_, c) => coord((c - box.x) / box.w) << 16);
+  return (u, v) => columns[(Math.round(u * wide) - at.x) % (bush.w + 1)]! | rows[Math.round((1 - v) * high) - at.y]!;
+}
+
 /** The leaves' box of a painted piece, in scene px: a tree has room for its trunk below them, a bush fills its picture. */
 export const crownBox = (o: { kind: string; x0: number; y0: number; w: number; h: number }): CrownRect =>
   ({ x: o.x0, y: o.y0, w: o.w, h: o.kind === 'bush' ? o.h : o.h * 0.74 });

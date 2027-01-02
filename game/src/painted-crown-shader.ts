@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 
-import { coord, CROWN_COOL, CROWN_GOLD, type CrownFrame, type CrownRect } from './painted-crown-light';
+import { CROWN_COOL, CROWN_GOLD, crownStrip, type CrownFrame, type CrownRect } from './painted-crown-light';
 
 type WebGL = Phaser.Renderer.WebGL.WebGLRenderer;
 type Quad = Phaser.Renderer.WebGL.RenderNodes.BatchHandlerQuad;
@@ -112,12 +112,10 @@ export function setCrownFrame(quad: Quad, frame: CrownFrame): void {
   for (const program of state.programs) program.setUniform('uCrownSun', state.sun);
 }
 
-/** Mesh2D offers one tint2 per mesh. Give the existing quad writer its prepacked row
- * corners instead. Each clump strip has the same v rows and spans the same crown width. */
-export function crownMesh(quad: Quad, mesh: Phaser.GameObjects.Mesh2D, y: number, bush: { w: number; h: number }, box: CrownRect, height: number): void {
-  const rows = Uint16Array.from({ length: bush.h + 1 }, (_, r) => coord((r - box.y) / box.h) << 8);
-  const left = coord(-box.x / box.w) << 16;
-  const right = coord((bush.w - box.x) / box.w) << 16;
+/** Mesh2D offers one tint2 per mesh. Give the existing quad writer each corner's own place on the crown instead, read off
+ * the picture's place: a quad may hold a whole strip or only the columns its clump has. */
+export function crownMesh(quad: Quad, mesh: Phaser.GameObjects.Mesh2D, at: { x: number; y: number }, bush: { w: number; h: number }, box: CrownRect, wide: number, high: number): void {
+  const place = crownStrip(at, bush, box, wide, high);
   const batch = {
     batchWithUV(
       ctx: QuadArgs[0], tex: QuadArgs[1],
@@ -125,11 +123,9 @@ export function crownMesh(quad: Quad, mesh: Phaser.GameObjects.Mesh2D, y: number
       u0: number, v0: number, u1: number, v1: number, u2: number, v2: number, u3: number, v3: number,
       mode: QuadArgs[18], tl: number, bl: number, tr: number, br: number, options: QuadArgs[23], share: number,
     ): void {
-      const top = rows[Math.round((1 - v0) * height) - y]! | share;
-      const bottom = rows[Math.round((1 - v1) * height) - y]! | share;
       quad.batchWithUV(ctx, tex, x0, y0, x1, y1, x2, y2, x3, y3,
         u0, v0, u1, v1, u2, v2, u3, v3, mode, tl, bl, tr, br, options,
-        left | top, left | bottom, right | top, right | bottom);
+        place(u0, v0) | share, place(u1, v1) | share, place(u2, v2) | share, place(u3, v3) | share);
     },
   };
   Object.assign(mesh.customRenderNodes, { BatchHandler: batch });

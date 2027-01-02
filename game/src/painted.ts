@@ -4374,7 +4374,7 @@ export class PaintedMount {
       // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
       const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h, this.seeMasks.has(l.spr));
       if (this.crownOn && this.crownQuad) {
-        crownMesh(this.crownQuad, mesh, at[b]!.y, bush, plateCrownBox(l.o, this.crownJoined.get(l.o.i)), high);
+        crownMesh(this.crownQuad, mesh, at[b]!, bush, plateCrownBox(l.o, this.crownJoined.get(l.o.i)), WIDE, high);
         m.mesh.tint2 = l.spr.tint2TopLeft & 255;
       }
       m.setDepth(l.spr.depth);
