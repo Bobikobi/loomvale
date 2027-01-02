@@ -19,7 +19,11 @@ test('a saved player may omit burnt places or hold up to four ordered tile and t
   const place = { at: [2, 3], since: 10 };
   expect(isBurntPlaces(undefined, 20)).toBe(true);
   expect(isBurntPlaces([place, { at: [3, 4], since: 20 }], 20)).toBe(true);
+  const lie = [{ x: -3, y: 0, turn: 7 }, { x: 3, y: 0, turn: 1 }];
+  expect(isBurntPlaces([{ ...place, lie }], 20)).toBe(true);
   const invalidSites = [
+    [{ ...place, lie: [lie[0]] }],
+    [{ ...place, lie: [lie[0], { x: 8, y: 0, turn: 0 }] }],
     null,
     Array(5).fill(place),
     [{ ...place, at: [2.5, 3] }],
@@ -64,7 +68,7 @@ const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'chec
   treat: { t: 'treat', npc: 'a', at },
   feed: { t: 'feed', fire: 'a', item: 'a', at },
   kindle: { t: 'kindle', fire: at, at },
-  lay: { t: 'lay', item: 'a', tile: at, at },
+  lay: { t: 'lay', item: 'a', tile: at, at, lie: { x: -4, y: 2, turn: 7 } },
   unlay: { t: 'unlay', at },
   light: { t: 'light', at },
   buy: { t: 'buy', npc: 'a', item: 'a', qty: 1, at },
@@ -499,7 +503,13 @@ describe('Stage 2a server protocol', () => {
     expect(serialize(store.record.state)).toBe(before);
   });
 
-  test('lay names one log and its tile as a tile, and nothing more', () => {
+  test('lay accepts a log and a tile with an optional integer pose', () => {
+    const lay = { t: 'lay', item: 'core/log', tile: at, at };
+    expect(isAction(lay)).toBe(true);
+    expect(isAction({ ...lay, lie: { x: -8, y: 7, turn: 0 } })).toBe(true);
+    expect(isAction({ ...lay, lie: { x: -9, y: 0, turn: 1 } })).toBe(false);
+    expect(isAction({ ...lay, lie: { x: 0, y: 0, turn: 1.5 } })).toBe(false);
+    expect(isAction({ ...lay, lie: { x: 0, y: 0, turn: 1, z: 0 } })).toBe(false);
     expect(isAction({ t: 'lay', item: 'core/log', tile: 'own', at })).toBe(false);
     expect(isAction({ t: 'lay', item: 1, tile: at, at })).toBe(false);
     expect(isAction({ t: 'lay', item: 'core/log', tile: at, at, qty: 2 })).toBe(false);

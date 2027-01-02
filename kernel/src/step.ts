@@ -30,7 +30,7 @@ import { rollSideFind, sideFindBp } from './finds';
 import { fireEmbersAt, flameAt, mapFire } from './fires';
 import { ageBurntPlaces, clearBurntPlace, leaveBurntPlace, ownFireTakesWood } from './burnt-places';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
-import { KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, noFireAt, noPileAt, pileReady } from './own-fire';
+import { DEFAULT_LOG_LIES, defaultLogLie, logLieError, KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, noFireAt, noPileAt, pileReady } from './own-fire';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
 import { GAITS, type Gait, foodFillPermille, gaitStepMs, itemWeight, loadMax, loadWeight, weightRoom } from './load';
 import {
@@ -59,6 +59,7 @@ import {
   legacyStoneKind,
   OWN_FIRE,
   type OwnFire,
+  type LogLie,
   type State,
   WEAR_SLOTS,
   type WearSlot,
@@ -146,7 +147,7 @@ export type Action =
   /** build the player's own fire on `fire`, a free tile beside `at`, outside the town (G30) */
   | { t: 'kindle'; fire: Tile; at: Tile }
   /** lay one log of the bag on `tile`, beside `at`: the pile a fire is lit from; a log beside the pile joins it */
-  | { t: 'lay'; item: string; tile: Tile; at: Tile }
+  | { t: 'lay'; item: string; tile: Tile; at: Tile; lie?: LogLie }
   /** take the last log laid back into the bag */
   | { t: 'unlay'; at: Tile }
   /** light the laid pile: the player's own fire, or in the ring the camp's */
@@ -703,7 +704,7 @@ function act(ctx: Ctx, a: Action): void {
     case 'kindle':
       return kindle(ctx, a.fire, a.at);
     case 'lay':
-      return lay(ctx, a.item, a.tile, a.at);
+      return lay(ctx, a.item, a.tile, a.at, a.lie);
     case 'unlay':
       return unlay(ctx, a.at);
     case 'light':
@@ -1277,7 +1278,7 @@ function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const log = logMsOf(b, s, fireId);
   const next: FireState = burning ? { ...current!, until: current!.until + log } : { lit: tick, until: tick + log };
   // the player's own fire is kept where it stands and with the log it was kindled with, burning or not
-  if (own !== null) Object.assign(next, { at: own.at, log: own.log });
+  if (own !== null) Object.assign(next, { at: own.at, log: own.log, ...(own.lie && { lie: own.lie }) });
   // lit again by day after a night it kept: the new burn carries that night's dawn, so the vigil still holds until the next dusk
   if (!burning && tendHolds(b, s, fireId, tick)) next.kept = nightEnds(b, lastDusk(b, tick));
   removeItem(ctx, itemId, 1);
@@ -1314,14 +1315,14 @@ function kindle(ctx: Ctx, fire: Tile, at: Tile): void {
 }
 
 /** The player's own fire takes on `fire`, its logs already paid. */
-function burnOwn(ctx: Ctx, fire: Tile, ms: number): void {
+function burnOwn(ctx: Ctx, fire: Tile, ms: number, lie?: LogLie[]): void {
   const { b, s, tick } = ctx;
   const log = mulDiv(b.params.fire.log_ms, 100, 100 + b.params.fire.burn_pct_per_d * dangerAt(b, fire));
-  const next: OwnFire = { at: [fire[0], fire[1]], lit: tick, until: tick + log, log };
+  const next: OwnFire = { at: [fire[0], fire[1]], lit: tick, until: tick + log, log, ...(lie && { lie }) };
   // a night the fire it replaces had kept stays kept until the next dusk: moving the fire by day does not undo it
   if (tendHolds(b, s, OWN_FIRE, tick)) next.kept = nightEnds(b, lastDusk(b, tick));
   const old = s.player.own;
-  if (old && old.until > tick && groundKey(old.at) !== groundKey(fire)) leaveBurntPlace(s.player, old.at, tick);
+  if (old && old.until > tick && groundKey(old.at) !== groundKey(fire)) leaveBurntPlace(s.player, old, tick);
   clearBurntPlace(s.player, fire);
   s.player.own = next;
   ctx.events.push({ e: 'fire', id: OWN_FIRE, until: next.until });
@@ -1347,7 +1348,7 @@ function layTile(s: State, tile: Tile): Tile {
  * Lay one log from the bag on `tile`, beside the player (DECISIONS.md, 2026-12-30). There is one pile: a log for its tile
  * or one next to it joins it, from beside the pile, and one for anywhere else is refused. Every refusal comes before the log leaves the bag.
  */
-function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile): void {
+function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile, lie?: LogLie): void {
   const { b, s } = ctx;
   const p = s.player;
   if (!isTilePair(tile)) refuse('Where would the fire go?');
@@ -1358,13 +1359,20 @@ function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile): void {
   const why = noPileAt(b, s, on, at);
   if (why) refuse(NO_FIRE[why]);
   if (pile && pileReady(b, pile)) refuse('The logs are ready to light.');
+  const ring = isFireRing(b, on);
+  const error = logLieError(pile, lie, ring);
+  if (error) refuse(error);
   if (logsWanted(b, pile, itemId) < 1) refuse('A fire is not started with that.');
   if ((p.bag[itemId] ?? 0) < 1) refuse('You do not have any.');
   const gained = p.outing?.gained[itemId] ?? 0;
   removeItem(ctx, itemId, 1, true);
   // a log found on this walk is still at stake if it is taken back (G33), as a thing put down is
   const finds = (pile?.finds ?? 0) + gained - (p.outing?.gained[itemId] ?? 0);
-  p.pile = { at: on, logs: [...(pile?.logs ?? []), itemId], ...(finds > 0 ? { finds } : {}) };
+  const logs = [...(pile?.logs ?? []), itemId];
+  const lies = !ring && (lie !== undefined || pile?.lie)
+    ? [...(pile?.lie ?? DEFAULT_LOG_LIES.slice(0, logs.length - 1)), lie ?? defaultLogLie(pile)]
+    : undefined;
+  p.pile = { at: on, logs, ...(lies && { lie: lies.map(({ x, y, turn }) => ({ x, y, turn })) }), ...(finds > 0 ? { finds } : {}) };
   clearBurntPlace(p, on);
   ctx.events.push({ e: 'drop', item: itemId, qty: 1, at: [on[0], on[1]] });
 }
@@ -1385,7 +1393,7 @@ function unlay(ctx: Ctx, at: Tile): void {
   const finds = Math.min(pile.finds ?? 0, logs.length);
   if (p.outing && (pile.finds ?? 0) > finds) p.outing.gained[item] = (p.outing.gained[item] ?? 0) + 1;
   if (logs.length === 0) delete p.pile;
-  else p.pile = { at: pile.at, logs, ...(finds > 0 ? { finds } : {}) };
+  else p.pile = { at: pile.at, logs, ...(pile.lie && { lie: pile.lie.slice(0, -1) }), ...(finds > 0 ? { finds } : {}) };
 }
 
 /** Light the laid logs: in the ring they become the camp's fire, by `build`, and anywhere else the player's own. The weather is never asked (G48). */
@@ -1400,7 +1408,7 @@ function light(ctx: Ctx, at: Tile): void {
   if (why) refuse(NO_FIRE[why]);
   delete s.player.pile;
   if (isFireRing(b, tile)) return build(ctx, KINDLE_FROM, at, true);
-  burnOwn(ctx, tile, duration(ctx, b.camps[KINDLE_FROM]!.active_ms, 1000));
+  burnOwn(ctx, tile, duration(ctx, b.camps[KINDLE_FROM]!.active_ms, 1000), pile.lie);
 }
 
 // ------------------------------------------------------------------ the torch

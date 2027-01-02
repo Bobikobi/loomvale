@@ -27,7 +27,7 @@ const TEX = 'core/base-kit:chars/human_jog_left';
 const walk = Array.from({ length: 260 }, (_, i) => ({ take: 0, tex: TEX, frame: String(Math.floor(i / 2) % 16), flip: false, x: (1000 + i * 2) / 4, dw: 32, ox: 0.5, bpx: 1000 + i * 2, bpy: 0, speed: 120, moving: true }));
 
 const line = (known?: (tex: string) => KnownSlip | undefined, take: readonly object[] = walk): Check =>
-  checkSteps({ sheet: PNG.sync.read(cells), log: JSON.stringify({ rows: take }) }, { known }).find((c) => c.id === 'step-slip')!;
+  checkSteps({ sheet: PNG.sync.read(cells), log: JSON.stringify({ rows: take }) }, { known, meta: { steps_per_cycle: 2 } }).find((c) => c.id === 'step-slip')!;
 const named = (at_most: number) => (tex: string): KnownSlip | undefined => (tex === TEX ? { at_most, entry: 'decisions/x.md' } : undefined);
 
 describe('step-slip of a sheet a decision entry names', () => {
