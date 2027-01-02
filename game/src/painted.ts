@@ -6090,8 +6090,9 @@ export class PaintedMount {
     this.mist?.readLevers();
     this.sunOfWater = [l.sun[0], l.sun[1], l.sun[2]];
     this.reflTint = look.refl;
-    // The water copies alpha and wall positions. A tint alone leaves those pixels in place.
-    if (!this.movingSky || moved) {
+    // The copies of the shadows hold alpha and the walls' places. A tint alone leaves those pixels in place, under a held sky as under the game's own: until 02.01 a held sky
+    // (a measuring page, a still) drew every copy again at each game minute, work no player's game does.
+    if (moved) {
       this.shadeAt = -1;
       this.waterShadeAt = -1;
     }
