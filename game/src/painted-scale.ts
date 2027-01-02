@@ -50,17 +50,25 @@ export function frameBoxShare(ref: string): number {
   return boxShare.get(ref) ?? 1;
 }
 
+/** The fit a kit frame uses on top of its sheet density. */
+export function spriteFit(info: SpriteInfo | undefined): number {
+  const fitted = info as (SpriteInfo & { clip?: { fit_permille?: number }; creature_clip?: { fit_permille?: number }; stand_fit_permille?: number }) | undefined;
+  return (fitted?.clip?.fit_permille ?? fitted?.creature_clip?.fit_permille ?? fitted?.stand_fit_permille ?? 1000) / 1000;
+}
+
 /** `sprites` with the cast's density laid over it (in place); the entries the page's own pictures need as drawn are kept in `uiOriginals`. */
-export function castScaled<T extends Record<string, SpriteInfo>>(sprites: T, smallPeople: Readonly<Record<string, number>> = SMALL_PEOPLE_ROWS): T {
+export function castScaled<T extends Record<string, SpriteInfo>>(sprites: T, smallPeople: Readonly<Record<string, number>> = SMALL_PEOPLE_ROWS, remember = true): T {
   for (const [ref, change] of Object.entries(overlay as Record<string, Entry>)) {
     const was = sprites[ref];
     if (!was) continue;
-    uiOriginals.set(ref, was);
-    const factor = 4 / (change.density as number);
-    castFactor.set(ref, factor);
-    if (change.ground_permille !== undefined) groundShare.set(ref, (change.ground_permille as number) / 1000);
-    const info = was as SpriteInfo & { clip?: { fit_permille?: number }; creature_clip?: { fit_permille?: number } };
-    if (!/(^|:)props\//.test(ref)) boxShare.set(ref, (factor * (info.clip?.fit_permille ?? info.creature_clip?.fit_permille ?? 1000)) / 1000);
+    if (remember) {
+      uiOriginals.set(ref, was);
+      const factor = 4 / (change.density as number);
+      castFactor.set(ref, factor);
+      if (change.ground_permille !== undefined) groundShare.set(ref, (change.ground_permille as number) / 1000);
+      const info = was as SpriteInfo & { clip?: { fit_permille?: number }; creature_clip?: { fit_permille?: number } };
+      if (!/(^|:)props\//.test(ref)) boxShare.set(ref, (factor * (info.clip?.fit_permille ?? info.creature_clip?.fit_permille ?? 1000)) / 1000);
+    }
     (sprites as Record<string, SpriteInfo>)[ref] = { ...was, ...change } as SpriteInfo;
   }
   for (const [ref, rows] of Object.entries(smallPeople)) {

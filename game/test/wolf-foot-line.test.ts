@@ -46,10 +46,10 @@ function figure(name: string): { below: number; tall: number } {
 /** The hold-back of a hunting wolf whose feet are `dx`, `dy` from a player at `px`, `py`, and whether it bites from beside them. */
 function back(px: number, py: number, dx: number, dy: number): { push: [number, number]; beside: boolean } {
   const art: { beside?: boolean } = {};
-  const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player: { x: px, y: py }, b, game: { loop: { delta: 5000 } } }) as unknown as {
+  const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player: { x: px, y: py }, b, game: { loop: { delta: 5000 } } }) as unknown as { wolves: {
     biteBack(h: object, hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number];
-  };
-  const push = scene.biteBack({ art, creature: 'core/wolf', spr: { base: SCALE } }, true, px + dx, py + dy, [Math.sign(-dx), 0]);
+  } };
+  const push = scene.wolves.biteBack({ art, creature: 'core/wolf', spr: { base: SCALE } }, true, px + dx, py + dy, [Math.sign(-dx), 0]);
   return { push, beside: art.beside === true };
 }
 
@@ -95,12 +95,12 @@ describe('the wolf beside the figure stands on the row of their soles', () => {
   test('a hunt that ends in the leap leaves it where it stood, under them, until the leap is over', () => {
     feet.below = 3.2;
     const art: { beside?: boolean; bite?: object; back?: [number, number] } = { bite: {} };
-    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player: { x: 300, y: 200 }, b, game: { loop: { delta: 33 } } }) as unknown as {
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player: { x: 300, y: 200 }, b, game: { loop: { delta: 33 } } }) as unknown as { wolves: {
       biteBack(h: object, hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number];
-    };
+    } };
     const wolf = { art, creature: 'core/wolf', spr: { base: SCALE } };
     const at = (hunting: boolean, fx: number, fy: number): [number, number] => {
-      const [x, y] = scene.biteBack(wolf, hunting, fx, fy, [-1, 0]);
+      const [x, y] = scene.wolves.biteBack(wolf, hunting, fx, fy, [-1, 0]);
       return [fx + x, fy + y];
     };
     let stood = at(true, 300 + T, 200);
@@ -123,25 +123,25 @@ describe('the wolf beside the figure stands on the row of their soles', () => {
     feet.below = 3.2;
     for (const y of [200, 200.25, 200.5, 200.75]) {
       const art: { beside?: boolean; bite?: object } = { bite: {} };
-      const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player: { x: 300, y }, b, game: { loop: { delta: 33 } } }) as unknown as {
+      const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player: { x: 300, y }, b, game: { loop: { delta: 33 } } }) as unknown as { wolves: {
         biteBack(h: object, hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number];
-      };
+      } };
       const wolf = { art, creature: 'core/wolf', spr: { base: SCALE } };
       const soles = y + feet.below;
       const depth = figureDepth(y, feet.below, Infinity);
-      for (let i = 0; i < 30; i++) scene.biteBack(wolf, true, 300 + T, 200, [-1, 0]);
+      for (let i = 0; i < 30; i++) scene.wolves.biteBack(wolf, true, 300 + T, 200, [-1, 0]);
       delete art.bite;
       // it stands there a second after the hunt, its own place on their row
       for (let i = 0; i < 30; i++) {
-        const row = standRow(200 + scene.biteBack(wolf, false, 300 + T, 200, [-1, 0])[1], art.beside === true);
+        const row = standRow(200 + scene.wolves.biteBack(wolf, false, 300 + T, 200, [-1, 0])[1], art.beside === true);
         expect(art.beside).toBe(true);
         expect(besideDepth(row, soles, depth), `${y} frame ${i}`).toBeLessThan(depth);
       }
       // over two tiles off (a last few hundredths of its hold-back still ease out), or well in front of them, it is any beast again
-      scene.biteBack(wolf, false, 300 + 2 * T + 1, 200, [1, 0]);
+      scene.wolves.biteBack(wolf, false, 300 + 2 * T + 1, 200, [1, 0]);
       expect(art.beside).toBe(false);
       art.beside = true;
-      scene.biteBack(wolf, false, 300 + T, soles + BESIDE_LAG + 1, [1, 0]);
+      scene.wolves.biteBack(wolf, false, 300 + T, soles + BESIDE_LAG + 1, [1, 0]);
       expect(art.beside).toBe(false);
     }
   });
@@ -163,18 +163,19 @@ describe('the wolf beside the figure stands on the row of their soles', () => {
     let depth = 0;
     const player = { y: 200, depth: 203.45, setDepth: (d: number) => { player.depth = d; return player; } };
     const wolf = { art: { beside: true, foot: { x: 0, y: 204 } }, spr: { setDepth: (d: number) => { depth = d; } } };
-    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player, besideWolf: wolf, body: { x: 0, y: 768 }, kitFeet: () => [], hop: null }) as unknown as { sortPlayer(): void };
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player, body: { x: 0, y: 768 }, kitFeet: () => [], hop: null }) as unknown as { wolves: object; sortPlayer(): void };
+    Object.assign(scene.wolves, { besideWolf: wolf });
     scene.sortPlayer();
     expect(player.depth).toBeCloseTo(200 + 3.2 + FEET_TIE, 9);
     expect(depth).toBeLessThan(player.depth);
     expect(depth).toBeGreaterThan(200);
     // the dust of its landing too, while it lasts
     let puff = 999;
-    Object.assign(scene, { besideDust: { active: true, setDepth: (d: number) => { puff = d; } }, dustRow: 204 });
+    Object.assign(scene.wolves, { besideDust: { active: true, setDepth: (d: number) => { puff = d; } }, dustRow: 204 });
     player.y = 199;
     scene.sortPlayer();
     expect(puff).toBeLessThan(player.depth);
-    Object.assign(scene, { besideDust: { active: false, setDepth: () => { throw new Error('a dust that is gone'); } } });
+    Object.assign(scene.wolves, { besideDust: { active: false, setDepth: () => { throw new Error('a dust that is gone'); } } });
     scene.sortPlayer();
   });
 });

@@ -154,14 +154,14 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
   });
 
   it('is not satisfied by another call of the same effect: each line it reads is its own', () => {
-    const world = readFileSync(join(REPO_ROOT, SITES.paws.file), 'utf8');
     const own: [SiteName, RegExp][] = [
       ['paws', /sound\.sfx\('thud', \{ gain: 0\.5/], ['bite', /for \(const bite of fresh\)[^\n]*/], ['latch', /this\.rings\.hide\(\);\s*sound\.sfx\('latch'\);/],
       ['logDrop', /else sound\.sfx\('log-drop', \{ heard: landed \}\);/], ['mineSplit', /sound\.sfx\('stone-split', [^\n]*/],
     ];
     for (const [site, call] of own) {
-      expect(call.test(world), site).toBe(true);
-      expect(SITES[site].has.test(world.replace(call, '')), site).toBe(false);
+      const source = readFileSync(join(REPO_ROOT, SITES[site].file), 'utf8');
+      expect(call.test(source), site).toBe(true);
+      expect(SITES[site].has.test(source.replace(call, '')), site).toBe(false);
     }
   });
 

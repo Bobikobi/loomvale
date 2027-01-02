@@ -27,7 +27,7 @@ function runClocks(burn: Record<string, number>, frames: number, gl?: object): {
     session: { advance: call('B6.1 advance') },
     wild: { update: call('B6.1 wild') },
     walk: call('B6.1 walk'),
-    placePredators: call('B6.1 pred'),
+    wolves: { placePredators: call('B6.1 pred') },
     chunks: { update: call('B6.2') },
     stream: { update: call('B6.2') },
     light: { update: call('B6.3 light') },

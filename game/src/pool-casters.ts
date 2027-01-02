@@ -110,8 +110,8 @@ export const LYING_PIECES = /(?:props\/campfire_[a-z0-9_]+|tiles\/bridge(?:_brok
  * things in front of it (each cover's key names its frame and place). Two equal keys under the same lights give the same texels, so the pool keeps the texture
  * (painted-pool.ts `fillCaster`): a standing body is filled again only when a flame steps, a moving one each art pixel it goes.
  */
-export function casterKey(frame: string, v: CasterView, covers: readonly { key: string }[] | undefined, art: number, landOx: number, landOy: number): string {
-  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${v.groundX === undefined ? '' : `,g${Math.floor((v.groundX - landOx) * art)}`}${coverKeys(covers)}`;
+export function casterKey(frame: string, v: CasterView, covers: readonly { key: string }[] | undefined, art: number, landOx: number, landOy: number, seated = false): string {
+  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${v.groundX === undefined ? '' : `,g${Math.floor((v.groundX - landOx) * art)}`}${coverKeys(covers)}${seated ? '+;seat' : ''}`;
 }
 
 /** The covers' keys, each after a plus, laid one on the other (no array of strings made and joined for each caster each frame). */
@@ -182,7 +182,7 @@ export interface CasterLight {
 }
 
 /** Where a texel is read across (in texels from its corner): its centre, and near each of its corners. */
-const TAP_AT = [0.15, 0.5, 0.85] as const;
+export const TAP_AT = [0.15, 0.5, 0.85] as const;
 /** Four points near a texel's corners (column, row into TAP_AT): where it is read when its centre is off the body, and where the knee looks for its palest pixel. */
 const EDGE_TAPS = [0, 0, 2, 0, 0, 2, 2, 2] as const;
 
@@ -529,7 +529,7 @@ export function rimOf(r: CasterRaster, into?: Uint8Array, width = PIECE_RIM): Ui
 export const hasRim = (maps: { full?: boolean }, built: boolean | undefined): boolean => maps.full === true && built === true;
 
 /** How many art px of a painted piece's edge are the painting's ground the cut kept (rimOf): one all round, two in places on the valley's lamps (13.12 probe; one left a dotted line on their posts). */
-const PIECE_RIM = 2;
+export const PIECE_RIM = 2;
 const NORMAL = new Float64Array(3);
 const SINGLE_PLAIN = new Float64Array(2);
 /** A part of a piece under this many texels has its mean shade read from each of them. */
@@ -1000,7 +1000,7 @@ export function casterLut(gain: readonly number[], steps: number): Uint8Array {
   return lut;
 }
 
-/** A caster's key without its covers (casterKey): its frame, bounds and feet, which are all its raster and its shadow are made from. What stands in front of it comes after. */
+/** A caster's frame, bounds and feet. Its covers and seat state follow this part of the key. */
 export function keyHead(key: string): string {
   const i = key.indexOf('+');
   return i < 0 ? key : key.slice(0, i);

@@ -872,6 +872,8 @@ textarea {
 /* how high the action prompt stands over the bottom edge: the touch controls lift it, and a phone's toasts sit on it */
 body {
   --prompt-lift: 14px;
+  /* the height the bar takes from the screen (ui/bar.css): nothing while it is not there */
+  --bar-h: 0px;
 }
 
 .touch-on {
@@ -900,6 +902,12 @@ body {
   color: var(--paper);
   border: 2px solid var(--ink);
   font-size: 16px;
+}
+
+.prompt .turn-log {
+  pointer-events: auto;
+  margin-inline-start: 0.4em;
+  min-height: 32px;
 }
 
 /* ------------------------------------------------------------ the crossing card (SEA_CROSSING.md): frame D, where the prompt sits */

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, recordAction, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, isLogLie, recordAction, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
@@ -167,7 +167,8 @@ export function isAction(value: unknown): value is Action {
   switch (value.t) {
     case 'start':
       // a race (DECISIONS.md, 2026-10-22), or a format 1 starter id: a logged opening from before the races replays as it played
-      return hasOnlyKeys(value, ['t', 'race', 'starter', 'name', 'look'])
+      return hasOnlyKeys(value, ['t', 'race', 'starter', 'name', 'look', 'places'])
+        && (value.places === undefined || value.places === true)
         && (typeof value.race === 'string') !== (typeof value.starter === 'string')
         && (value.race === undefined || typeof value.race === 'string')
         && (value.starter === undefined || typeof value.starter === 'string')
@@ -218,7 +219,8 @@ export function isAction(value: unknown): value is Action {
     case 'kindle':
       return hasOnlyKeys(value, ['t', 'fire', 'at']) && isTile(value.fire) && isTile(value.at);
     case 'lay':
-      return hasOnlyKeys(value, ['t', 'item', 'tile', 'at']) && typeof value.item === 'string' && isTile(value.tile) && isTile(value.at);
+      return hasOnlyKeys(value, ['t', 'item', 'tile', 'at', 'lie']) && typeof value.item === 'string'
+        && isTile(value.tile) && isTile(value.at) && (value.lie === undefined || isLogLie(value.lie));
     case 'unlay':
     case 'light':
       return hasOnlyKeys(value, ['t', 'at']) && isTile(value.at);
@@ -281,6 +283,8 @@ export function isAction(value: unknown): value is Action {
       return hasOnlyKeys(value, ['t', 'from', 'to']) && isTile(value.from) && isTile(value.to);
     case 'sort':
       return hasOnlyKeys(value, ['t']);
+    case 'quick':
+      return hasOnlyKeys(value, ['t', 'place', 'item']) && Number.isSafeInteger(value.place) && (value.item === null || typeof value.item === 'string');
     case 'dress':
       return hasOnlyKeys(value, ['t', 'carcass', 'at']) && Number.isSafeInteger(value.carcass) && isTile(value.at);
     case 'board':

@@ -14,7 +14,11 @@ const index = new URL('dist/index.html', game);
 rmSync(index, { force: true });
 
 const bundle = step === 'bundle';
-const result = spawnSync(bundle ? 'tsx' : 'vite', [
+const seats = bundle ? undefined : spawnSync(process.execPath, ['--import', 'tsx', 'tools/src/seat-build.ts'], {
+  cwd: fileURLToPath(root),
+  stdio: 'inherit',
+});
+const result = seats && seats.status !== 0 ? seats : spawnSync(bundle ? 'tsx' : 'vite', [
   ...(bundle ? ['tools/src/cli.ts', 'bundle'] : ['build']), ...args,
 ], {
   cwd: fileURLToPath(bundle ? root : game),

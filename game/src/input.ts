@@ -4,14 +4,15 @@
  * and a menu reads the last one pressed. Buttons are presses that the app routes
  * to whatever is on top: a dialogue, a menu, or the world.
  */
-import type { Gait } from '@game/kernel';
+import { QUICK_PLACES, type Gait } from '@game/kernel';
 
 import { type Ask, type WalkMode, type WalkPace, stickGait, walkMode } from './walkfeel';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 /** `esc` is B in a window; with none open it opens the menu and never throws (ui.ts `handle`). */
-export type Button = 'a' | 'b' | 'esc' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump';
+export type Button = 'a' | 'b' | 'esc' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump' | 'turnLog' | `place${number}`;
 export const WALK_TOGGLE_KEY = 'T';
+export const TURN_LOG_KEY = 'R';
 
 export const DIRS: Record<Dir, readonly [number, number]> = {
   up: [0, -1],
@@ -58,6 +59,9 @@ export const KEY_BUTTON: Record<string, Button> = {
   KeyM: 'menu',
   // the jump (DECISIONS 2026-11-22): one hop ahead, or across a gap of water
   KeyC: 'jump',
+  [`Key${TURN_LOG_KEY}`]: 'turnLog',
+  // the bar's places, on the top row and the number pad
+  ...Object.fromEntries(Array.from({ length: QUICK_PLACES }, (_, i) => i + 1).flatMap((n): [string, Button][] => [[`Digit${n}`, `place${n}`], [`Numpad${n}`, `place${n}`]])),
 };
 
 /** The dialogue, menu or title screen that has the player's attention, or the crossing's card while only the sea lies under it. */

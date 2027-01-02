@@ -79,7 +79,7 @@ State: **had** an effect before the lane; **new** built by the lane; **none** st
 | 20 | A jump's landing | the pack's landing dust on dry ground, leaves on grass (`dustAt` 3329) | as is | had |
 | 21 | A hard landing (two levels or more) | the red flash and the shake (`jolt.ts` 14) | also more ground thrown out, the body's flash | had + **new** `hard-landing` (4725), `hurt` |
 | 22 | A deadly fall | the body sinks, crossed eyes, the screen fades (`fallDown` 4041) | as is | had |
-| 23 | A small stone lifted | the pickup clip and a sound | also the ground it left | had + **new** `stone-lift` |
+| 23 | A small stone lifted | a short flight to the hand and a sound | also the ground it left | had + **new** `stone-lift` |
 | 24 | A large stone lifted | the lift clip across the lift's time (4527) | also the ground it left | had + **new** `stone-lift` |
 | 25 | Carrying it | the carry clip | as is | had |
 | 26 | A large stone set down | a sound only | a thud of ground to both sides, dust | **new** `stone-down` |

@@ -52,6 +52,8 @@ export interface GameSession {
   readonly paused: boolean;
   /** True while an action waits for the server; the local game never waits. */
   readonly waiting: boolean;
+  /** True while all that waits for the server is a thing taken in passing: her feet go on (take-flight.ts). */
+  readonly taking?: boolean;
   /** True when a save from other content had to be fitted to this one. */
   readonly adapted: boolean;
   /** True while the last save could not be written on this device; a session on the server writes none. */

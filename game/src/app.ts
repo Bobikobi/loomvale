@@ -1,5 +1,5 @@
 /** The pieces every module reaches for, wired together once in main.ts. */
-import type { Bundle } from '@game/kernel';
+import type { Bundle, FightPlayer } from '@game/kernel';
 import type * as Phaser from 'phaser';
 import type { Heard, SoundApi } from './audio';
 import type { Controls } from './input';
@@ -19,6 +19,10 @@ import type { Box } from './signature';
 export interface WorldView {
   /** the room the player is in, while they are in one: `sleeping` while a night in its bed passes behind the dark */
   readonly room?: { readonly sleeping: boolean } | undefined;
+  /** the player's body in the fight that is on, for its breath on the bar; absent outside a fight and in a view that holds none */
+  readonly fighter?: Readonly<FightPlayer> | undefined;
+  /** her torch is on its way to the town's hoop: a window waits for it */
+  readonly hangsTorch?: boolean;
   bind(session: GameSession): void;
   /** who will wake, said by the title (a picked race card, the saved game): a world that loads the figure's sheets asks for them now, before the player wakes */
   askFigure?(race: string, look: number): void;
@@ -26,6 +30,7 @@ export interface WorldView {
   /** Put a log in hand for the placement prompt. */
   startLayingFire?(item: string): void;
   cancelLayingFire?(): boolean;
+  turnLog?(): void;
   /** the jump (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   jump?(): void;
   /** act, jump or throw pressed while the player's hands are busy: kept for a moment and played when they are free (kept-press.ts); true when it was kept */

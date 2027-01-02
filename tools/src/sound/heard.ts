@@ -32,6 +32,7 @@ export interface Site {
 }
 
 const WORLD = 'game/src/scenes/world.ts';
+const WOLVES = 'game/src/scenes/wolves.ts';
 const FEEDBACK = 'game/src/ui/feedback.ts';
 const FIGHT = 'game/src/fight-feel.ts';
 const SOUNDSCAPE = 'game/src/soundscape.ts';
@@ -43,6 +44,9 @@ const blow = (kind: string, id: SfxId): Site => line(WORLD, `w\\.kind === '${kin
 
 export const SITES = {
   torchLands: { file: WORLD, has: /if \(torch\) \{\s*sound\.sfx\('step'\)/ },
+  hoopFlame: cue('torch_lit', 'sizzle'),
+  hoopTaken: line('game/src/scenes/torch-hoops.ts', `take\\([\\s\\S]{0,220}?${sfx('pickup')}`),
+  hoopHung: line('game/src/scenes/torch-hoops.ts', `private land\\([\\s\\S]{0,220}?${sfx('latch')}`),
   pickup: cue('gain', 'pickup'),
   journal: cue('discover', 'journal'),
   drop: cue('drop', 'drop'),
@@ -77,12 +81,12 @@ export const SITES = {
   boards: line('game/src/room-sound.ts', `sound\\.boards\\(`),
   ruinSand: line(WORLD, `tile\\.tag === 'ruin' && baseName\\(tile\\.sprite\\) === 'sand'`),
   howl: line('game/src/telegraph.ts', `predator: \\{ far: 'howl'`),
-  snarl: line(WORLD, `winding && !art\\.winding\\) sound\\.sfx\\('snarl'`),
-  bite: line(WORLD, `for \\(const bite of fresh\\)[^\\n]*sound\\.sfx\\('snap'`),
+  snarl: line(WOLVES, `winding && !art\\.winding\\) sound\\.sfx\\('snarl'`),
+  bite: line(WOLVES, `for \\(const bite of fresh\\)[^\\n]*sound\\.sfx\\('snap'`),
   // the drawn animals' voices and the cat's: which kind has which is read from the game's own cards
   wild: line(WORLD, `of heard\\) sound\\.voice\\(voice, row, \\{ owner: 'world'`),
   purr: line('game/src/room-sound.ts', `sound\\.voice\\('purr'`),
-  paws: line(WORLD, `leap\\.landed = true;\\s*sound\\.sfx\\('thud'`),
+  paws: line(WOLVES, `leap\\.landed = true;\\s*sound\\.sfx\\('thud'`),
   playerBlow: line(FIGHT, `id: 'swing'[\\s\\S]{0,200}?id: 'blow'[\\s\\S]{0,200}?id: 'crack'`),
   guarded: line(FIGHT, `'fight_guard' \\? \\{ id: 'strike'`),
   voice: line('game/src/ui/dialog.ts', sfx('voice')),
@@ -250,6 +254,11 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   for (const who of SPEAKERS) add(BASE_KIT, `bodies/${who}`, 'acted', 'sfx:voice', 'voice');
 
   // the doors the player walks through are the painted houses'
+  if (painted.includes('painted/torch-hoop')) {
+    add(BASE_KIT, 'painted/torch-hoop', 'lives', 'sfx:sizzle', 'hoopFlame');
+    add(BASE_KIT, 'painted/torch-hoop', 'acted', 'sfx:pickup', 'hoopTaken');
+    add(BASE_KIT, 'painted/torch-hoop', 'falls', 'sfx:latch', 'hoopHung');
+  }
   if (painted.includes('painted/house')) add(BASE_KIT, 'painted/house', 'acted', 'sfx:latch', 'latch');
   if (steadyOn('leaves')) for (const kind of ['painted/bush', 'painted/oak', 'painted/pine']) add(BASE_KIT, kind, 'moves', 'leaves', 'footsteps');
   for (const id of ['stone_hearth', 'iron_stove']) add(BASE_KIT, `rooms/${id}`, 'lives', 'fire', 'hearth');

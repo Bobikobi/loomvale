@@ -12,7 +12,6 @@ import {
   type State,
   type Tile,
   FULL_POWER,
-  KERNEL_VERSION,
   OWN_FIRE,
   adaptState,
   bagCapacity,
@@ -531,7 +530,8 @@ test('a log stored by kernel 0.55.0 replays to the same state and the same event
   // and the other way: a recipe that has left the game since (the baskets, #2146) is taught by no start
   const today = (state: string): State => {
     const then = JSON.parse(state) as State;
-    return { ...then, kernel: KERNEL_VERSION, content: b.tag, player: { ...then.player, recipes: then.player.recipes.filter((id) => id in base.recipes || id.includes('+')) } };
+    // its figure stood through the lift of a small stone: the last kernel with that wait (TAKEN_AT_ONCE_KERNEL)
+    return { ...then, kernel: '0.78.0', content: b.tag, player: { ...then.player, recipes: then.player.recipes.filter((id) => id in base.recipes || id.includes('+')) } };
   };
   const r = replay(b, today(old.start), old.log);
   expect(r.error).toBeUndefined();
@@ -680,5 +680,96 @@ describe('a flame from any fire', () => {
     const after = apply(b, before, { t: 'move', at: START }, r.state.tick + 50_000);
     expect(after.state.player.worn.hand).toBeUndefined();
     expect(after.events).toContainEqual({ e: 'torch_out', item: BRANCH });
+  });
+});
+
+describe('the town stair hoop', () => {
+  const branch = 'core/burning-branch';
+  const hoop = 'core/torch-hoop-south';
+  const entry: Action = { t: 'move', at: [2, 1] };
+  const layout = () => {
+    const paved = Object.entries(base.map.legend).find(([, tile]) => tile.tag === 'town')![0];
+    return world({
+      ground: ['............', `..${paved}.........`, '............', '............', '............', '............'],
+      props: [hearth(1, 2), { id: 'core/valley-steps-17-6', sprite: 'core/base-kit:props/crossing_mark', x: 2, y: 3, w: 1, h: 1, solid: false, crossing: true }],
+    });
+  };
+  /** the torch in her hand and room in her bag to put it away */
+  const roomy = (b: Bundle): State => {
+    const s = holding(b);
+    delete s.player.bag[LOG];
+    return s;
+  };
+  const take = (at: Tile = START): Action => ({ t: 'feed', fire: hoop, item: branch, at });
+
+  test.each([2, 3, 4])('a step or its foot at row %i gives a 50 second branch or lights a crafted torch', (y) => {
+    const b = layout();
+    const s = roomy(b);
+    const at: Tile = [2, y];
+    const r = apply(b, s, take(at));
+    expect(r.state.player.branchUntil).toBe(r.state.tick + 50_000);
+    expect(r.events).toContainEqual({ e: 'torch_taken', hoop });
+    expect(r.state.player.worn.hand).toBe(branch);
+    expect(r.state.player.bag).toEqual(s.player.bag);
+    expect(r.state.player.fires).toEqual(s.player.fires);
+    expect(apply(b, s, light(hoop, at)).state.player.torchLit).toBe(TORCH);
+  });
+
+  test.each([TORCH, branch])('entering with %s has the same walk and timing with the hanging show', (item) => {
+    const b = layout();
+    const s = item === TORCH ? lit(b) : apply(b, roomy(b), take()).state;
+    s.player.at = [2, 4];
+    const without = { ...b, map: { ...b.map, props: [hearth(1, 2)] } };
+    const path: Tile[] = [[2, 3], [2, 2], [2, 1], [2, 0]];
+    const walk = (bundle: Bundle) => {
+      let state = s;
+      const events: GameEvent[] = [];
+      for (const [i, at] of path.entries()) {
+        const tick = s.tick + (i + 1) * 1_000;
+        const step = apply(bundle, state, { t: 'move', at }, tick);
+        state = step.state;
+        expect(state.player.at).toEqual(at);
+        expect(state.player.movedAt).toBe(tick);
+        events.push(...step.events);
+      }
+      return { state, events };
+    };
+    const withHoop = walk(b);
+    const withoutHoop = walk(without);
+    expect(withHoop.state).toEqual(withoutHoop.state);
+    expect(withHoop.state.player.worn.hand).toBe(item === TORCH ? TORCH : undefined);
+    expect(withHoop.state.player.torchLit).toBeUndefined();
+    expect(withHoop.events.filter((event) => event.e === 'torch_hung')).toEqual([{ e: 'torch_hung', hoop, item }]);
+    expect(withHoop.events.filter((event) => event.e !== 'torch_hung')).toEqual(withoutHoop.events);
+  });
+
+  test('a full bag refuses the branch if it has nowhere to put the old tool', () => {
+    const open = layout();
+    const b = { ...open, params: { ...open.params, bag_grid: { ...open.params.bag_grid, columns: 2, rows: 4 } } };
+    const s = holding(open);
+    s.player.bag = { [TORCH]: 1, [LOG]: 1, 'core/axe': 1 };
+    expect(bagUsed(b, s)).toBe(bagCapacity(b, s));
+    expect(refusal(b, s, take())).toBe('Your bag is full.');
+  });
+
+  test('the old town entry replay emits only the old douse events', () => {
+    const b = layout();
+    const s = lit(b);
+    s.kernel = '0.78.0';
+    const log = [{ a: entry, tick: s.tick + 1_000 }];
+    const old = replay({ ...b, map: { ...b.map, props: [hearth(1, 2)] } }, s, log);
+    const current = replay(b, s, log);
+    expect(current.error).toBeUndefined();
+    expect(current.events).toContainEqual({ e: 'torch_out', item: TORCH });
+    expect(current).toEqual(old);
+  });
+
+  test('the hoop accepts no wood and gives no cooking station', () => {
+    const b = layout();
+    const s = holding(b);
+    const recipe = Object.values(b.recipes).find((r) => r.station === 'fire' && !r.gate)!;
+    s.player.recipes = [recipe.id];
+    expect(refusal(b, s, { t: 'feed', fire: hoop, item: LOG, at: START })).toBe('There is no fire there.');
+    expect(refusal(b, s, { t: 'craft', recipe: recipe.id, at: START })).toBe('You need a campfire to cook.');
   });
 });

@@ -93,6 +93,7 @@ class MiniElement extends MiniNode {
   className = '';
   readonly attributes: Record<string, string> = {};
   private readonly listeners: Record<string, EventListener[]> = {};
+  readonly classList = { add: (name: string): void => { this.className = `${this.className} ${name}`.trim(); } };
   constructor(readonly tagName: string) { super(); }
   get hidden(): boolean { return 'hidden' in this.attributes; }
   set hidden(on: boolean) { if (on) this.attributes.hidden = ''; else delete this.attributes.hidden; }
@@ -151,6 +152,7 @@ function mockWindows(): { ui: UI; root: MiniElement } {
   const root = new MiniElement('div');
   const ui = Object.assign(Object.create(UI.prototype), {
     root, layers: [], waiting: new Map(), closeMinimap: vi.fn(), setPrompt: vi.fn(), renderHud: vi.fn(), runBandSoon: vi.fn(),
+    bar: { el: {}, windowOpened: vi.fn(), placeLine: () => undefined },
   }) as UI;
   app.bundle = {
     tag: 'test-bundle', map: { width: 1, height: 1, slots: [], ground: ['.'], legend: {}, props: [] },
@@ -181,6 +183,17 @@ describe('window and title cues', () => {
     namedButton(root, 'Close').click();
     // the map is a sheet of paper: its own recording opens it
     expect(sfx.mock.calls).toEqual([name === 'Map' ? ['map'] : cue('ui'), cue('back')]);
+  });
+
+  it.each([
+    ['Gear', openBag, false], ['Menu', openMenu, false], ['Journal', openJournal, true], ['Map', openMap, true], ['Skills', openSkills, true], ['Settings', openSettings, true],
+  ] as const)('%s is over the bar on the bottom edge only when it is a window to read', (_name, open, reading) => {
+    miniDom();
+    const { ui, root } = mockWindows();
+    open(ui);
+    expect(ui.bar.el.inert).toBe(reading);
+    namedButton(root, 'Close').click();
+    expect(ui.bar.el.inert).toBe(false);
   });
 
   it('changing a journal tab or switching windows sounds once', () => {

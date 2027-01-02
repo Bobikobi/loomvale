@@ -12,12 +12,18 @@ import { T } from '../config';
 import type { CastLayer } from '../cast-layer';
 import { kitRest } from '../cast';
 import { baseOf, kitImage } from '../kitart';
+import { stonePlacements, stoneSeatId } from '../kit-placement';
 import { type AirTorch, LYING_TURN, torchImage } from './lying-torches';
-import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
+import { unseatedKey } from '../painted-seat';
+import { passesBefore, TAKE_MS, TAKE_RISE, takeAlpha, takeRise, takeShare } from '../take-flight';
+import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, stoneMotion } from '../stone-art';
 
 /** The ink of every shadow in the world (the cast layer's own). */
 const INK = 0x1b1a2e;
 const FLIGHT_SHADOW_DOWN = 1;
+/** a thing taken passes just before or just behind the body that takes it (take-flight.ts passesBefore), on the body's own place in the depth order */
+const TAKEN_BY = 0.02;
+const MIDDLE = [0.5, 0.5] as const;
 
 interface Shown {
   sig: string;
@@ -42,6 +48,47 @@ interface Flying {
   onTouch: (tile: Tile, sank: boolean) => void;
 }
 
+/** Who takes a thing: her drawn body, read every frame, so the thing comes to the hand of one who walks on. */
+export type Taker = Pick<Phaser.GameObjects.Sprite, 'x' | 'y' | 'depth'>;
+
+/** Where her hand and her chin are over the point she stands by, world px (take-flight.ts). */
+export interface Reach {
+  hand: number;
+  chin: number;
+}
+
+/** A thing on its way to her, for the night's light: it is lit as one thing, by the light on the ground under it (painted-pool.ts AirBody). */
+export interface TakenLit {
+  image: Phaser.GameObjects.Image;
+  ground: number;
+  before: boolean;
+}
+const NONE_TAKEN: readonly TakenLit[] = [];
+
+/** A lying thing on its way to the hand that took it (take-flight.ts). */
+interface Taking {
+  image: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Ellipse;
+  /** it burns: its flame and light go with it */
+  torch: boolean;
+  to: Taker;
+  /** the hand's height over the point she stands by, world px */
+  reach: number;
+  /** it lay south of her, so it passes before her; else behind her */
+  before: boolean;
+  /** before her, the most its middle may rise over that point, world px: its top stays under her chin */
+  most: number;
+  /** the middle of the drawn thing as it lay, and the ground line under it */
+  x: number;
+  y: number;
+  ground: number;
+  turn: number;
+  start: number;
+  /** the act was taken: a burning thing stays at the hand until then, so its light never goes out between the ground and the hand */
+  landed: boolean;
+  done?: () => void;
+}
+
 /** The picture a loose stone is drawn from at a place (world units): on a painted land its copy in the painting's stone colours (painted-bark.ts), else its own. */
 const skinAt = (ref: string, x: number, y: number): string => app.painted?.skinOf(ref, x, y) ?? ref;
 
@@ -52,6 +99,7 @@ export class StoneLayer {
   private readonly shown = new Map<string, Shown>();
   private readonly held: Held[] = [];
   private readonly flying: Flying[] = [];
+  private readonly taking: Taking[] = [];
   private last?: { state: PublicState; tick: number };
 
   constructor(
@@ -60,6 +108,9 @@ export class StoneLayer {
     private readonly depth: number,
     /** the day and night shadow layer, when the scene has one: a stone on its tile casts from its round foot at the size it is shown (a heap of small ones sits in the ground, as the kit's rubble does) */
     private readonly cast?: CastLayer,
+    private readonly seat?: (img: Phaser.GameObjects.Image) => void,
+    /** takes up the seat the land was built with at a spot whose stone is not there */
+    private readonly unseat?: (id: string) => void,
   ) {}
 
   /** How many casters were added or taken out since the layer was made (a stone's picture is made again only when its tile's pile changes: never per frame). */
@@ -99,22 +150,19 @@ export class StoneLayer {
     for (const [k, kinds] of want) {
       if (this.shown.has(k)) continue;
       const [x, y] = k.split(',').map(Number) as [number, number];
-      const others = kinds.filter((kind) => kind !== HAND_STONE_KIND).length;
-      const images = pileLayout(kinds.length, others).map((slot, i) => {
-        const kind = kinds[i % kinds.length]!;
-        const ref = slot.picture === 'heap' ? 'core/base-kit:props/rock_stones' : this.b.params.liftables[kind]!.sprite;
-        const [px, py] = [(x + 0.5 + slot.dx) * T, (y + 1 - slot.dy) * T - 2];
-        const img = kitImage(this.scene, px, py, skinAt(ref, px, py)).setOrigin(0.5, 1).setDepth(this.depth);
-        const scale = slot.size === 'large' && kind !== ARMS_STONE_KIND ? slot.scale / STONE_SCALE.large : slot.scale;
+      const images = stonePlacements(this.b, x, y, kinds).map(({ id, ref, heap, x: px, y: py, originX, originY, scale }) => {
+        const img = kitImage(this.scene, px, py, skinAt(ref, px, py)).setOrigin(originX, originY).setDepth(this.depth).setData('seatId', id);
         img.setScale(baseOf(img) * scale);
         if (this.cast) {
-          this.cast.add(img, 'standing', 'drawn', false, slot.picture === 'heap' ? kitRest(ref) : 'round', scale);
+          this.cast.add(img, 'standing', 'drawn', false, heap ? kitRest(ref) : 'round', scale);
           this.castChanges++;
         }
+        this.seat?.(img);
         return img;
       });
       this.shown.set(k, { sig: kinds.join(','), images });
     }
+    if (this.unseat) for (const { x, y } of stoneSpots(this.b)) if (!this.shown.has(`${x},${y}`)) this.unseat(stoneSeatId(x, y));
   }
 
   /** Destroys a resting stone's picture and takes its shadow out of the cast layer first. */
@@ -151,6 +199,78 @@ export class StoneLayer {
   countAt(key: string): number {
     const v = this.shown.get(key);
     return v ? v.images.length : 0;
+  }
+
+  /** The picture of a `kind` that lies on a tile now, the one in front; `heap` when it is one picture of many stones, which stays as it is when one is taken. */
+  pictureAt(key: string, kind: string): { image: Phaser.GameObjects.Image; heap: boolean } | undefined {
+    const v = this.shown.get(key);
+    const i = v ? v.sig.split(',').lastIndexOf(kind) : -1;
+    const image = v?.images[Math.min(i, v.images.length - 1)];
+    return image && { image, heap: v!.images.length === 1 && i > 0 };
+  }
+
+  /**
+   * A lying thing goes to the hand of `to` in a short flight. It is drawn from the picture `from` it lay as, at the same size; `kind` draws one
+   * stone out of a heap instead; `top` tells how high a picture's drawn part reaches over its origin. The caller hides what lay there, and says when the act was taken (`landed`) or refused (`drop`).
+   */
+  take(from: Phaser.GameObjects.Image, to: Taker, reach: Reach, now: number, what: { kind?: string; item?: string; torch?: boolean; top?: (img: Phaser.GameObjects.Image) => number; done?: () => void } = {}): { landed(): void; drop(): void } {
+    // a stone in its seat wears a picture with earth on it, made for that spot and gone with it: what flies wears the stone's own
+    const image = what.kind === undefined ? kitImage(this.scene, 0, 0, skinAt(unseatedKey(from.texture.key), from.x, from.y), from.frame.name) : this.throwImage(what.kind);
+    if (what.kind === undefined) image.setOrigin(...(what.item === HAND_STONE_KIND ? STONE_CENTRE.small : MIDDLE)).setScale(from.scaleX, from.scaleY).setFlipX(from.flipX);
+    else image.setScale(baseOf(image) * SMALL_STONE_SCALE);
+    const shadow = this.scene.add.ellipse(0, 0, Math.max(4, Math.min(10, image.displayWidth / 2)), 3, INK, 0.35);
+    const ground = from.y + (1 - from.originY) * from.displayHeight;
+    const before = passesBefore(ground, to.depth);
+    const f: Taking = {
+      image, shadow, torch: what.torch === true, to, reach: reach.hand, before, most: before && what.top ? reach.chin - what.top(image) : Infinity, start: now, landed: false, done: what.done,
+      x: from.x + (image.originX - from.originX) * from.displayWidth,
+      y: from.y + (image.originY - from.originY) * from.displayHeight,
+      ground,
+      turn: from.rotation,
+    };
+    this.taking.push(f);
+    this.moveTaken(f, now);
+    return {
+      landed: () => { f.landed = true; },
+      drop: () => {
+        const i = this.taking.indexOf(f);
+        if (i >= 0) this.endTake(i);
+      },
+    };
+  }
+
+  /** How long until all that flies to the hand is there, ms: 0 with nothing on its way. */
+  takeLeft(now: number): number {
+    let left = 0;
+    for (const f of this.taking) left = Math.max(left, f.start + TAKE_MS - now);
+    return left;
+  }
+
+  /** What flies to her now and is no light itself. Asked every frame of a night: with nothing on its way nothing is made. */
+  takenLit(): readonly TakenLit[] {
+    if (!this.taking.some((f) => !f.torch)) return NONE_TAKEN;
+    return this.taking.filter((f) => !f.torch).map((f) => ({ image: f.image, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, before: f.before }));
+  }
+
+  /** One frame of a thing on its way to the hand; true once it is there. */
+  private moveTaken(f: Taking, now: number): boolean {
+    const t = (now - f.start) / TAKE_MS;
+    const way = takeShare(t);
+    const x = f.x + (f.to.x - f.x) * way;
+    const ground = f.ground + (f.to.y - f.ground) * way;
+    const alpha = f.torch ? 1 : takeAlpha(t);
+    const y = f.y + (f.to.y - f.reach - f.y) * way - TAKE_RISE * takeRise(t);
+    f.image.setPosition(x, Math.max(y, f.to.y - f.most))
+      .setRotation(f.turn * (1 - way)).setAlpha(alpha).setDepth(f.before ? Math.max(f.to.depth, f.ground) + TAKEN_BY : f.to.depth - TAKEN_BY);
+    f.shadow.setPosition(x, ground + FLIGHT_SHADOW_DOWN).setAlpha(0.35 * (1 - 0.6 * way) * alpha).setDepth(Math.round(ground) + 1);
+    return t >= 1 && (f.landed || !f.torch);
+  }
+
+  private endTake(i: number): void {
+    const f = this.taking.splice(i, 1)[0]!;
+    f.image.destroy();
+    f.shadow.destroy();
+    f.done?.();
   }
 
   /** The stone in the hand before it is thrown, if any: the picture and its size's share of the flying one. */
@@ -204,10 +324,11 @@ export class StoneLayer {
     const h = this.inHand;
     // asked every frame: with none thrown nothing is made
     const heldFlame = h?.torch && h.laid && tick < h.until;
-    if (!heldFlame && !this.flying.some(isTorchFlight)) return NO_TORCH;
+    if (!heldFlame && !this.flying.some(isTorchFlight) && !this.taking.some(isTorchFlight)) return NO_TORCH;
     const out: AirTorch[] = [];
     if (heldFlame) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, behindBody: h.behindBody });
     for (const f of this.flying) if (f.torch && tick < f.until) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: f.image.alpha, depth: f.image.depth });
+    for (const f of this.taking) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: 1, depth: f.image.depth });
     return out;
   }
 
@@ -252,6 +373,7 @@ export class StoneLayer {
         this.flying.splice(i, 1);
       }
     }
+    for (let i = this.taking.length - 1; i >= 0; i--) if (this.moveTaken(this.taking[i]!, now)) this.endTake(i);
     let freed = false;
     for (let i = this.held.length - 1; i >= 0; i--) {
       if (this.held[i]!.until > now) continue;
@@ -275,6 +397,11 @@ export class StoneLayer {
       f.shadow.destroy();
     }
     this.flying.length = 0;
+    for (const f of this.taking) {
+      f.image.destroy();
+      f.shadow.destroy();
+    }
+    this.taking.length = 0;
     this.held.length = 0;
   }
 }

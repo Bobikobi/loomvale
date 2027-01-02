@@ -575,7 +575,7 @@ type Picture = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
 type Context = Phaser.Renderer.WebGL.DrawingContext;
 
 /** What the boxes ask of the engine's renderer over what pool-gl.ts does (Phaser 4.2.1). */
-interface CardRenderer extends PoolRenderer {
+export interface CardRenderer extends PoolRenderer {
   maxTextures: number;
   glTextureUnits: { bind(t: Picture, unit: number): void };
   glWrapper: PoolRenderer['glWrapper'] & { updateTexturing(state: { texturing: { flipY: boolean; premultiplyAlpha: boolean } }): void };

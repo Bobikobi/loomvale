@@ -13,7 +13,8 @@ import { tagAt, worldAt } from './world';
 /** The fires that went out leave burnt places (decisions/2026-12-31-a-fire-leaves-a-burnt-place.md). */
 export const BURNT_PLACES_KERNEL = '0.75.0';
 export const TOWN_TORCH_KERNEL = '0.76.0';
-export const KERNEL_VERSION = '0.77.0';
+export const TORCH_HOOP_KERNEL = '0.79.0';
+export const KERNEL_VERSION = '0.81.0';
 export const BURNING_BRANCH = 'core/burning-branch';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
@@ -49,6 +50,12 @@ export const WORKED_WAY_KERNEL = '0.70.0';
 
 /** The first kernel where a tool of grade 2 or 3 works faster than 150 permille a grade: a dig or a gather with one ends earlier than an older log says, and its spot is back earlier (a replay break). */
 export const TOOL_SPEED_KERNEL = '0.72.0';
+
+/**
+ * The first kernel where a lying thing is taken at once: a hand-size stone and a find picked up by hand keep nobody busy. An older log stood
+ * through both, so the steps it logged after them come later than these rules would give (a replay break); a state of an older kernel keeps the wait.
+ */
+export const TAKEN_AT_ONCE_KERNEL = '0.81.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -237,20 +244,31 @@ export const OWN_FIRE = 'own';
  * `lit`, `until` and `kept`, and also keeps its tile and the game milliseconds one log of it lasts, fixed when it was
  * kindled from the danger of the ground it stands on, so `until` and `nextLogAt` stay single numbers.
  */
+/** A log's centre in sixteenths of a tile from its middle, and its clockwise turn in steps of 22.5 degrees. */
+export interface LogLie {
+  x: number;
+  y: number;
+  turn: number;
+}
+
 export interface OwnFire extends FireState {
   at: [number, number];
   log: number;
+  lie?: LogLie[];
 }
 
 export interface BurntPlace {
   at: [number, number];
   since: number;
+  lie?: LogLie[];
 }
 
 /** Logs laid by hand on a tile, the last one laid at the end (DECISIONS.md, 2026-12-30). It is no fire: it keeps nothing safe and nothing burns. */
 export interface LogPile {
   at: [number, number];
   logs: string[];
+  /** In laying order, with the centred cross implicit in older saves. */
+  lie?: LogLie[];
   /** how many of them were found on a walk that has not come home (G33) */
   finds?: number;
 }
@@ -424,6 +442,17 @@ export interface Player {
   breath?: { left: number; at: number };
   /** the loose stones this player has moved (kernel 0.35, DECISIONS.md 2026-11-22); absent until the first stone is lifted, and every field of an old state reads as none */
   stones?: StoneState;
+  /** the quick places (kernel 0.80, decisions/2027-01-02-the-bar-on-the-bottom-edge.md); absent in an older save until the player fills one by hand */
+  quick?: QuickPlaces;
+}
+
+/** How many quick places there are. */
+export const QUICK_PLACES = 8;
+export interface QuickPlaces {
+  /** QUICK_PLACES entries, each an item id or null: an id and never a count, and no id twice */
+  at: (string | null)[];
+  /** every id that was ever in a place: picked up again it takes no place by itself */
+  had: string[];
 }
 
 /**

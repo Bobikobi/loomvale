@@ -10,39 +10,22 @@
  * picture is not measured. A tile that stops her further from anything is named in STOPS with what holds her there: a tile mended comes off the list, a new one is red.
  * The step between two open tiles that the map's levels refuse is held to the same bar, and named in STEPS: nothing is shut there, so a walk that looked at shut tiles alone went past it.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { inflateSync } from 'node:zlib';
-
-import { type Bundle, hazardsOf, makeWalkable, newState, step, stepRuleFor, windowOpen } from '@game/kernel';
+import { type Bundle, hazardsOf, makeWalkable, newState, npcTile, stepRuleFor, windowOpen } from '@game/kernel';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { CONTENT_DIR } from '../../tools/src/load';
-import { TEXEL, type WaterAlpha, wetMask } from '../../tools/src/painted-shore';
-import { readPng } from '../../tools/src/pngcache';
 import { loadCoreBundle } from '../../tools/test/helpers/world';
-import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
-import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
-import { LIGHT_STEP_MS } from '../src/route-run';
-import { BODY_BOX, type Disc, FOOT_RADIUS, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
 import named from '../src/body-ground.json';
 import { type Names, bodyGroundOf, denShut } from '../src/body-ground';
-import { FIGURE_ART_H } from '../src/contact';
-import { PAINTED_TOP_ROWS } from '../src/map-shift';
+import { type BlockLine, type BlocksFile, chainOf, landDiscs } from '../src/painted-blocks';
+import { LIGHT_STEP_MS } from '../src/route-run';
+import { besideOf } from '../src/townsfolk';
+import { BODY_BOX, type Disc, FOOT_RADIUS, type Open, SOLE_DRAWN, Walker, boxFree } from '../src/walking';
+import { SEEN, STEP, TOP, blocks, fixture, flood, inkNear, scene, seenFrom, valleyGround, valleyInk } from './helpers/valley-ground';
 
-const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LAND = join(GAME, 'public', 'painted', 'valley-v1');
-const painted = <T>(name: string): T => JSON.parse(readFileSync(join(GAME, 'painted', `valley-v1.${name}.json`), 'utf8')) as T;
-const blocks = painted<BlocksFile>('blocks');
 const { lines } = blocks;
-const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as {
-  width: number;
-  height: number;
-  feet: [number, number, number][];
-  objects: { kind: string; x0: number; y0: number; w: number; h: number }[];
-  tiles: { units: { alpha: string; layers: { name: string; w: number }[] }[]; pieces: [number, number, number][] };
-};
+const ink = valleyInk();
+const { drawn, plate, stays } = ink;
+const near = inkNear(ink);
 
 const FAR = 8;
 const SOLES = 12;
@@ -64,15 +47,8 @@ const PAINTED_IN: readonly string[] = [
 const BARE_LINES: Readonly<Record<string, string>> = {
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
 };
-/** How far from her lowest sole the thing that stops her may be drawn, art px. */
-const SEEN = 16;
 /** From her middle to the outer edge of a sole, art px. */
 const SOLE_HALF = 14;
-/**
- * The painting's end is something she sees: the camera's bounds are the painting (painted.ts `frame`), so it is the edge of her screen. Her box is 28 px wide and stops with its side on the end, which
- * leaves her middle 14 px before it, left and right (measured in the held walks below); at the top her head, FIGURE_ART_H over her soles, reaches it, and at the bottom her soles do. (x, y): her sole in the painting's px.
- */
-const atPaintingsEnd = (x: number, y: number): boolean => x <= SEEN || scene.width - x <= SEEN || y <= FIGURE_ART_H + SEEN || scene.height - y <= SEEN;
 /** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
 const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159). The furthest stop from anything drawn, by tile: 23,13 16.8 px, 24,13 16.8, 23,14 26.2, 24,14 35.9 (27.12)': ['23,13', '24,13', '23,14', '24,14'],
@@ -85,39 +61,6 @@ const STEPS: Readonly<Record<string, readonly string[]>> = {
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
 
-/** 1 where a cut thing is drawn; crowns and bushes are no reason for a line to stop anybody */
-const drawn = new Uint8Array(scene.width * scene.height);
-/** 1 where a crown or a bush is drawn */
-const leaves = new Uint8Array(scene.width * scene.height);
-const sheets = scene.tiles.units.map((u) => ({ wide: u.layers.find((l) => l.name === 'objects')!.w, alpha: inflateSync(readFileSync(join(LAND, u.alpha))) }));
-scene.objects.forEach((o, i) => {
-  const on = /^(oak|pine|bush)$/.test(o.kind) ? leaves : drawn;
-  const [unit, sx, sy] = scene.tiles.pieces[i]!;
-  const { wide, alpha } = sheets[unit]!;
-  for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) {
-    const [px, py] = [o.x0 + x, o.y0 + y];
-    if (px >= 0 && py >= 0 && px < scene.width && py < scene.height && alpha[(sy + y) * wide + sx + x]! > 127) on[py * scene.width + px] = 1;
-  }
-});
-const walls = JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-walls-alpha.json'), 'utf8')) as { runs: [x: number, y: number, n: number][] };
-for (const [x, y, n] of walls.runs) drawn.fill(1, y * scene.width + x, y * scene.width + x + n);
-/** the plate's own things alone, for the heaps as they were */
-const plate = drawn.slice();
-// the land's own stones laid again beside its trees (painted-woods.ts)
-type Laid = { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number };
-const woods = painted<{ stones: Laid[]; trees: Laid[] }>('woods');
-const stoneSheet = readPng(join(GAME, 'painted', 'valley-v1.woods.png'));
-const lay = (s: Laid, on: Uint8Array): void => {
-  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-    if (stoneSheet.data[((s.sy + y) * stoneSheet.width + s.sx + x) * 4 + 3]! > 127) on[(Math.round(s.y - s.fy) + y) * scene.width + Math.round(s.x - s.fx) + x] = 1;
-  }
-};
-for (const s of woods.stones) lay(s, drawn);
-for (const t of woods.trees) lay(t, leaves);
-/** the same without the stones that go with a restore: what a line that stays is held to */
-const stays = plate.slice();
-const going = new Set(lines.filter((l) => l.until).flatMap((l) => l.pieces ?? []));
-for (const s of woods.stones) if (!going.has(s.id)) lay(s, stays);
 const seenBy = (x: number, y: number, on: Uint8Array = drawn): boolean => {
   // the painting's end is the edge of her screen
   if (x >= scene.width || y + SOLES >= scene.height) return true;
@@ -130,8 +73,17 @@ const seenBy = (x: number, y: number, on: Uint8Array = drawn): boolean => {
 const unseen = (line: BlockLine, on = line.until ? drawn : stays): string[] => chainOf(line).filter(([x, y]) => !seenBy(x, y, on)).map(([x, y]) => `${Math.round(x)},${Math.round(y)}`);
 
 test('every foot of a drawn foot line lies within 8 px of something drawn', () => {
-  const over = Object.fromEntries(lines.filter((l) => !PAINTED_IN.includes(l.id)).map((l) => [l.id, unseen(l)] as const).filter(([, at]) => at.length > 0));
+  const over = Object.fromEntries(lines.filter((l) => !PAINTED_IN.includes(l.id) && l.kind !== 'person').map((l) => [l.id, unseen(l)] as const).filter(([, at]) => at.length > 0));
   expect(Object.keys(over).sort(), JSON.stringify(over)).toEqual(Object.keys(BARE_LINES).sort());
+});
+
+test('the line of a person, drawn by the kit and not by the painting, lies at the feet of a character of the map', () => {
+  const b = loadCoreBundle();
+  // a character's line is 14 px over the lower edge of its tile, under the middle of the figure as it is drawn; the picture starts one tile in and TOP rows down
+  const feet = Object.keys(b.npcs).map((id) => [npcTile(b, id)!, besideOf(b, id)] as const).map(([[x, y], dx]) => `${(x - 0.5) * 64 + dx},${(y + 1 - TOP) * 64 - 14}`);
+  const people = lines.filter((l) => l.kind === 'person');
+  expect(people.map((l) => l.id)).toEqual(['town-maru']);
+  for (const { id, pts } of people) expect(feet, id).toContain(`${(pts[0]![0] + pts.at(-1)![0]) / 2},${pts[0]![1]}`);
 });
 
 test('the list of what is not measured only shrinks', () => {
@@ -154,67 +106,16 @@ test('a line on bare grass is found, and so is the north-west heap as it was', (
  * `SEEN` px of her lowest sole. `only`: a walk from another place, inside a box (art px).
  */
 function walked(file: BlocksFile = blocks, names: Names = named, only?: { from: readonly [number, number]; box: readonly [number, number, number, number] }): { bare: string[]; steps: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean; open: Open; discs: readonly Disc[] } {
-  // core content alone: a creator's townsperson is drawn, so the stop at them is seen, and the pinned list does not grow with them
-  const b: Bundle = loadCoreBundle();
-  const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
-  if (!started.ok) throw new Error(started.error);
-  const state = { ...started.state, player: { ...started.state.player, restored: ['core/old-bridge'] } };
-  const walkable = makeWalkable(b, true);
-  const land: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true);
-  const ground = bodyGroundOf(b, walkable, names);
-  const open: Open = (x, y, from) => ground.open(land, x, y, from);
-  const footIn = (ref: string): Foot => {
-    const info = b.sprites[ref]!;
-    const [, creator, , ...file] = info.url.split('/');
-    const png = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
-    const data = new Uint8Array(info.w * info.h * 4);
-    for (let y = 0; y < info.h; y++) data.set(png.data.subarray(y * png.width * 4, (y * png.width + info.w) * 4), y * info.w * 4);
-    return footOf(data, info.w, info.h, 4 / info.density!)!;
-  };
-  const trees = painted<{ trees: { x: number; y: number; r: number }[] }>('woods').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
-  const discs = kitFeetOf(b, footIn, {}, painted<{ feet: string[] }>('rests').feet)({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(file, ['core/old-bridge'])!, [scene, () => scene.feet], [trees, () => trees]));
-  const near = new Map<number, Disc[]>();
-  const cell = (tx: number, ty: number): number => ty * 1000 + tx;
-  for (const d of discs) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
-    const k = cell(Math.floor(d.x / 64) + i, Math.floor(d.y / 64) + j);
-    near.set(k, [...(near.get(k) ?? []), d]);
-  }
-  const by = (x: number, y: number): readonly Disc[] => near.get(cell(Math.floor(x / 64), Math.floor(y / 64))) ?? [];
-  const free = (x: number, y: number): boolean => boxFree(x, y, open, by(x, y));
+  const valley = valleyGround({ blocks: file, names });
+  const { b, state, walkable, body: ground, open, discs, free } = valley;
   // a kit thing that stands on its tile is seen there, but a wolf of the night is not drawn by day
   const things = new Set(b.map.props.filter((p) => p.solid && !p.hazard?.window?.every((w) => w === 'night')).flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`)));
-  const water = JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-shore-alpha.json'), 'utf8')) as WaterAlpha;
-  const wet = wetMask(water);
-  const ink = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < scene.width && y < scene.height &&
-    (drawn[y * scene.width + x] === 1 || leaves[y * scene.width + x] === 1 || wet[Math.floor(y / TEXEL) * water.w + Math.floor(x / TEXEL)] === 1);
-  /** whether anything is drawn, or a foot of a drawn thing stands, within `SEEN` px of the sole of a body at (x, y) */
-  const seen = (x: number, y: number): boolean => {
-    // a disc stands FOOT_DRAWN over its drawn foot and that drawing lies up to SOLES under it, FOOT_DRAWN + SOLES being SOLE_DRAWN: from her sole to it is the disc's own row
-    if (by(x, y).some((d) => Math.hypot(d.x - x, d.y - y) <= SEEN + d.r)) return true;
-    const [sx, sy] = [x - 64, y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)];
-    if (atPaintingsEnd(sx, sy)) return true;
-    for (let dy = -SEEN; dy <= SEEN; dy++) for (let dx = -SEEN; dx <= SEEN; dx++) if (dx * dx + dy * dy <= SEEN * SEEN && ink(sx + dx, sy + dy)) return true;
-    return false;
-  };
-
-  const STEP = 4;
-  const [W, H] = [b.map.width * 64 / STEP, b.map.height * 64 / STEP];
-  const reached = new Uint8Array(W * H);
-  const queue: number[] = [];
-  const within = ([x0, y0, x1, y1]: readonly number[], x: number, y: number): boolean => x >= x0! && y >= y0! && x < x1! && y < y1!;
-  const visit = (k: number): void => {
-    if (k < 0 || k >= W * H || reached[k] || (only && !within(only.box, (k % W) * STEP, Math.floor(k / W) * STEP)) || !free((k % W) * STEP, Math.floor(k / W) * STEP)) return;
-    reached[k] = 1;
-    queue.push(k);
-  };
-  const [sx, sy] = only?.from ?? [b.map.spawn.x * 64 + 32, b.map.spawn.y * 64 + 32];
-  visit((sy / STEP) * W + sx / STEP);
-  expect(queue.length, 'the waking place stands free').toBe(1);
+  const seen = seenFrom(near, valley.by);
+  const walk = flood(valley, only?.from ?? [b.map.spawn.x * 64 + 32, b.map.spawn.y * 64 + 32], only?.box)!;
+  expect(walk, 'the waking place stands free').toBeDefined();
   const bare = new Set<string>();
   const steps = new Set<string>();
-  for (let k = queue.pop(); k !== undefined; k = queue.pop()) {
-    for (const n of [k - 1, k + 1, k - W, k + W]) visit(n);
-    const [x, y] = [(k % W) * STEP, Math.floor(k / W) * STEP];
+  walk.each((x, y) => {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const [nx, ny] = [x + dx * STEP, y + dy * STEP];
       if (boxFree(nx, ny, open, [])) continue;
@@ -232,14 +133,14 @@ function walked(file: BlocksFile = blocks, names: Names = named, only?: { from: 
         // ground the map calls shut and her body walks on stops nobody
         if (ground.beside(tx, ty) && open(tx, ty, [Math.floor(x / 64), Math.floor(y / 64)])) continue;
         // soles off the picture stand on nothing that can be judged: the world ends there, and that is seen
-        const sole = y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS);
+        const sole = y + SOLE_DRAWN - 64 * TOP;
         if (x <= 64 || sole < 0 || x >= scene.width + 64 || sole >= scene.height) continue;
         if (!seen(x, y)) bare.add(id);
       }
     }
-  }
+  });
   const at = (id: string): number => { const [x, y] = id.split(',').map(Number); return y! * 1000 + x!; };
-  return { bare: [...bare].sort((p, q) => at(p) - at(q)), steps: [...steps].sort(), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free, open, discs };
+  return { bare: [...bare].sort((p, q) => at(p) - at(q)), steps: [...steps].sort(), reached: walk.reached, free, open, discs };
 }
 let ground: ReturnType<typeof walked>;
 beforeAll(() => { ground = walked(); }, 240_000);
@@ -532,7 +433,7 @@ test.each([
   const w = new Walker();
   [w.x, w.y] = [x, y];
   for (let f = 0; f < 200; f++) w.frame([...HELD[way]], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
-  const edge = way === 'down' ? w.y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS) : w.x - 64 + SOLE_HALF;
+  const edge = way === 'down' ? w.y + SOLE_DRAWN - 64 * TOP : w.x - 64 + SOLE_HALF;
   expect(edge, `it stands at ${w.x.toFixed(1)},${w.y.toFixed(1)}`).toBeLessThanOrEqual(end);
 });
 
@@ -564,7 +465,7 @@ test('her soles stay in the picture at its south end', () => {
     [w.x, w.y] = [x, 2080];
     if (!ground.reached(x, 2080)) continue;
     for (let f = 0; f < 90; f++) w.frame([0, 1], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
-    expect(w.y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS), `from ${x}`).toBeLessThanOrEqual(scene.height);
+    expect(w.y + SOLE_DRAWN - 64 * TOP, `from ${x}`).toBeLessThanOrEqual(scene.height);
     if (x === 352 || x === 1376) expect(Math.floor(w.y / 64), 'the gates in the row below are used from the last row of tiles').toBe(33);
   }
 });
@@ -621,7 +522,7 @@ test('the ground her body alone walks on leads to no open tile the map\'s own wa
 });
 
 /** The things painted into the ground picture have no pixels of their own: their outlines are read off the picture once, by the line that stops her there. A new or moved line brings its outline. */
-const OUTLINES = (JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-painted-in-outlines.json'), 'utf8')) as { outlines: Record<string, [number, number][][]> }).outlines;
+const OUTLINES = fixture<{ outlines: Record<string, [number, number][][]> }>('valley-painted-in-outlines.json').outlines;
 /** Lines that hold her further than `SEEN` from their outline, art px, each with its reason. A line that is mended comes off, and none may hold her further than here. */
 const HELD_FAR: Readonly<Record<string, readonly [px: number, why: string]>> = {
   'terr-rim': [18.3, 'the terrace\'s rim: judged by walked stills on 27.12, and it stays'],
@@ -642,7 +543,7 @@ const toOutline = (x: number, y: number, outline: readonly (readonly [number, nu
 };
 /** The furthest from anything whose outline is read (her own line's thing or one beside it) that a line holds the middle of her lowest sole, in walks with each held key; undefined when no walk ends at it. */
 const furthest = (line: BlockLine, outlines: readonly (readonly (readonly [number, number])[])[] = Object.values(OUTLINES).flat()): number | undefined => {
-  const mine = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...blocks, lines: [line] }, [{}, () => []], [{}, () => []]);
+  const mine = landDiscs(1, TOP)({ ...blocks, lines: [line] }, [{}, () => []], [{}, () => []]);
   const xs = mine.map((d) => d.x);
   const ys = mine.map((d) => d.y);
   const own = new Set(mine.map((d) => `${d.x},${d.y}`));
@@ -667,7 +568,7 @@ const furthest = (line: BlockLine, outlines: readonly (readonly (readonly [numbe
       }
       const [nx, ny] = [w.x + dx * 2, w.y + dy * 2];
       if (still < 12 || !touch(mine, nx, ny)) continue;
-      const sole = [w.x - 64, w.y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)] as const;
+      const sole = [w.x - 64, w.y + SOLE_DRAWN - 64 * TOP] as const;
       most = Math.max(most ?? 0, Math.min(...outlines.map((o) => toOutline(...sole, o))));
     }
   }

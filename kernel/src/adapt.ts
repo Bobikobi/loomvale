@@ -8,7 +8,7 @@ import type { Bundle } from './bundle';
 import { isTownTile } from './danger';
 import { preyKey, recordHuntBatches } from './hunt';
 import { mulDiv } from './num';
-import { noPileAt } from './own-fire';
+import { isFireRing, noPileAt } from './own-fire';
 import { appearSlots } from './reactions';
 import { firstSky } from './sky';
 import { anchorId } from './wild/den';
@@ -83,6 +83,7 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick, runni
   p.rep = keepKeys(p.rep, bundle.npcs);
   p.xp = keepKeys(p.xp, bundle.professions);
   p.journal = p.journal.filter((id) => id in bundle.items);
+  if (p.quick) p.quick = { at: p.quick.at.map((id) => (id !== null && id in bundle.items ? id : null)), had: p.quick.had.filter((id) => id in bundle.items) };
   p.recipes = p.recipes.filter((id) => id in bundle.recipes);
   // a recipe everyone starts with that came with this version is known at once
   if (p.race !== '') {
@@ -181,18 +182,20 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick, runni
 function fitPile(bundle: Bundle, state: State): void {
   const p = state.player;
   if (!p.pile) return;
-  const logs = p.pile.logs.filter((id) => id in bundle.items);
-  const at: [number, number] = [p.pile.at[0], p.pile.at[1]];
+  const pile = p.pile;
+  const logs = pile.logs.filter((id) => id in bundle.items);
+  const lie = pile.lie?.filter((_, index) => pile.logs[index]! in bundle.items);
+  const at: [number, number] = [pile.at[0], pile.at[1]];
   delete p.pile;
   if (logs.length === 0) return;
   // asked from beside it: the player may stand on their own logs
   const why = noPileAt(bundle, { ...state, player: { ...p, ground: {} } }, at, [at[0] + 1, at[1]]);
   if (why === undefined) {
-    p.pile = { at, logs };
+    p.pile = { at, logs, ...(lie && !isFireRing(bundle, at) && { lie }) };
     return;
   }
-  const pile = ((p.ground ??= {})[groundKey(p.at)] ??= {});
-  for (const id of logs) pile[id] = (pile[id] ?? 0) + 1;
+  const ground = ((p.ground ??= {})[groundKey(p.at)] ??= {});
+  for (const id of logs) ground[id] = (ground[id] ?? 0) + 1;
 }
 
 /** A prey cooldown's key (`anchorId`: `<kind>@<x>,<y>`) read back, or undefined when it is not one. */
@@ -330,6 +333,7 @@ const PAIRS: { [K in Action['t']]: { [F in PairField<OfKind<Action, K>>]: 'tile'
   drop: { at: 'tile' },
   arrange: { from: 'cell', to: 'cell' },
   sort: {},
+  quick: {},
   pickup: { at: 'tile' },
   takepack: { at: 'tile' },
   takepackitem: { at: 'tile' },

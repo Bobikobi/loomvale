@@ -4,7 +4,7 @@
  * or a hunt runs (P-5b). The 2D scene and the 3D door both walk by them. Pure apart from the GameSession it is handed, so the walk
  * can be played on the real map without a renderer (game/test/stealth-flow.test.ts).
  */
-import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type makeWalkable, flameAt, jumpRule, nodeYield, sees, setComplete, setPieces, stepRuleFor, windowOpen } from '@game/kernel';
+import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type makeWalkable, enteringTorchHoop, flameAt, jumpRule, nodeYield, sees, setComplete, setPieces, stepRuleFor, windowOpen } from '@game/kernel';
 
 import { FIGURE_ART_H, FOOT_DIAMETER_PER_HEIGHT } from './contact';
 import { DIRS, type Dir } from './input';
@@ -111,8 +111,10 @@ export function jumpTarget(
 export function landStep(s: GameSession, to: Tile, gait: Gait = 'walk'): void {
   const since = s.state.tick;
   const fire = flameAt(s.bundle, s.state, s.pos, s.tick, since) ?? flameAt(s.bundle, s.state, to, s.tick);
+  // In a connected session, send the hanging step at once instead of waiting for the walk batch.
+  const hangs = s.state.player.torchLit !== undefined && enteringTorchHoop(s.bundle, s.pos, to) !== undefined;
   s.pos = [to[0], to[1]];
-  if (fire !== undefined) s.report(s.pos, false, gait, true);
+  if (fire !== undefined || hangs) s.report(s.pos, false, gait, true);
   else s.report(s.pos, false, gait);
 }
 

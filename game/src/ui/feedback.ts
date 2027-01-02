@@ -71,8 +71,10 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
   let goldIn = 0;
   let goldOut = 0;
   const action = app.session?.tail?.at(-1)?.a.t;
+  const hungTorch = app.painted?.torchHoopOrigin() && events.some((e) => e.e === 'torch_hung');
   for (const e of chargedOnce(events)) {
     let cue = Object.hasOwn(eventSounds, e.e) ? eventSounds[e.e] : undefined;
+    if (e.e === 'torch_out' && hungTorch) cue = undefined;
     switch (e.e) {
       case 'gold':
         if (e.delta > 0) goldIn += e.delta;
@@ -151,7 +153,7 @@ export function banner(root: HTMLElement, text: string, kind: 'level' | 'point' 
 export const BANNER_MS = { level: 2400, point: 1600, place: 3200 } as const;
 
 function purse(): DOMRect | undefined {
-  return document.querySelector('.hud .chip.gold')?.getBoundingClientRect();
+  return document.querySelector('.hud-quest')?.getBoundingClientRect();
 }
 
 /** Where the player stands on the page, so earned things leave from there. */
@@ -194,10 +196,13 @@ function coinsToPurse(root: HTMLElement, mg: number): void {
   }
 }
 
+/** how far over the gold on the bottom bar the sum floats: clear of the bar's edge */
+const PURSE_LIFT = 72;
+
 function purseFloat(root: HTMLElement, text: string, kind: 'earned' | 'spent'): void {
   const at = purse();
   if (!at) return;
-  const el = h('div', { class: `purse-float ${kind}`, style: `left:${at.left + at.width / 2}px;top:${at.bottom + 2}px` }, text);
+  const el = h('div', { class: `purse-float ${kind}`, style: `left:${at.left + at.width / 2}px;top:${at.top > window.innerHeight / 2 ? at.top - PURSE_LIFT : at.bottom + 2}px` }, text);
   root.append(el);
   window.setTimeout(() => el.remove(), 1300);
 }

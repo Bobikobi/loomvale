@@ -4,13 +4,13 @@
  */
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { type Action, type Bundle, type State, type Tile, newState, step } from '@game/kernel';
-import { loadPixelBundle } from '../../tools/test/helpers/world';
+import { loadBundle, loadPixelBundle } from '../../tools/test/helpers/world';
 import type { Light, LightLayer } from '../src/light-layer';
 import { LYING_TURN, LyingTorches, TORCH_FLAME_SHEET, TORCH_SHEET, flameFoot } from '../src/scenes/lying-torches';
 import { StoneLayer } from '../src/scenes/stones';
 import { handAt, handHiddenAt, kitClipFor } from '../src/clips';
 import { stoneMotion } from '../src/stone-art';
-import { torchTargetAt } from '../src/torch-target';
+import { hoopOfferAt, torchTargetAt } from '../src/torch-target';
 import { describe as eventText } from '../src/text';
 
 interface Piece { alive: boolean; x: number; y: number; depth?: number; visible: boolean }
@@ -18,8 +18,8 @@ const made: Piece[] = [];
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const piece = (_scene: unknown, x: number, y: number) => {
-    const o: Record<string, unknown> = { alive: true, visible: true, rotation: 0, x, y, width: 128, height: 128 };
-    for (const m of ['setOrigin', 'setRotation', 'setAlpha', 'setFrame', 'setScale']) o[m] = () => o;
+    const o: Record<string, unknown> = { alive: true, visible: true, rotation: 0, x, y, width: 128, height: 128, displayWidth: 32, displayHeight: 32, originX: 0.5, originY: 0.5, scaleX: 0.25, scaleY: 0.25, alpha: 1, flipX: false, texture: { key: 'torch' }, frame: { name: 0 } };
+    for (const m of ['setOrigin', 'setRotation', 'setAlpha', 'setFrame', 'setScale', 'setFlipX']) o[m] = () => o;
     o.setPosition = (px: number, py: number) => Object.assign(o, { x: px, y: py });
     o.setDepth = (depth: number) => Object.assign(o, { depth });
     o.setVisible = (visible: boolean) => Object.assign(o, { visible });
@@ -35,7 +35,10 @@ const HEARTH: Tile = [1, 2];
 const START: Tile = [2, 2];
 let b: Bundle;
 
+/** the real valley, loaded once before the tests: on a busy machine it alone takes seconds */
+let valley: ReturnType<typeof loadBundle>;
 beforeAll(() => {
+  valley = loadBundle();
   const base = loadPixelBundle();
   b = {
     ...base,
@@ -46,7 +49,7 @@ beforeAll(() => {
     instances: {}, npcs: {}, quests: {}, restores: {},
     pockets: Object.fromEntries(Object.entries(base.pockets).map(([id, pocket]) => [id, { ...pocket, wake: { x: 2, y: 2 } }])),
   };
-});
+}, 60_000);
 
 function act(s: State, a: Action, tick = Math.max(s.tick, s.player.busyUntil)): State {
   const r = step(b, s, a, tick);
@@ -91,6 +94,23 @@ describe('what A offers for a torch', () => {
     expect(offer(near, near.player.at)).toBeUndefined();
     expect(act(near, offer(near, torch.at)!.action).player.torchLit).toBe(TORCH);
     expect(offer(near, torch.at, torch.until)).toBeUndefined();
+  });
+
+  test('the hoop offers the fire actions on the stairs and stays quiet in town', () => {
+    const s = holding();
+    const at: Tile = [17, 12];
+    const hoop = 'core/torch-hoop-south';
+    expect(hoopOfferAt(valley, s, s.tick, at)).toEqual({
+      label: 'Light the torch', action: { t: 'feed', fire: hoop, item: TORCH, at },
+    });
+    expect(hoopOfferAt(valley, s, s.tick, [17, 9])).toBeUndefined();
+    s.player.torchLit = TORCH;
+    expect(hoopOfferAt(valley, s, s.tick, at)).toBeUndefined();
+    delete s.player.torchLit;
+    delete s.player.worn.hand;
+    expect(hoopOfferAt(valley, s, s.tick, at)).toEqual({
+      label: 'Take a burning branch', action: { t: 'feed', fire: hoop, item: 'core/burning-branch', at },
+    });
   });
 
   test('its lighting and its going out are said', () => {
@@ -244,3 +264,39 @@ describe('the torch on the ground', () => {
     for (const sheet of [TORCH_SHEET, TORCH_FLAME_SHEET]) expect(b.sprites[sheet], sheet).toBeDefined();
   });
 });
+
+describe('a burning torch taken up in passing', () => {
+  test('one torch is drawn from the ground to the hand, and its light never goes out on the way, however late the answer', () => {
+    made.length = 0;
+    const s = thrown();
+    const torch = s.player.torches![0]!;
+    const lights: Light[] = [];
+    const layer = new LyingTorches({ textures: { exists: () => true }, add: { ellipse: () => shade() } } as never, 1, { add: (l: Light) => { const lit = { ...l, on: true }; lights.push(lit); return lit; } } as unknown as LightLayer, false);
+    const stones = new StoneLayer({ add: { ellipse: () => shade() } } as never, b, 1);
+    const tick = Math.max(s.tick, s.player.busyUntil) + 10;
+    const on = (): number => lights.filter((l) => l.on).length;
+    layer.frame(s, tick, 0, undefined, () => true);
+    expect(on()).toBe(1);
+    const stick = layer.pictureOf(torch.id)!;
+    const to = { x: 100, y: 200, depth: 200 };
+    let done = 0;
+    const flight = stones.take(stick, to, { hand: 9, chin: 20 }, 0, { torch: true, done: () => { done++; } });
+    layer.take(torch.id);
+    for (const now of [0, 70, 139, 200, 400]) {
+      stones.frame(now);
+      layer.frame(s, tick, now, undefined, () => true, stones.inAir(tick));
+      expect([on(), done], `at ${now}`).toEqual([1, 0]);
+    }
+    expect((stick as unknown as Piece).alive, 'nothing lies on the ground any more').toBe(false);
+    flight.landed();
+    stones.frame(416);
+    expect(done).toBe(1);
+    expect(stones.inAir(tick)).toHaveLength(0);
+  });
+});
+
+function shade(): object {
+  const e: Record<string, unknown> = {};
+  for (const m of ['setPosition', 'setAlpha', 'setDepth', 'destroy']) e[m] = () => e;
+  return e;
+}

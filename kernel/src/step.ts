@@ -30,7 +30,7 @@ import { rollSideFind, sideFindBp } from './finds';
 import { fireEmbersAt, flameAt, mapFire } from './fires';
 import { ageBurntPlaces, clearBurntPlace, leaveBurntPlace, ownFireTakesWood } from './burnt-places';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
-import { KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, noFireAt, noPileAt, pileReady } from './own-fire';
+import { DEFAULT_LOG_LIES, defaultLogLie, logLieError, KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, noFireAt, noPileAt, pileReady } from './own-fire';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
 import { GAITS, type Gait, foodFillPermille, gaitStepMs, itemWeight, loadMax, loadWeight, weightRoom } from './load';
 import {
@@ -43,7 +43,7 @@ import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
-import { LYING_TORCHES, branchFire, hasRoomForBranch, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
+import { LYING_TORCHES, branchFire, enteringTorchHoop, hasRoomForBranch, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, torchHoopAt, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -59,6 +59,7 @@ import {
   legacyStoneKind,
   OWN_FIRE,
   type OwnFire,
+  type LogLie,
   type State,
   WEAR_SLOTS,
   type WearSlot,
@@ -85,7 +86,9 @@ import {
   torchFireId,
   isTorchFire,
   BURNING_BRANCH,
+  TAKEN_AT_ONCE_KERNEL,
   TOWN_TORCH_KERNEL,
+  TORCH_HOOP_KERNEL,
   kernelBefore,
   gradeShift,
   hourOf,
@@ -97,6 +100,7 @@ import {
   nightFalls,
   nodeVerb,
   powerCap,
+  QUICK_PLACES,
   professionLevel,
   hpCap,
   nodeCost,
@@ -111,6 +115,7 @@ import {
   verbLevel,
   valleyDay,
   type PublicState,
+  type QuickPlaces,
   type SearchState,
 } from './state';
 import { holds } from './story';
@@ -124,8 +129,9 @@ export type Action =
   /**
    * Pick the race and begin: the seed draws the wake pocket. `starter` is the format 1 word, still
    * read so a logged game replays: it names the race and the pocket the old starter became.
+   * `places` begins the game with its quick places filling by themselves (kernel 0.80); a log without it replays as it played.
    */
-  | { t: 'start'; race?: string; starter?: string; name: string; look?: number }
+  | { t: 'start'; race?: string; starter?: string; name: string; look?: number; places?: true }
   | { t: 'carve'; name: string }
   /** work one unit of a node (the client asks again when the unit ends, until the player stops); `grade` is a field of format-1 logs, read and set aside */
   | { t: 'gather'; node: string; grade?: number; at: Tile; grow?: true }
@@ -146,7 +152,7 @@ export type Action =
   /** build the player's own fire on `fire`, a free tile beside `at`, outside the town (G30) */
   | { t: 'kindle'; fire: Tile; at: Tile }
   /** lay one log of the bag on `tile`, beside `at`: the pile a fire is lit from; a log beside the pile joins it */
-  | { t: 'lay'; item: string; tile: Tile; at: Tile }
+  | { t: 'lay'; item: string; tile: Tile; at: Tile; lie?: LogLie }
   /** take the last log laid back into the bag */
   | { t: 'unlay'; at: Tile }
   /** light the laid pile: the player's own fire, or in the ring the camp's */
@@ -172,6 +178,8 @@ export type Action =
   | { t: 'arrange'; from: Tile; to: Tile }
   /** repack the bag: the largest area first, then the taller, then by item id, each at the first free spot */
   | { t: 'sort' }
+  /** put a thing of the bag in a quick place, 0 to 7, or empty the place (null); a thing stands in one place, so one that had another leaves it, and what was here takes that one */
+  | { t: 'quick'; place: number; item: string | null }
   /** pick a dropped thing up again from the tile the player stands on; `qty` takes part of a pile (left out: all of it) */
   /** `item` is a thing of the pile here, or the fire id of a burning torch here or beside her (`torchFireId`) */
   | { t: 'pickup'; item: string; at: Tile; qty?: number }
@@ -219,6 +227,8 @@ export type GameEvent =
   | { e: 'torch_lit'; item: string }
   /** it went out: it left the hand unthrown, its bearer fell, or the throw ended in water */
   | { e: 'torch_out'; item: string }
+  | { e: 'torch_hung'; hoop: string; item: string }
+  | { e: 'torch_taken'; hoop: string }
   | { e: 'setdown'; kind: string; at: Tile; count: number }
   | { e: 'push'; kind: string; from: Tile; at: Tile }
   /** First touch and rest of a throw. A null rest means it sank. */
@@ -703,7 +713,7 @@ function act(ctx: Ctx, a: Action): void {
     case 'kindle':
       return kindle(ctx, a.fire, a.at);
     case 'lay':
-      return lay(ctx, a.item, a.tile, a.at);
+      return lay(ctx, a.item, a.tile, a.at, a.lie);
     case 'unlay':
       return unlay(ctx, a.at);
     case 'light':
@@ -744,6 +754,8 @@ function act(ctx: Ctx, a: Action): void {
       return arrange(ctx, a.from, a.to);
     case 'sort':
       return sortBag(ctx);
+    case 'quick':
+      return placeQuick(ctx, a.place, a.item);
     case 'pickup':
       return pickUp(ctx, a.item, a.qty);
     case 'takepack':
@@ -852,6 +864,8 @@ function start(ctx: Ctx, a: Extract<Action, { t: 'start' }>): void {
     const layer = w?.look === true ? s.player.looks : s.player.worn;
     if (w && (s.player.bag[stack.item] ?? 0) > 0 && !Object.values(layer).includes(stack.item)) wear(ctx, stack.item, undefined);
   }
+  // after the outfit: what is worn from the first morning takes no place
+  if (a.places) s.player.quick = emptyPlaces();
 }
 
 /** The tile a node or a dig spot is worked on. One the map moved stands on its old tiles too, for a logged action only (`map.moved_nodes`): a live one reaches it where it stands now. */
@@ -956,6 +970,11 @@ function scrapKnownOrCarried(b: Bundle, s: State, itemId: string): boolean {
   return false;
 }
 
+/** Whether a hand-size thing is taken with no wait under this state's rules (a log from an older kernel plays with the wait it had). */
+function takenAtOnce(s: State): boolean {
+  return !kernelBefore(s.kernel, TAKEN_AT_ONCE_KERNEL);
+}
+
 function dig(ctx: Ctx, spotId: string, at: Tile): void {
   const { b, s } = ctx;
   const inst = b.instances[spotId];
@@ -1014,7 +1033,8 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   if (tool) wearTool(ctx, tool);
   node.readyAt = ctx.tick + ms + mulDiv(d.respawn_ms, wait, 1000);
   s.nodes[spotId] = node;
-  busy(ctx, 'dig', ms);
+  // a find that only has to be picked up is in the hand at once; a dig keeps its work
+  if (d.tool || !takenAtOnce(s)) busy(ctx, 'dig', ms);
   gainXp(ctx, 'dig', d.active_ms);
   solveRiddles(ctx, { kind: 'dig', treasure: inst.source });
 }
@@ -1256,9 +1276,11 @@ function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   if (itemId === BURNING_BRANCH && !kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTorch(b, itemId)) {
     const fire = branchFire(b, s, fireId, tick);
     if (!fire) refuse('There is no fire there to take a branch from.');
-    checkAt(ctx, at, fire.rect);
+    checkTorchSource(ctx, fireId, fire, at);
     if (!fire.burns) refuse('The fire is out.');
-    return takeBurningBranch(ctx, tick + 50_000);
+    takeBurningBranch(ctx, tick + 50_000);
+    if (fire.hoop) ctx.events.push({ e: 'torch_taken', hoop: fireId });
+    return;
   }
   if (isTorch(b, itemId)) return lightTorch(ctx, fireId, itemId, at);
   const own = fireId === OWN_FIRE ? s.player.own : null;
@@ -1277,7 +1299,7 @@ function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const log = logMsOf(b, s, fireId);
   const next: FireState = burning ? { ...current!, until: current!.until + log } : { lit: tick, until: tick + log };
   // the player's own fire is kept where it stands and with the log it was kindled with, burning or not
-  if (own !== null) Object.assign(next, { at: own.at, log: own.log });
+  if (own !== null) Object.assign(next, { at: own.at, log: own.log, ...(own.lie && { lie: own.lie }) });
   // lit again by day after a night it kept: the new burn carries that night's dawn, so the vigil still holds until the next dusk
   if (!burning && tendHolds(b, s, fireId, tick)) next.kept = nightEnds(b, lastDusk(b, tick));
   removeItem(ctx, itemId, 1);
@@ -1314,14 +1336,14 @@ function kindle(ctx: Ctx, fire: Tile, at: Tile): void {
 }
 
 /** The player's own fire takes on `fire`, its logs already paid. */
-function burnOwn(ctx: Ctx, fire: Tile, ms: number): void {
+function burnOwn(ctx: Ctx, fire: Tile, ms: number, lie?: LogLie[]): void {
   const { b, s, tick } = ctx;
   const log = mulDiv(b.params.fire.log_ms, 100, 100 + b.params.fire.burn_pct_per_d * dangerAt(b, fire));
-  const next: OwnFire = { at: [fire[0], fire[1]], lit: tick, until: tick + log, log };
+  const next: OwnFire = { at: [fire[0], fire[1]], lit: tick, until: tick + log, log, ...(lie && { lie }) };
   // a night the fire it replaces had kept stays kept until the next dusk: moving the fire by day does not undo it
   if (tendHolds(b, s, OWN_FIRE, tick)) next.kept = nightEnds(b, lastDusk(b, tick));
   const old = s.player.own;
-  if (old && old.until > tick && groundKey(old.at) !== groundKey(fire)) leaveBurntPlace(s.player, old.at, tick);
+  if (old && old.until > tick && groundKey(old.at) !== groundKey(fire)) leaveBurntPlace(s.player, old, tick);
   clearBurntPlace(s.player, fire);
   s.player.own = next;
   ctx.events.push({ e: 'fire', id: OWN_FIRE, until: next.until });
@@ -1347,7 +1369,7 @@ function layTile(s: State, tile: Tile): Tile {
  * Lay one log from the bag on `tile`, beside the player (DECISIONS.md, 2026-12-30). There is one pile: a log for its tile
  * or one next to it joins it, from beside the pile, and one for anywhere else is refused. Every refusal comes before the log leaves the bag.
  */
-function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile): void {
+function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile, lie?: LogLie): void {
   const { b, s } = ctx;
   const p = s.player;
   if (!isTilePair(tile)) refuse('Where would the fire go?');
@@ -1358,13 +1380,20 @@ function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile): void {
   const why = noPileAt(b, s, on, at);
   if (why) refuse(NO_FIRE[why]);
   if (pile && pileReady(b, pile)) refuse('The logs are ready to light.');
+  const ring = isFireRing(b, on);
+  const error = logLieError(pile, lie, ring);
+  if (error) refuse(error);
   if (logsWanted(b, pile, itemId) < 1) refuse('A fire is not started with that.');
   if ((p.bag[itemId] ?? 0) < 1) refuse('You do not have any.');
   const gained = p.outing?.gained[itemId] ?? 0;
   removeItem(ctx, itemId, 1, true);
   // a log found on this walk is still at stake if it is taken back (G33), as a thing put down is
   const finds = (pile?.finds ?? 0) + gained - (p.outing?.gained[itemId] ?? 0);
-  p.pile = { at: on, logs: [...(pile?.logs ?? []), itemId], ...(finds > 0 ? { finds } : {}) };
+  const logs = [...(pile?.logs ?? []), itemId];
+  const lies = !ring && (lie !== undefined || pile?.lie)
+    ? [...(pile?.lie ?? DEFAULT_LOG_LIES.slice(0, logs.length - 1)), lie ?? defaultLogLie(pile)]
+    : undefined;
+  p.pile = { at: on, logs, ...(lies && { lie: lies.map(({ x, y, turn }) => ({ x, y, turn })) }), ...(finds > 0 ? { finds } : {}) };
   clearBurntPlace(p, on);
   ctx.events.push({ e: 'drop', item: itemId, qty: 1, at: [on[0], on[1]] });
 }
@@ -1385,7 +1414,7 @@ function unlay(ctx: Ctx, at: Tile): void {
   const finds = Math.min(pile.finds ?? 0, logs.length);
   if (p.outing && (pile.finds ?? 0) > finds) p.outing.gained[item] = (p.outing.gained[item] ?? 0) + 1;
   if (logs.length === 0) delete p.pile;
-  else p.pile = { at: pile.at, logs, ...(finds > 0 ? { finds } : {}) };
+  else p.pile = { at: pile.at, logs, ...(pile.lie && { lie: pile.lie.slice(0, -1) }), ...(finds > 0 ? { finds } : {}) };
 }
 
 /** Light the laid logs: in the ring they become the camp's fire, by `build`, and anywhere else the player's own. The weather is never asked (G48). */
@@ -1400,17 +1429,23 @@ function light(ctx: Ctx, at: Tile): void {
   if (why) refuse(NO_FIRE[why]);
   delete s.player.pile;
   if (isFireRing(b, tile)) return build(ctx, KINDLE_FROM, at, true);
-  burnOwn(ctx, tile, duration(ctx, b.camps[KINDLE_FROM]!.active_ms, 1000));
+  burnOwn(ctx, tile, duration(ctx, b.camps[KINDLE_FROM]!.active_ms, 1000), pile.lie);
 }
 
 // ------------------------------------------------------------------ the torch
+
+/** A wall hoop is only reached from its own steps, or from their foot. */
+function checkTorchSource(ctx: Ctx, id: string, fire: { rect: Rect; hoop?: true }, at: Tile): void {
+  checkAt(ctx, at, fire.rect);
+  if (fire.hoop && torchHoopAt(ctx.b, at) !== id) refuse('That is too far away.');
+}
 
 /** The torch in the hand held to a burning fire: the fire gives its flame and loses nothing. */
 function lightTorch(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const { b, s } = ctx;
   const fire = lightingFire(b, s, fireId, ctx.tick, ctx.replay === true);
   if (!fire) refuse('There is no fire there.');
-  checkAt(ctx, at, fire.rect);
+  checkTorchSource(ctx, fireId, fire, at);
   const held = heldTorch(b, s);
   if (!kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, at)) refuse('Torches go out in town.');
   if (held?.item !== itemId) refuse('Take the torch in your hand first.');
@@ -1524,9 +1559,13 @@ function putTorchOut(ctx: Ctx): void {
   ctx.events.push({ e: 'torch_out', item });
 }
 
-function douseInTown(ctx: Ctx): void {
+function douseInTown(ctx: Ctx, from?: Tile): void {
   const { b, s } = ctx;
-  if (s.player.torchLit !== undefined && !kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, s.player.at)) putTorchOut(ctx);
+  const item = s.player.torchLit;
+  if (item === undefined || kernelBefore(s.kernel, TOWN_TORCH_KERNEL) || !isTownTile(b, s.player.at)) return;
+  const hoop = from && !kernelBefore(s.kernel, TORCH_HOOP_KERNEL) ? enteringTorchHoop(b, from, s.player.at) : undefined;
+  putTorchOut(ctx);
+  if (hoop) ctx.events.push({ e: 'torch_hung', hoop, item });
 }
 
 // ------------------------------------------------------------------ the sea crossing
@@ -2386,7 +2425,7 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   if (fallIfDown(ctx)) return true;
   p.at = [at[0], at[1]];
   p.movedAt = tick;
-  douseInTown(ctx);
+  douseInTown(ctx, before);
   gradeEvents(ctx, before);
   if (isSafe(b, s, at)) {
     if (ctx.walkOut === undefined) reachSafety(ctx);
@@ -2937,6 +2976,34 @@ function sortBag(ctx: Ctx): void {
   s.player.layout = packed.layout;
 }
 
+const emptyPlaces = (): QuickPlaces => ({ at: Array.from({ length: QUICK_PLACES }, () => null), had: [] });
+
+/** Put a thing in a quick place, or empty it; no time passes. */
+function placeQuick(ctx: Ctx, place: number, item: string | null): void {
+  const p = ctx.s.player;
+  if (!Number.isSafeInteger(place) || place < 0 || place >= QUICK_PLACES) refuse('There is no such place.');
+  const quick = p.quick ?? emptyPlaces();
+  if (item === null) {
+    if (quick.at[place] === null) refuse('That place is empty.');
+    quick.at[place] = null;
+    return;
+  }
+  const from = quick.at.indexOf(item);
+  if (!Object.hasOwn(ctx.b.items, item) || (from < 0 && (p.bag[item] ?? 0) < 1)) refuse('You do not have that.');
+  if (from >= 0) quick.at[from] = quick.at[place]!;
+  quick.at[place] = item;
+  if (!quick.had.includes(item)) quick.had.push(item);
+  p.quick = quick;
+}
+
+/** A thing that came into the bag takes the first free quick place, once in a game for each id. */
+function fillQuick(p: State['player'], item: string): void {
+  const free = p.quick?.at.indexOf(null) ?? -1;
+  if (!p.quick || free < 0 || p.quick.had.includes(item)) return;
+  p.quick.at[free] = item;
+  p.quick.had.push(item);
+}
+
 /** Put down what is not worn on the player's tile (DECISIONS.md, 2026-10-23). */
 function drop(ctx: Ctx, itemId: string, qty: number): void {
   const p = ctx.s.player;
@@ -3118,7 +3185,8 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
     }
   }
   ctx.events.push({ e: 'lift', kind, qty: lifted, at });
-  busy(ctx, 'lift', b.params.stones.lift_ms);
+  // one hand takes a small thing in passing; both arms and the back take the lift's own time
+  if (entry.class === 'arms' || !takenAtOnce(s)) busy(ctx, 'lift', b.params.stones.lift_ms);
 }
 
 function setDown(ctx: Ctx): void {
@@ -3257,6 +3325,7 @@ function gain(ctx: Ctx, itemId: string, qty: number, fresh = true): void {
     recordHuntBatches(stock.bag, itemId, [{ qty, until }]);
   }
   ctx.events.push({ e: 'gain', item: itemId, qty });
+  fillQuick(s.player, itemId);
   if (!s.player.journal.includes(itemId)) {
     s.player.journal = [...s.player.journal, itemId].sort();
     ctx.events.push({ e: 'discover', item: itemId });

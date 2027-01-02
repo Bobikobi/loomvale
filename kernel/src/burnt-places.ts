@@ -1,6 +1,6 @@
 import type { Bundle } from './bundle';
 import { mulDiv } from './num';
-import { groundKey, type BurntPlace, type Player, type PublicState, type State } from './state';
+import { groundKey, type BurntPlace, type OwnFire, type Player, type PublicState, type State } from './state';
 
 export const BURNT_PLACE_CAP = 4;
 const STAGES = ['logs', 'heap', 'thin', 'patch'] as const;
@@ -24,7 +24,7 @@ export function burntPlacesAt(bundle: Bundle, state: Pick<PublicState, 'player' 
   const places = burnt?.filter(({ since }) => burntStage(bundle, since, tick) !== 'gone');
   if (!own || own.until > tick || (burnt !== undefined && own.until <= state.tick)) return places;
   if (burntStage(bundle, own.until, tick) === 'gone') return places ?? [];
-  return withBurntPlace(places ?? [], { at: own.at, since: own.until });
+  return withBurntPlace(places ?? [], { at: own.at, since: own.until, ...(own.lie && { lie: own.lie }) });
 }
 
 export function ageBurntPlaces(bundle: Bundle, state: State, tick: number): void {
@@ -42,8 +42,8 @@ export function ownFireTakesWood(bundle: Bundle, state: PublicState, tick: numbe
     || burnt.some(({ at, since }) => since === own.until && groundKey(at) === groundKey(own.at));
 }
 
-export function leaveBurntPlace(player: Player, at: BurntPlace['at'], since: number): void {
-  player.burnt = withBurntPlace(player.burnt ?? [], { at, since });
+export function leaveBurntPlace(player: Player, { at, lie }: OwnFire, since: number): void {
+  player.burnt = withBurntPlace(player.burnt ?? [], { at, since, ...(lie && { lie }) });
 }
 
 export function clearBurntPlace(player: Player, tile: readonly [number, number]): void {

@@ -82,6 +82,7 @@ export function openLevelUp(ui: UI, profession?: string): Promise<void> {
 
     const layer: Layer = {
       el,
+      reading: true,
       onButton: (btn) => {
         if (btn === 'b') close();
         // arrows walk the rows like a menu

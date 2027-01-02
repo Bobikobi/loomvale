@@ -314,12 +314,21 @@ export function poolTexelValue(f: number, cap = true): number {
 }
 
 /**
+ * What one light lays in the night's map on open ground `dx`, `dy` art px from its pool's middle, per channel, 0 to 255: the ring's level there at its full radius `R` times the light's `gain`, with no
+ * dither. What is in the air over that ground is lit by this one number (painted-pool.ts AirBody).
+ */
+export function poolGroundTexel(dx: number, dy: number, R: number, gain: readonly number[]): [number, number, number] {
+  const v = poolTexelValue(poolGroundLevel(Math.hypot(dx, dy / SQUASH), R));
+  return [0, 1, 2].map((c) => Math.round(255 * Math.min(1, v * gain[c]!))) as [number, number, number];
+}
+
+/**
  * The kinds of light a painted land carries (13.11, round four, order 3): ONE table, and every light on a painted land reads its row, a torch (held or on the
  * ground), a lamp, a fire (a camp's or one on the ground), and the dev test light. A row is the light's own `lamp` colour (what it adds to the ground's flat light, per channel: the torch's warm and the lamp's
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'torch' | 'lamp' | 'fire' | 'window' | 'moment';
+export type PaintedLightKind = 'torch' | 'lamp' | 'fire' | 'window' | 'moment' | 'hoop';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -331,6 +340,7 @@ export const POOL_WINDOW_REACH = (16 * 4) / PAINTED_POOL.radius;
 export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>> = {
   torch: { lamp: [0.95, 0.46, 0.1], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
   lamp: { lamp: [0.78, 0.58, 0.3], reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 } },
+  hoop: { lamp: [0.95, 0.46, 0.1], reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 } },
   // a camp fire or a fire on the ground: the torch's warmth, stronger and slower, its ring the safe ring and a little more (the depth track, #1204)
   fire: { lamp: [1, 0.5, 0.12], reach: 1, strength: 1.2, flicker: { strength: 0.07, radius: 0.04, every: 150 } },
   // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
@@ -595,6 +605,9 @@ export interface Lamp {
   x: number;
   y: number;
   head: number;
+  kind?: 'hoop';
+  /** the share of its light it keeps now, when something dips its flame (the night bell); left out, or 1, all of it */
+  keeps?: number;
 }
 
 /**
@@ -616,15 +629,16 @@ export function lampLights(
   seed: number = 41,
   kind: 'lamp' | 'window' = 'lamp',
   storm: number = 0,
-): { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; of?: number; glass?: readonly [number, number] }[] {
+): { x: number; y: number; kind: 'lamp' | 'window' | 'hoop'; seed: number; share: number; high: number; of?: number; glass?: readonly [number, number]; gain?: number }[] {
   const share = Math.round(poolAt(minute, kind, storm) * 20) / 20;
   if (share <= 0) return [];
   // the pool's radius at the flame's widest (a lamp's glass holds it still today), art px to world px
   const reach = lightNow(PAINTED_LIGHTS[kind], FLAME_LEVELS).radius / 4;
-  const out: { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number }[] = [];
+  const out: { x: number; y: number; kind: 'lamp' | 'window' | 'hoop'; seed: number; share: number; high: number; gain?: number }[] = [];
   for (const [k, l] of lamps.entries()) {
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
-    if (near) out.push({ x: l.x, y: l.y, kind, seed: seed + k, share, high: l.head });
+    // a dipped flame is the pool's alone (PoolLight `gain`): `share` would light the still pieces and cast her shadow again at every step
+    if (near) out.push({ x: l.x, y: l.y, kind: kind === 'lamp' ? l.kind ?? kind : kind, seed: seed + k, share, high: l.head, ...(l.keeps === undefined || l.keeps === 1 ? {} : { gain: l.keeps }) });
   }
   return out;
 }
@@ -684,7 +698,7 @@ export const GATES: Readonly<Record<LightKind, { on: number; full: number; fade:
  * eye on the evening pair, 20.12).
  */
 export function lightDepth(l: { kind: PaintedLightKind; held?: boolean; share?: number }, night: number): number {
-  const ownHours = l.held !== true && l.share !== undefined && (l.kind === 'lamp' || l.kind === 'window' || l.kind === 'fire');
+  const ownHours = l.held !== true && l.share !== undefined && (l.kind === 'lamp' || l.kind === 'hoop' || l.kind === 'window' || l.kind === 'fire');
   return ownHours ? l.share! : night * (l.share ?? 1);
 }
 
@@ -693,7 +707,7 @@ export function lightDepth(l: { kind: PaintedLightKind; held?: boolean; share?: 
  * pass its noon brightness"). A fire's and a torch's cores pass noon at night as they shipped (fire 1.37, torch 1.22 on red against noon's 0.91); whether they too are bound is the owner's.
  */
 export function noonBound(kind: PaintedLightKind): boolean {
-  return kind === 'lamp' || kind === 'window';
+  return kind === 'lamp' || kind === 'hoop' || kind === 'window';
 }
 
 /** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night; `storm` is the share a dark storm by day lights it with (storm-light.ts stormShare). */

@@ -26,6 +26,8 @@ const SEAT = 1.5;
 export const TORCH_SHEET = `${KIT}props/torch`;
 /** its flame: the hand's flame sheets are drawn at the figure's fit, this one at the land's own art px */
 export const TORCH_FLAME_SHEET = `${KIT}props/torch_flame_10`;
+/** A torch off the hand and its flame are the light itself: the night's pool never lists them as a body, or each step of the loop would lay the shadows of every light near it again. */
+export const isTorchLight = (sheet: string): boolean => sheet === TORCH_SHEET || sheet === TORCH_FLAME_SHEET;
 
 /** a lying torch's shadow: as long as the stick and low, world px */
 const SHADOW = [4.5, 1.5] as const;
@@ -78,6 +80,19 @@ export class LyingTorches {
     private readonly painted: boolean,
   ) {}
 
+  /** the torch on its way to the hand that takes it: `air` tells of it, and it lies no more */
+  private taken?: string;
+
+  /** The stick of the torch `id` as it lies, for its flight to the hand. */
+  pictureOf(id: string): Phaser.GameObjects.Image | undefined {
+    return this.shown.get(id)?.stick;
+  }
+
+  /** Names the torch that is being taken up, or none once the act is answered. */
+  take(id: string | undefined): void {
+    this.taken = id;
+  }
+
   /** The flame and the light of a torch, with its stick where nobody else draws it (the ground). */
   private burn(seed: number, stick?: Phaser.GameObjects.Image): Shown {
     const flame = this.scene.textures.exists(TORCH_FLAME_SHEET) ? kitSprite(this.scene, 0, 0, TORCH_FLAME_SHEET, 0).setOrigin(0.5, 1) : undefined;
@@ -103,7 +118,7 @@ export class LyingTorches {
     const flying = burning.filter((torch) => !landed(torch) && newest(torch));
     const want = new Set<string>();
     for (const torch of burning) {
-      if (flying.includes(torch)) continue;
+      if (flying.includes(torch) || torch.id === this.taken) continue;
       want.add(torch.id);
       if (this.shown.has(torch.id)) continue;
       // half an art px off the tile's middle: the picture is an odd number of px wide, so its pixels fall on the land's

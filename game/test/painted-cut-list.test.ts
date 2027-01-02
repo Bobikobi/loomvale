@@ -58,6 +58,7 @@ const CUT: Record<string, Fate> = {
   // no object of the world scene's own list wears it
   'fx-pool-box': apart('a canvas the pool draws from'),
   'fx-pool-caster': apart('a canvas the pool draws from'),
+  'fx-pool-body': apart('a target the pool draws from: a body lit on the graphics card (`hold=bodycard`)'),
   'fx-pool-contact': apart('a canvas the pool draws from'),
   'fx-pool-her': apart('a canvas the pool draws from'),
   'fx-room-contact': apart('in the room\'s own scene, under the figure\'s feet'),

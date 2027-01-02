@@ -147,17 +147,16 @@ function cardCanvas(scene: Phaser.Scene, key: string, w: number, h: number): Pha
 }
 
 /**
- * A picture painted once and not touched again, on a canvas that lives on the graphics card (cardCanvas): painted first and added as an image, so it is sent once. A canvas texture
- * would read it back as it is added and send it again on refresh.
+ * A picture painted once and not touched again, on a canvas that lives on the graphics card (cardCanvas): painted first and added as an image. A canvas texture would read it back as
+ * it is added and send it again on refresh. Its filter is not set here: the game runs without antialias, so the engine sets nearest as it makes the texture, and a second
+ * `setFilter` sends the whole picture once more (cover-upload.ts has the same rule for a canvas).
  */
 function cardPicture(scene: Phaser.Scene, key: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): void {
   const el = document.createElement('canvas');
   el.width = w;
   el.height = h;
   paint(el.getContext('2d')!);
-  const tex = scene.textures.addImage(key, el as unknown as HTMLImageElement);
-  if (!tex) throw new Error(`cast: the texture ${key} exists`);
-  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  if (!scene.textures.addImage(key, el as unknown as HTMLImageElement)) throw new Error(`cast: the texture ${key} exists`);
 }
 
 /** One caster's shadow as this frame lays it: which layer, the shadow's runs, and where its feet stand on the layer. */
@@ -273,6 +272,7 @@ export class CastLayer {
   pooled: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
   /** whether a caster the pool lays still counts toward the plane's one night alpha and tint (on: handing a shadow to the pool changes no other shadow); off is a measure's lever, `hold=nopooledalpha` */
   pooledAlpha = true;
+  seated: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
   /**
    * The share (0 to 1) of the light a cover already takes at a world point: a moving caster's own shadow weakens by it, so under a wood's cover the figure's shadow is not a second
    * shade laid on the first. Unset leaves every shadow whole.
@@ -485,11 +485,13 @@ export class CastLayer {
         placed.add(caster);
         continue;
       }
+      const seated = this.seated?.(img) === true;
+      const from = seated ? `${own}:seat` : own;
       let laid = caster.laid;
       if (
-        !laid || laid.left !== left || laid.feet !== feet || laid.frame !== frame || laid.tex !== tex || laid.ox !== ox || laid.oy !== oy || laid.shear !== shear || laid.own !== own ||
+        !laid || laid.left !== left || laid.feet !== feet || laid.frame !== frame || laid.tex !== tex || laid.ox !== ox || laid.oy !== oy || laid.shear !== shear || laid.own !== from ||
         laid.flip !== flip || laid.rest !== rest || laid.height !== height || laid.density !== density || laid.painted !== !!this.multiply
-      ) laid = caster.laid = this.lay(caster, frame, density, height, left, feet, ox, oy, shear, sun, mine, own, rest);
+      ) laid = caster.laid = this.lay(caster, frame, density, height, left, feet, ox, oy, shear, seated ? { ...sun, seated } : sun, mine, from, rest);
       if (!laid) continue;
       const list = draws[caster.layer];
       if (this.planes[caster.layer].keys[list.length] !== laid.key) moved[caster.layer] = true;
@@ -509,7 +511,21 @@ export class CastLayer {
     const tint = this.multiply ? planeTint(day.up, this.multiply.tint, nightAdd, this.nightTint) : 0;
     for (const name of ['under', 'standing'] as const) {
       const p = this.planes[name];
-      if (moved[name] || p.keys.length !== draws[name].length) {
+      // a plane with no shadow now and none at its last paint is empty, on its canvas and on the card (the paint that took its last shadow off cleared and sent it, and the clouds' lift
+      // only cuts): a new sun, canvas or blur and a drifted cloud change nothing on it, so it is not painted, lifted or sent again. Nothing draws it either: it has no cells.
+      // `version` still counts where a paint or a lift would have counted it: the copies of the shadows also hold the walls' shade, and their readers take it by this number.
+      if (!draws[name].length && !p.keys.length) {
+        const lift = this.multiply?.lift;
+        if (moved[name]) {
+          p.painted = head;
+          if (lift) p.liftKey = lift.key();
+          this.version++;
+        } else if (lift && lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) {
+          p.liftKey = lift.key();
+          p.liftAt = performance.now();
+          this.version++;
+        }
+      } else if (moved[name] || p.keys.length !== draws[name].length) {
         this.paint(p, draws[name], ww * this.density, wh * this.density, ox, oy);
         p.painted = head;
         p.keys.length = 0;
