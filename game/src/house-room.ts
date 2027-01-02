@@ -11,6 +11,7 @@ import { type Beam, DROPS, MOTES, type Pane, type PaneInk, type PanePoint, type 
 import { type RoomStrike, STRIKE, laidOver } from './room-strike';
 import { CANDLE_SIZE, CandleFlame, HEARTH_FIELD, HearthFlame } from './room-flames';
 import { type WindowMist, mistPicture } from './room-mist';
+import type { Wood } from './room-burn';
 
 type Rect = readonly [x: number, y: number, w: number, h: number];
 type Spot = readonly [x: number, y: number];
@@ -25,6 +26,8 @@ export interface RoomObject {
   /** nothing is drawn behind it: it is never taken, moved or pushed (room-house.ts `fixed`) */
   fixed: boolean;
   on?: string;
+  /** how high it stands, art px, where its picture shows its top too (a bed, a table, a wall seen from above); 0: it lies flat and throws no shade. Left out, its picture's own height */
+  tall?: number;
   from: string;
 }
 
@@ -50,6 +53,9 @@ interface Flame {
   air?: FlameAir;
 }
 
+/** An open fire drawn by its state (room-lit.ts), art px: the box it may fill, the middle of its bed, how tall it stands over it with one log's strength and half as wide as it is; and the logs in it by the clock (room-burn.ts `woodAt`). */
+export interface OpenFire { box: Rect; foot: Spot; tall: number; wide: number; wood: Wood }
+
 export interface RoomSheet {
   format: 1;
   id: string;
@@ -71,9 +77,9 @@ export interface RoomSheet {
   /** `wax`: the whole candle, where the picture of its stand leaves it out above the edge, so spent wax uncovers what is behind */
   candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect; wax?: Rect })[];
   /** `breath`: how large the flame of each frame is, 0 the smallest to 1, as measured on the frames: its glow follows it. `next`: the frames each one may turn into, all near it in size and shape. `embers`: the glowing wood of an open hearth in patches, its own pixels cut out of the approved picture; a closed stove shows none. `spark`: an open hearth lets one spark go now and then, from the flame's edge (art px), so far up and aside; a closed stove lets none `floor`: the middle of the fire on the floor, where every shadow of the room falls away from */
-  fire: Flame & { on: string; live?: true; at: Spot; floor: Spot; frames: Rect[]; breath: number[]; next: number[][]; embers?: { at: Spot; frame: Rect }[]; spark?: { frame: Rect; from: Spot; rise: number; drift: number }; always: true };
-  /** the pot over the fire: the middle of its mouth, where its steam comes out, and what the haze leaves dark, the pot and one who always stands by the flame, as ovals [x, y, half width, half height, and how much of its own dark it keeps where that is not the pot's]; `on`: the piece it stands with; `steam`: how much its steam shows beside the common pot's (over bright wood it needs more); `keeps`: how much of its own dark it keeps under the haze, all of it if not said */
-  pot?: { on?: string; at: Spot; spare: (readonly [x: number, y: number, wide: number, high: number, keeps?: number])[]; steam?: number; keeps?: number };
+  fire: Flame & { on: string; live?: true; open?: OpenFire; at: Spot; floor: Spot; frames: Rect[]; breath: number[]; next: number[][]; embers?: { at: Spot; frame: Rect }[]; spark?: { frame: Rect; from: Spot; rise: number; drift: number }; always: true };
+  /** the pot over the fire: its belly (`round`) and the soup down in it (`soup`) as ovals, for a lit room; the middle of its mouth, where its steam comes out, and what the haze leaves dark, the pot and one who always stands by the flame, as ovals [x, y, half width, half height, and how much of its own dark it keeps where that is not the pot's]; `on`: the piece it stands with; `steam`: how much its steam shows beside the common pot's (over bright wood it needs more); `keeps`: how much of its own dark it keeps under the haze, all of it if not said */
+  pot?: { on?: string; round?: readonly [x: number, y: number, wide: number, high: number]; soup?: readonly [x: number, y: number, wide: number, high: number]; at: Spot; spare: (readonly [x: number, y: number, wide: number, high: number, keeps?: number])[]; steam?: number; keeps?: number };
   /** what throws a shadow of the fire on the floor: its foot, how wide and how high it is, and how dark its shadow is beside a person's (room-air.ts) */
   throws?: { id: string; at: Spot; wide: number; tall: number; most: number }[];
   /** what no shadow of the floor lies on, as parts of the room's own picture laid over the shadows again: the wall, the beams, what stands in the picture */
@@ -83,6 +89,8 @@ export interface RoomSheet {
   /** where its pictures come from; a row's `from` names one */
   sources: Readonly<Record<string, string>>;
   objects: RoomObject[];
+  /** the pictures of the room's light and shades (room-lit.ts), worked out from all of the above by tools/src/room-light: each one's place in `<id>.light.png` and its corner in the room's picture. `of`: the sheet they were worked out from. `wall`: the art px row where the back wall meets the floor */
+  light?: { of: string; wall: number; frames: Readonly<Record<string, readonly [x: number, y: number, w: number, h: number, atX: number, atY: number]>> };
 }
 
 /** The texture and the data of a house's sheet, by its name. */
@@ -219,6 +227,10 @@ export class HouseRoom {
   readonly candles: CandleFlame[] = [];
   private readonly candlePaint: FlameCanvas[] = [];
   private hearth?: HearthFlame;
+  /** its flames, its glow and its sparks are the lit room's (room-lit.ts) */
+  private drawnApart = false;
+  /** how large the fire is by its wood, for its embers */
+  heat = 1;
   private hearthPaint?: FlameCanvas;
   private readonly candleSprites: Phaser.GameObjects.Image[] = [];
   private readonly drops: Phaser.GameObjects.Image[] = [];
@@ -306,10 +318,12 @@ export class HouseRoom {
     return this.scene.add.image(p.x, p.y, houseKey(this.data.id), frame).setOrigin(0).setScale(1 / this.data.px).setDepth(depth);
   }
 
-  /** Reserve the small flame textures during room creation. */
-  prepareFlames(): void {
+  /** Reserve the small flame textures during room creation. `lit`: the flames themselves are drawn by the room's light (room-lit.ts), and only the candles' wax is drawn here. */
+  prepareFlames(lit = false): void {
     const d = this.data;
-    this.hearthPaint = d.fire.live ? this.flameCanvas('hearth', HEARTH_FIELD.width, HEARTH_FIELD.height) : undefined;
+    this.drawnApart = lit;
+    if (lit) this.fire.setVisible(false);
+    this.hearthPaint = d.fire.live && !lit ? this.flameCanvas('hearth', HEARTH_FIELD.width, HEARTH_FIELD.height) : undefined;
     if (this.hearthPaint) {
       this.hearth = new HearthFlame();
       this.fire.setTexture(this.hearthPaint.key);
@@ -319,7 +333,8 @@ export class HouseRoom {
       const body = d.objects.find((o) => o.id === c.on);
       const paint = body && this.flameCanvas(`candle${i}`, CANDLE_SIZE.width, CANDLE_SIZE.height);
       if (!paint || !body) continue;
-      this.candles[i] = new CandleFlame(i, paint.read(c.wax ?? body.frame), paint.read(c.frame));
+      const wax = paint.read(c.wax ?? body.frame);
+      this.candles[i] = new CandleFlame(i, wax, lit ? new Uint8ClampedArray(wax.length) : paint.read(c.frame));
       this.candlePaint[i] = paint;
       this.candleSprites[i]!.setTexture(paint.key);
     }
@@ -422,7 +437,7 @@ export class HouseRoom {
     this.day.setTint(lit.tint).setAlpha(lit.alpha).setVisible(lit.alpha > 0);
   }
 
-  get hearthBurning(): boolean { return this.fire.visible; }
+  get hearthBurning(): boolean { return this.drawnApart || this.fire.visible; }
 
   /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
   step(time: number, lantern: boolean, motion: boolean, minute = 1200, visible = true): boolean {
@@ -436,7 +451,7 @@ export class HouseRoom {
     }
     for (let i = 0; i < this.candles.length; i++) {
       const candle = this.candles[i];
-      if (candle?.step(time, minute, motion, visible)) {
+      if (candle?.step(time, minute, motion && !this.drawnApart, visible)) {
         this.candlePaint[i]!.upload(candle.bytes);
         changed = true;
       }
@@ -450,7 +465,7 @@ export class HouseRoom {
       this.fireStep = step;
       this.burn(step);
     }
-    if (this.spark) this.fly(this.spark, time);
+    if (this.spark && !this.drawnApart) this.fly(this.spark, time);
     const dt = this.when > 0 ? Math.min(100, Math.max(0, time - this.when)) : 100;
     this.paneLean += ((this.shown?.dropLean ?? 0) - this.paneLean) * (1 - Math.exp(-dt / 90));
     this.rain(time, this.shown?.drops ?? 0);
@@ -461,9 +476,9 @@ export class HouseRoom {
 
   /** One step of the fire: its next frame, the light that follows it, and the embers under it. */
   private burn(step: number): void {
-    if (!this.hearth) this.stove(step);
+    if (!this.hearth && !this.drawnApart) this.stove(step);
     for (let i = 0; i < this.embers.length; i++) {
-      const tint = emberTint(emberAt(i, step * FIRE_MS));
+      const tint = emberTint(emberAt(i, step * FIRE_MS) * (0.35 + 0.65 * this.heat));
       if (this.embers[i]!.tintTopLeft !== tint) this.embers[i]!.setTint(tint);
     }
   }

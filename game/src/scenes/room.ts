@@ -19,6 +19,7 @@ import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, ho
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, glowUnder, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowPool } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { RoomAir } from '../room-air';
+import { type LitFrame, RoomLit, litKey, litUrl } from '../room-lit';
 import { HouseRoom, type RoomSheet, houseFlameGlows, houseHazes, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
 import { strikeGain, strikeOf, STRIKE_TEXEL } from '../room-strike';
 import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
@@ -123,6 +124,10 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, npcId: string, p
     scene.load.json(houseKey(sheet), houseUrl(sheet, 'json'));
     queued = true;
   }
+  if (sheet && HOUSES[npcId]?.lit && !scene.textures.exists(litKey(sheet))) {
+    scene.load.image(litKey(sheet), litUrl(sheet));
+    queued = true;
+  }
   for (const [key, info] of nativeEntries(refs, uiOriginals)) {
     // the entry is written every time: the bundle's table is what the density and the fit are read from
     (b.sprites as Record<string, SpriteInfo>)[key] = info;
@@ -214,6 +219,9 @@ export class RoomScene extends Phaser.Scene {
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
   /** a painted house's air by night and the shadows of its fire (room-air.ts) */
   private air: RoomAir | undefined;
+  /** a house lit by its flames: their light, every object's shades and the air (room-lit.ts); undefined in any other room, which `shade` and `glow` light */
+  private lit: RoomLit | undefined;
+  private readonly litNow: LitFrame = { time: 0, minute: 0, night: 0, dark: 0, flash: 0, motion: true };
   private prompt = '';
   /** what the valley had outside when the window was last set */
   private seen: Outside | undefined;
@@ -274,6 +282,7 @@ export class RoomScene extends Phaser.Scene {
     this.lamp = undefined;
     this.motes = undefined;
     this.air = undefined;
+    this.lit = undefined;
   }
 
   /** The sheet a ref is drawn from in the room: its native copy where a painted land reduced it, else itself. */
@@ -538,7 +547,9 @@ export class RoomScene extends Phaser.Scene {
     this.grid = { cols: map.cols, rows: map.rows, cell: CELL, door: map.door };
     this.body = new Walker(CELL * (ART_PX / T));
     const room = new HouseRoom(this, data, Phaser.BlendModes.ADD, this.world.roomPoints(map.outside.piece, data.window.panes));
-    room.prepareFlames();
+    const { MULTIPLY, ADD, NORMAL } = Phaser.BlendModes;
+    this.lit = RICH.light ? RoomLit.make(this, data, gainBlend(this), { multiply: MULTIPLY, add: ADD, normal: NORMAL }) : undefined;
+    room.prepareFlames(!!this.lit);
     for (const k of houseBlocked(map)) this.solid.add(k);
     // what the character's content gives (room-home.ts) is offered by the house's own pieces
     const given = [...homeFaces(this.b, this.npcId).values()];
@@ -563,7 +574,7 @@ export class RoomScene extends Phaser.Scene {
       this.shade?.setDisplaySize(box.w, box.h);
       this.strike?.setDisplaySize(box.w, box.h);
       // where the glows could not be made the night has no light to hang a haze in
-      if (this.glow || this.roomDay) this.air = RoomAir.make(this, data, key!, houseHazes(data), lights[0]!.reach, box, Phaser.BlendModes.SCREEN);
+      if (this.glow || this.roomDay || this.lit) this.air = RoomAir.make(this, data, key!, this.lit ? [] : houseHazes(data), lights[0]!.reach, box, Phaser.BlendModes.SCREEN);
     }
     return true;
   }
@@ -614,7 +625,8 @@ export class RoomScene extends Phaser.Scene {
    * opens and are unseen until dusk (`daylight`); a cellar keeps its shade. A room with a window at `pane` gets the light a strike throws in by it, made here too and unseen until one (`setFlash`).
    */
   private darken(look: string, lights: readonly RoomLight[], glows: readonly RoomGlow[], box: RoomBox = NIGHT, pane?: { x: number; y: number }, candles: readonly RoomGlow[][] = []): void {
-    const key = roomShade(this, `room-shade:${look}`, lights, box);
+    // a house lit by its flames has its dark and its glows in its own file
+    const key = this.lit ? undefined : roomShade(this, `room-shade:${look}`, lights, box);
     if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     const gain = gainBlend(this);
     const byDay = pane && roomGainPicture(this, `room-strike:${look}:day`, box, (x, y) => strikeGain(pane, undefined, x, y), STRIKE_TEXEL);
@@ -628,7 +640,7 @@ export class RoomScene extends Phaser.Scene {
     if (this.roomDay || glows.length) {
       this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }, { x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }] };
     }
-    if (!glows.length) return;
+    if (!glows.length || this.lit) return;
     const fixed = candles.length ? glows.slice(0, glows.length - candles.flat().length) : glows;
     const part = glowBox(fixed, box);
     const soft = roomGlowPicture(this, `room-glow:${look}`, fixed, part);
@@ -709,6 +721,19 @@ export class RoomScene extends Phaser.Scene {
         }
       }
       flameChanged = room.step(time, lit, RICH.motion, minute, this.sys.settings.visible);
+    }
+    if (this.lit && room) {
+      const now = this.litNow;
+      now.time = time;
+      now.minute = minute;
+      now.night = lit ? lampStrength : 0;
+      now.dark = dark;
+      now.flash = this.flash > 0 ? strikeOf(this.flash, dark).room : 0;
+      now.motion = RICH.motion;
+      now.look = this.roomDay?.hour.look;
+      this.lit.step(now);
+      room.heat = this.lit.hearth.level;
+      this.air?.fireAt(this.lit.hearth.light);
     }
     this.air?.step(time, lit ? lampStrength : 0, RICH.motion, room?.hearthBurning ?? false,
       room?.candles, room?.data.fire.live ? room.breath : undefined, flameChanged);

@@ -192,6 +192,9 @@ export class RoomAir {
   private readonly nightPictures: readonly Phaser.GameObjects.Image[];
   private readonly potAt?: Spot;
   private night = 0;
+  /** how dark each person's shadow is at the fire's full light, and that light now */
+  private readonly fell = [0, 0];
+  private glow = 1;
   private tick = -1;
   private readonly at = { x: 0, y: 0, a: 0 };
   private readonly puff = { t: 0, a: 0 };
@@ -269,9 +272,17 @@ export class RoomAir {
   person(who: 0 | 1, x: number, soles: number, tall: number, frame: number, night: number, faces: boolean): { left: Share; right: Share } {
     // it begins under the soles, inside the patch the feet have
     const most = this.lay(this.thrown[who], x, soles - tall / 32, CAST_WIDE * tall, tall * 0.96);
-    this.people[who].setAlpha(night * most);
+    this.fell[who] = night * most;
+    this.people[who].setAlpha(this.fell[who]! * this.glow);
     const side = Math.max(-1, Math.min(1, (this.fire[0] - x) / (tall / 3)));
     return sideShare((faces ? FACED : 1) * side * night * Math.min(1, 1.6 * most), BODY_WIDE * tall, frame);
+  }
+
+  /** The fire's light now, 0 to 1: the shadows it throws of people are as strong. */
+  fireAt(glow: number): void {
+    if (glow === this.glow) return;
+    this.glow = glow;
+    for (let i = 0; i < 2; i++) if (this.fell[i]! > 0) this.people[i]!.setAlpha(this.fell[i]! * glow);
   }
 
   private sun = false;

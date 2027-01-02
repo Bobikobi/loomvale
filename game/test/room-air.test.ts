@@ -79,7 +79,7 @@ describe.each(Object.values(HOUSES).map((h) => h.sheet))('the air of %s', (name)
     air.step(1000, 0, true, false);
     expect(seen(made)).toEqual([]);
     air.step(1000, 1, true, true);
-    expect(of('white')).toHaveLength(8);
+    expect(of('white')).toHaveLength(d.specks?.length ?? 0);
     expect([...of('haze'), ...of('white')].every((p) => p.visible && p.alpha > 0 && p.blend === 3 && p.depth === HAZE_DEPTH)).toBe(true);
     expect([HAZE_DEPTH > GLOW_DEPTH, HAZE_DEPTH < STRIKE_DEPTH]).toEqual([true, true]);
     expect(of('floor').every((p) => p.depth === CAST_DEPTH && p.blend === 0)).toBe(true);
@@ -132,7 +132,7 @@ describe.each(Object.values(HOUSES).map((h) => h.sheet))('the air of %s', (name)
   });
 
   test('what throws a shadow is a thing of the room, and what covers one lies in its picture', () => {
-    for (const t of d.throws!) expect(d.objects.map((o) => o.id)).toContain(t.id);
+    for (const t of (d.throws ?? [])) expect(d.objects.map((o) => o.id)).toContain(t.id);
     for (const [x, y, w, h] of d.cover!) expect(x >= 0 && y >= 0 && x + w <= d.room[2] && y + h <= d.room[3]).toBe(true);
   });
 });
@@ -154,7 +154,7 @@ describe('a shadow of the fire', () => {
     const at = (x: number, y: number) => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px] as const;
     const [low, high] = [at(0, 0), at(...d.size)];
     const room = { x: low[0], y: low[1], w: high[0] - low[0], h: high[1] - low[1] };
-    const all = d.throws!.map((t) => ({ spot: at(...t.at), wide: t.wide / d.px, tall: t.tall / d.px }));
+    const all = (d.throws ?? []).map((t) => ({ spot: at(...t.at), wide: t.wide / d.px, tall: t.tall / d.px }));
     for (let x = 30; x < d.size[0] - 30; x += 20) for (let y = 200; y < 360; y += 20) all.push({ spot: at(x, y), wide: 0.27 * BODY, tall: BODY });
     for (const { spot, wide, tall } of all) {
       const c = castOf(at(...d.fire.floor) as [number, number], 68, spot[0], spot[1], tall, room, wide);
@@ -171,7 +171,7 @@ describe('a shadow of the fire', () => {
     const d = sheetOf(name);
     const at = (x: number, y: number): [number, number] => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px];
     const room = pictureBox(d);
-    for (const t of d.throws!) {
+    for (const t of (d.throws ?? [])) {
       const c = castOf(at(...d.fire.floor), 68, ...at(...t.at), t.tall / d.px, room, t.wide / d.px);
       let [all, seen] = [0, 0];
       for (let a = 0; a <= 1; a += 0.05) for (let b = -1.2; b <= 1.2; b += 0.1) {
@@ -191,6 +191,17 @@ describe('a shadow of the fire', () => {
     expect(castShape(-0.05, 0)).toBe(0);
     expect(castShape(0.1, 0.6)).toBe(0);
     expect(castShape(0.6, 0.6)).toBeGreaterThan(0.2);
+  });
+
+  test('of a person is as strong as the fire is now, and stays nothing by day', () => {
+    const { air } = build('maru-house');
+    air.person(0, 95, 56, BODY, 32, 1, false);
+    const whole = air.people[0].alpha;
+    air.fireAt(0.6);
+    expect(air.people[0].alpha).toBeCloseTo(0.6 * whole, 6);
+    air.person(0, 95, 56, BODY, 32, 0, false);
+    air.fireAt(0.9);
+    expect(air.people[0].alpha).toBe(0);
   });
 
   test('goes with the night, and one that is hidden from outside stays hidden', () => {

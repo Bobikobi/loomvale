@@ -110,6 +110,7 @@
  "fire": {
   "on": "stone_hearth",
   "live": true,
+  "open": {"box": [448, 194, 52, 42], "foot": [473.6, 231], "tall": 25, "wide": 12.5, "wood": [[240, 0.35], [390, 0.8], [720, 0.6], [1200, 1], [1380, 1]]},
   "at": [456, 214],
   "floor": [470, 252],
   "frames": [
@@ -133,19 +134,12 @@
   "always": true,
   "note": "the fire never goes out in this version: an unlit hearth waits to be drawn"
  },
- "pot": {"on": "stone_hearth", "at": [474, 201], "steam": 1.5, "keeps": 0.5, "spare": [[473.5, 206.5, 13.8, 14], [473.5, 196, 10.5, 9]]},
- "throws": [
-  {"id": "stool", "at": [148, 220], "wide": 28, "tall": 30, "most": 0.7},
-  {"id": "boots", "at": [292, 356], "wide": 24, "tall": 28, "most": 0.6},
-  {"id": "broom", "at": [320, 352], "wide": 24, "tall": 40, "most": 0.55},
-  {"id": "egg_basket", "at": [362, 221], "wide": 24, "tall": 18, "most": 0.8}
- ],
+ "pot": {"on": "stone_hearth", "round": [473.5, 208, 13.2, 12.2], "soup": [473.7, 201.6, 9.4, 3.8], "at": [474, 201], "steam": 1.5, "keeps": 0.5, "spare": [[473.5, 206.5, 13.8, 14], [473.5, 196, 10.5, 9]]},
  "cover": [
   [0, 0, 506, 168], [0, 168, 14, 214], [492, 168, 14, 214], [14, 364, 478, 18],
   [14, 168, 82, 94], [96, 168, 98, 38], [14, 262, 128, 102],
   [316, 171, 16, 50], [332, 168, 18, 59], [350, 168, 90, 36], [440, 168, 34, 21]
  ],
- "specks": [[418, 176], [452, 166], [404, 214], [430, 150], [392, 190], [462, 184], [188, 142], [160, 112]],
  "objects": [
   {
    "id": "red_jar",
@@ -221,6 +215,7 @@
    "at": [116, 52],
    "frame": [117, 53, 65, 62],
    "foot": [32, 62],
+   "tall": 0,
    "fixed": true,
    "from": "approved"
   },
@@ -308,6 +303,7 @@
    "at": [263, 63],
    "frame": [264, 64, 53, 105],
    "foot": [26, 105],
+   "tall": 0,
    "fixed": true,
    "from": "approved"
   },
@@ -551,6 +547,7 @@
    "at": [369, 152],
    "frame": [370, 153, 51, 15],
    "foot": [15, 15],
+   "tall": 4,
    "fixed": true,
    "on": "kitchen_table",
    "from": "approved"
@@ -561,6 +558,7 @@
    "at": [356, 141],
    "frame": [357, 142, 71, 59],
    "foot": [35, 59],
+   "tall": 40,
    "fixed": true,
    "from": "approved"
   },
@@ -637,6 +635,7 @@
    "at": [450, 207],
    "frame": [699, 36, 43, 66],
    "foot": [13, 66],
+   "tall": 40,
    "fixed": true,
    "from": "approved"
   },
@@ -692,6 +691,7 @@
    "at": [395, 294],
    "frame": [918, 16, 23, 15],
    "foot": [12, 15],
+   "tall": 3,
    "fixed": true,
    "on": "low_wall_front",
    "from": "approved"
@@ -722,6 +722,7 @@
    "at": [332, 245],
    "frame": [680, 1, 17, 123],
    "foot": [8, 123],
+   "tall": 34,
    "fixed": true,
    "from": "older"
   },
@@ -751,6 +752,7 @@
    "at": [400, 353],
    "frame": [923, 75, 38, 15],
    "foot": [18, 15],
+   "tall": 6,
    "fixed": true,
    "on": "low_wall_front",
    "from": "approved"
@@ -771,6 +773,7 @@
    "at": [349, 293],
    "frame": [872, 15, 144, 75],
    "foot": [72, 75],
+   "tall": 46,
    "fixed": true,
    "from": "older"
   },
@@ -808,6 +811,7 @@
    "at": [188, 338],
    "frame": [189, 339, 63, 28],
    "foot": [31, 28],
+   "tall": 0,
    "fixed": false,
    "from": "approved"
   },
@@ -846,6 +850,7 @@
    "at": [134, 141],
    "frame": [135, 142, 35, 17],
    "foot": [22, 17],
+   "tall": 2,
    "fixed": true,
    "on": "maru_desk",
    "from": "approved"
@@ -884,6 +889,7 @@
    "at": [53, 246],
    "frame": [54, 247, 23, 14],
    "foot": [8, 14],
+   "tall": 7,
    "fixed": true,
    "on": "house_bed",
    "from": "approved"
@@ -894,6 +900,7 @@
    "at": [25, 246],
    "frame": [26, 247, 26, 12],
    "foot": [12, 12],
+   "tall": 0,
    "fixed": true,
    "on": "house_bed",
    "from": "approved"
@@ -904,6 +911,7 @@
    "at": [13, 126],
    "frame": [14, 127, 79, 131],
    "foot": [38, 131],
+   "tall": 44,
    "fixed": true,
    "from": "approved"
   },
@@ -913,6 +921,7 @@
    "at": [15, 274],
    "frame": [746, 19, 37, 27],
    "foot": [19, 27],
+   "tall": 0,
    "fixed": true,
    "on": "stair_rail",
    "from": "approved"
@@ -923,6 +932,7 @@
    "at": [13, 256],
    "frame": [744, 1, 126, 93],
    "foot": [17, 93],
+   "tall": 0,
    "fixed": true,
    "from": "approved"
   },
@@ -932,6 +942,7 @@
    "at": [108, 136],
    "frame": [109, 137, 81, 66],
    "foot": [39, 66],
+   "tall": 44,
    "fixed": true,
    "from": "approved"
   },
@@ -954,5 +965,6 @@
    "on": "low_wall_front",
    "from": "approved"
   }
- ]
+ ],
+ "light": {"of":"f43329952fe4444d","wall":169,"frames":{"dark":[3,3,253,191,0,0],"glow:fire":[515,3,145,191,216,0],"glow:lantern":[492,197,179,154,18,0],"glow:candle0":[674,197,146,154,20,0],"glow:candle1":[942,197,59,104,388,174],"shade:touch":[3,197,245,179,10,10],"shade:touch@stair_rail":[681,379,41,5,12,260],"shade:touch@low_wall_front":[303,379,73,36,348,296],"shade:touch@stone_hearth":[643,379,17,8,456,210],"shade:touch@broom":[595,379,9,12,308,330],"shade:fire:left":[251,197,118,179,270,10],"shade:fire:left@low_wall_front":[455,379,73,34,348,300],"shade:fire:left@broom":[663,379,6,8,308,338],"shade:fire:right":[372,197,117,179,270,10],"shade:fire:right@low_wall_front":[379,379,73,35,348,298],"shade:fire:right@broom":[672,379,6,8,308,338],"shade:fire:low":[663,3,121,181,264,6],"shade:fire:low@low_wall_front":[172,379,73,38,348,292],"shade:fire:low@broom":[607,379,10,11,306,332],"shade:candle0":[823,197,116,134,22,16],"shade:candle0@stair_rail":[550,379,42,13,56,256],"shade:candle1":[3,379,42,80,422,208],"shade:candle1@low_wall_front":[248,379,52,37,390,294],"shade:candle1@stone_hearth":[620,379,20,8,454,208],"back":[259,3,253,191,0,0],"before":[117,379,52,42,448,194],"noise":[48,379,66,66,0,0],"speck":[531,379,16,16,0,0]}}
 }
