@@ -12,16 +12,7 @@ import { ART_PX, BODY_BOX, EIGHT, FOOT_RADIUS, type Facing8, type TurnSetting, T
 import { SpeedRamp, type Ask } from '../src/walkfeel';
 
 // Exercise WorldScene.walk and bind without Phaser or generated art, as in painted-rest.test.ts.
-vi.mock('phaser', () => {
-  const stub: unknown = new Proxy(class {}, {
-    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
-    apply: () => stub,
-  });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
-    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
-    has: () => true,
-  });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 
 /** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */

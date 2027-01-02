@@ -10,10 +10,7 @@ import { LAY_PAINTED } from '../src/effects';
 import { MADE_LIGHT, madeLightAt } from '../src/made-light';
 import { WorldScene } from '../src/scenes/world';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 vi.mock('../src/kitart', async (original) => ({ ...(await original<object>()), feetBelow: () => 3.26 }));
 
 describe('an effect a painted land shows', () => {

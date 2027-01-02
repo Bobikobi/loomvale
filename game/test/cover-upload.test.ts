@@ -6,10 +6,7 @@ import { expect, test, vi } from 'vitest';
 import { GL_LINEAR, uploadCover } from '../src/cover-upload';
 import { PaintedMount } from '../src/painted';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const NEAREST = 0x2600;
 

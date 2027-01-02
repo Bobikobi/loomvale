@@ -6,8 +6,7 @@
  * Bad cases: the two stone posts at the arch without a foot of their own; a house's corner, two street lamps, a sign's board and a fire's ring with that rule off.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -24,21 +23,16 @@ import { mirroredAt } from '../src/plantlook';
 import { ROW_HELD, airRow, resourceRow, rowRise } from '../src/prop-depth';
 import { type FlightGround, flightAt, planFlight } from '../src/flight';
 import { type Foot, footOf, kitFeetOf, trunkRef } from '../src/kit-feet';
-import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
+import { blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } from '../src/painted-heights';
 import { groundMap, parseStands } from '../src/painted-stand';
-import type { StreamUnitMeta } from '../src/painted-stream';
 import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, type Open, FOOT_RADIUS, SOLE_DRAWN, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { paintedOakAt } from './helpers/painted-oaks';
+import { LAND, blocks, painted as readPainted, valleyScene } from './helpers/valley-files';
 
 /** the world row the scene's first row lies on, px */
 const TOP = (1 + PAINTED_TOP_ROWS) * ART_PX;
-
-const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LAND = join(GAME, 'public', 'painted', 'valley-v1');
-const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(...p), 'utf8')) as T;
-const side = <T>(name: string): T => read<T>(GAME, 'painted', `valley-v1.${name}.json`);
 
 /** the grid of places walked, art px */
 const STEP = 4;
@@ -74,7 +68,6 @@ const KNOWN: readonly string[] = [
 /** the places in all, of about 166,700 */
 const PLACES = 64;
 
-interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
   id: string;
   x0: number; y0: number; w: number; h: number;
@@ -89,9 +82,10 @@ interface Thing {
 }
 interface Find { id: string; at: [number, number]; under: number; own: boolean }
 
-const scene = read<{ width: number; height: number; feet: [number, number, number][]; objects: Piece[]; tiles: { units: StreamUnitMeta[]; pieces: [number, number, number][] } }>(LAND, 'scene.json');
-const trees = side<{ trees: { x: number; y: number; r: number }[] }>('woods').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
-const lines = blockFeet(standingBlocks(side<BlocksFile>('blocks'), [])!);
+const scene = valleyScene();
+const trees = readPainted<{ trees: { x: number; y: number; r: number }[] }>('woods').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
+const walls = standingBlocks(blocks, [])!;
+const lines = blockFeet(walls);
 
 interface Frame { data: Uint8Array; w: number; h: number; scale: number }
 const frames = new Map<string, Frame>();
@@ -113,10 +107,9 @@ const readFoot = (b: Bundle) => (ref: string): Foot | undefined => {
 };
 
 async function paintedThings(): Promise<Thing[]> {
-  const pieces = side<NonNullable<Parameters<typeof heightOf>[1]>>('pieces');
-  const heights = parseHeights(side('heights'), 'valley-v1');
-  const stands = parseStands(side('stand'), 'valley-v1')!;
-  const rests = side<{ lying: string[]; embedded: string[] }>('rests');
+  const pieces = readPainted<NonNullable<Parameters<typeof heightOf>[1]>>('pieces');
+  const heights = parseHeights(readPainted('heights'), 'valley-v1');
+  const stands = parseStands(readPainted('stand'), 'valley-v1')!;
   const lies = new Set([...rests.lying, ...rests.embedded]);
   const sheets = await Promise.all(scene.tiles.units.map((u) => readLayer(async (file) => readFileSync(join(LAND, file)), u.layers.find((l) => l.name === 'objects')!, true)));
   return scene.objects.flatMap((o, i): Thing[] => {
@@ -215,7 +208,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
   const land: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
   const ground = onBodyGround ? bodyGroundOf(b, walkable) : undefined;
   const open: Open = (x, y, from) => land(x, y, from) || ground?.beside(x, y) !== undefined;
-  const discs = kitFeetOf(b, readFoot(b), {}, footed, paintedOakAt(b))({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(b, readFoot(b), {}, footed, paintedOakAt(b))({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(walls, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = stand ?? [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
@@ -262,7 +255,8 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
 }
 
 /** the props the painted land gives a foot although the map keeps their tile open */
-const FOOTED = side<{ feet: string[] }>('rests').feet;
+const rests = readPainted<{ feet: string[]; lying: string[]; embedded: string[] }>('rests');
+const FOOTED = rests.feet;
 
 test('the two posts at the arch are not drawn over whoever stands in front of them, and without a foot of their own they are', () => {
   const now = pulled(bundle, POSTS).finds;
@@ -354,7 +348,7 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
   const under = (x: number, y: number) => feet(x, y, state.player);
   const s = { pos: [0, 0] as [number, number], tick: 0, state };
   const walk: Open = (x, y, from) => canEnter(bundle, feet, new Map(), s, x, y, from, true);
-  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED, paintedOakAt(bundle))({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED, paintedOakAt(bundle))({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(walls, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const FAR = 3 * ART_PX;
   const out = { flights: 0, back: [] as string[], twice: [] as string[], crossed: 0 };
   for (const t of [...painted, ...kitThings(bundle)].filter((q) => ids.includes(q.id))) {

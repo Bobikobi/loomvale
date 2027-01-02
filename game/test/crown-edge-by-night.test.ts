@@ -10,11 +10,7 @@ import { leanCopy } from '../src/painted-wind';
 import { WorldScene } from '../src/scenes/world';
 import { SignBoards } from '../src/sign-boards';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  const base: Record<string | symbol, unknown> = { BlendModes: { NORMAL: 0 } };
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (base[k] ?? t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub({ BlendModes: { NORMAL: 0 } }));
 
 interface Tree { piece: number; x: number; y: number; w: number; h: number; foot: number; rows: number[][] }
 const { trees: TREES } = JSON.parse(readFileSync(new URL('./fixtures/grove-cut-trees.json', import.meta.url), 'utf8')) as { trees: Tree[] };

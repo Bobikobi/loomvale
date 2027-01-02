@@ -4,10 +4,7 @@ import { app } from '../src/app';
 import type { FoundCreature } from '../src/clips';
 import { Wolves } from '../src/scenes/wolves';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), baseOf: (o: { base: number }) => o.base }));
 
 const FOUND = { key: 'core/base-kit:creatures/wolf_bite_left', w: 160, h: 128, anchor: [110, 91], view: 'left', flip: false } as unknown as FoundCreature;

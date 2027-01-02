@@ -8,10 +8,7 @@ import { heldLight } from '../src/light';
 import { PaintedPool } from '../src/painted-pool';
 import { CUT_CROWNS, cutCrown, lightRows } from '../src/painted-stand';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 interface Tree { piece: number; x: number; y: number; w: number; h: number; foot: number; rows: number[][] }
 const { trees } = JSON.parse(readFileSync(new URL('./fixtures/small-oak-cut.json', import.meta.url), 'utf8')) as { trees: [Tree, Tree] };

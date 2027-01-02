@@ -7,10 +7,7 @@ import { type Undone, figureLand } from './helpers/figure-land';
 import { type Fault, type Kind, type PlaceOptions, type Placed, placed } from './helpers/figure-sweep';
 import { valleyGround } from './helpers/valley-ground';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const FULL = process.env.SWEEP_FULL === '1';
 const SEED = 20270102;

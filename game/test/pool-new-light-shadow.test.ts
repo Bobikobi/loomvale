@@ -5,10 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PaintedPool } from '../src/painted-pool';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 type Img = { data: Uint8ClampedArray; width: number; height: number };
 

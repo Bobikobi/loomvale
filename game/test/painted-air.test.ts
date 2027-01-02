@@ -7,10 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import type { Landing } from '../src/rain';
 import type { AirNow } from '../src/painted-air';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
 const { AirFlight, BUTTERFLY, FLY, LEAF, pieceAt, SMOKE } = await import('../src/air-core');

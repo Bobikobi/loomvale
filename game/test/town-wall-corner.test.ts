@@ -3,10 +3,6 @@
  * the wall's own line runs through it, so the ground on both sides is still stood on and nothing goes from one to the other. 14,7, before the notice board, is open in its place: Maru's
  * door is come to by it. (DECISIONS 2026-12-27.) Maru stands on 13,8 itself, inside the wall; 12,7, where he stood outside it, is shut (DECISIONS 2027-01-02).
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { type Bundle, type Tile, adaptState, flightRule, jumpRule, makeWalkable, newState, npcTile, step, stepRuleFor, walkDistance } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 
@@ -15,10 +11,12 @@ import { bodyGroundOf } from '../src/body-ground';
 import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { wayIn } from '../src/home-hours';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
-import { type BlocksFile, insidePolygon, landDiscs, standingBlocks } from '../src/painted-blocks';
+import { insidePolygon, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { besideOf } from '../src/townsfolk';
 import { ART_PX, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
+
+import { blocks } from './helpers/valley-files';
 
 const b: Bundle = loadBundle();
 const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -29,7 +27,6 @@ const open = (x: number, y: number): boolean => walkable(x, y, state.player);
 const land: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true);
 const ground = bodyGroundOf(b, walkable);
 const walk: Open = (x, y, from) => ground.open(land, x, y, from);
-const blocks = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 const discs = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks, state.player.restored));
 /** the wall's three lines, in world art px where a body's own point stands on them, without the short legs up the end posts at the stairs: those are walked round inside the town */
 const walls = [['town-wall-west', 0, 1], ['town-wall-mid', 1, 1], ['town-wall-east', 1, 0]].map(([id, first, last]) => {
@@ -52,6 +49,27 @@ const standsTold = (x: number, y: number): Tile[] => {
   const on: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
   return (ground.beside(on[0], on[1]) ?? [on]).map((t): Tile => [t[0], t[1]]).filter((t) => ground.told(x, y, t).length === 0);
 };
+
+type Landing = readonly [number, number] | undefined;
+const normalLandings = new Map<string, Landing[]>();
+
+function landingsAt(feet: typeof discs, keep: boolean) {
+  const rule = flightRule(b, open);
+  const air: FlightGround['air'] = (x, y) => open(x, y) || ground.beside(x, y) !== undefined;
+  const jumps = jumpRule(b);
+  return (x: number, y: number, told: Tile, dx: number, dy: number): Landing[] => {
+    const key = `${x},${y} ${told} ${dx},${dy}`;
+    const known = feet === discs ? normalLandings.get(key) : undefined;
+    if (known) return known;
+    const far = Math.hypot(dx, dy);
+    const g: FlightGround = { tile: told, rule, air, walk, land: open, shut: () => false, discs: feet };
+    const landed = [LIGHT_STEP_MS, LIGHT_STEP_MS / 1.8].map((ms) => planFlight(g, [x, y], [dx / far, dy / far], ART_PX / ms, b.params.jump.air_ms)?.to);
+    const hop: Tile = [told[0] + dx, told[1] + dy];
+    if (far === 1 && open(hop[0], hop[1]) && jumps(told, hop).ok) landed.push(hopLanding(g, [x, y], [dx, dy], hop));
+    if (keep) normalLandings.set(key, landed);
+    return landed;
+  };
+}
 
 const OUT: readonly Tile[] = [[11, 6], [12, 6], [11, 7], [11, 8], [12, 8], [11, 9], [12, 9], [11, 10]];
 const IN: readonly Tile[] = [[13, 7], [14, 7], [15, 7], [14, 8], [15, 8], [15, 9], [16, 9]];
@@ -182,8 +200,7 @@ describe('the town wall at its west corner', () => {
   test('her body walks and jumps on both sides of the wall and never crosses it, at any pace', () => {
     let seed = 11;
     const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
-    const flights = flightRule(b, open);
-    const air: FlightGround['air'] = (x, y) => open(x, y) || ground.beside(x, y) !== undefined;
+    const landings = landingsAt(discs, true);
     let [jumped, onCut, pressed] = [0, 0, 0];
     const crossed: string[] = [];
     for (const side of [OUT, IN]) for (const start of side) for (const stepMs of [LIGHT_STEP_MS, LIGHT_STEP_MS * 2.5]) {
@@ -212,10 +229,7 @@ describe('the town wall at its west corner', () => {
         const far = Math.hypot(dx, dy);
         // of a tile the wall runs through, the tiles told on her own side
         if (!far || over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
-        const g: FlightGround = { tile: told, rule: flights, air, walk, land: open, shut: () => false, discs };
-        const landed: (readonly [number, number] | undefined)[] = [LIGHT_STEP_MS, LIGHT_STEP_MS / 1.8].map((ms) => planFlight(g, [x, y], [dx / far, dy / far], ART_PX / ms, b.params.jump.air_ms)?.to);
-        const hop: Tile = [told[0] + dx, told[1] + dy];
-        if (far === 1 && open(hop[0], hop[1]) && jumpRule(b)(told, hop).ok) landed.push(hopLanding(g, [x, y], [dx, dy], hop));
+        const landed = landings(x, y, told, dx, dy);
         pressed++;
         for (const to of landed) if (to) {
           jumped++;
@@ -255,7 +269,6 @@ describe('the town wall at its west corner', () => {
       const own = side(t);
       return own !== undefined && other[own].some(([x, y]) => Math.max(Math.abs(x - t[0]), Math.abs(y - t[1])) <= far);
     };
-    const flights = flightRule(b, open);
     const jumps = jumpRule(b);
     let crossed: string[] = [];
     // the kernel, from tile to tile: a way over the wall is one that needs no stair
@@ -268,16 +281,15 @@ describe('the town wall at its west corner', () => {
       if (jumps(t, to).ok || offStair(t, to).ok) crossed.push(`the kernel jumps from ${t} to ${to}`);
     }
     // her body, from every place on a grid within two tiles of the wall, held the eight ways at a walk and at a run, and pressed the four ways from standing
-    const air: FlightGround['air'] = (x, y) => open(x, y) || ground.beside(x, y) !== undefined;
     let landings = 0;
     const scan = (feet: typeof discs, rows: readonly [number, number], columns: readonly [number, number]): void => {
+      const landingsAtPlace = landingsAt(feet, false);
       for (let ty = rows[0]; ty < rows[1]; ty++) for (let tx = columns[0]; tx < columns[1]; tx++) {
         if (!(ground.beside(tx, ty) ?? [[tx, ty] as const]).some(([ax, ay]) => close([ax, ay], 3)) || !(open(tx, ty) || ground.beside(tx, ty))) continue;
         for (let x = tx * ART_PX + 4; x < (tx + 1) * ART_PX; x += 8) for (let y = ty * ART_PX + 4; y < (ty + 1) * ART_PX; y += 8) {
           if (!boxFree(x, y, walk, feet)) continue;
           for (const told of standsTold(x, y)) {
             if (over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
-            const g: FlightGround = { tile: told, rule: flights, air, walk, land: open, shut: () => false, discs: feet };
             const judge = (to: readonly [number, number] | undefined): void => {
               if (!to) return;
               landings++;
@@ -285,10 +297,7 @@ describe('the town wall at its west corner', () => {
               if (past) crossed.push(`from ${x},${y} (told on ${told}) to ${to.map((n) => n.toFixed())}`);
             };
             for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const) {
-              const far = Math.hypot(dx, dy);
-              for (const ms of [LIGHT_STEP_MS, LIGHT_STEP_MS / 1.8]) judge(planFlight(g, [x, y], [dx / far, dy / far], ART_PX / ms, b.params.jump.air_ms)?.to);
-              const hop: Tile = [told[0] + dx, told[1] + dy];
-              if (far === 1 && open(hop[0], hop[1]) && jumps(told, hop).ok) judge(hopLanding(g, [x, y], [dx, dy], hop));
+              for (const to of landingsAtPlace(x, y, told, dx, dy)) judge(to);
             }
           }
         }

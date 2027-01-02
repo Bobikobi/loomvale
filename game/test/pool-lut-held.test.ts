@@ -5,10 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PaintedPool } from '../src/painted-pool';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 type Held = { g0: number; g1: number; g2: number; lut: Uint8Array }[];
 type Pool = { counters: Record<string, number>; verifyKeep: boolean; lutsFor(held: Held, gains: readonly (readonly number[])[]): Uint8Array[] };

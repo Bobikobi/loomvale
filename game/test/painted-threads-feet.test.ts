@@ -2,10 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PaintedThreads } from '../src/painted-threads';
 import { CHUNK, FILL, SHORT_H, grassBefore, shapes, threadEdge, type Thread } from '../src/painted-threads-core';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 /** the land's corner and the art px of a world px, as the valley has them */
 const ART = 4;

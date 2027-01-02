@@ -6,10 +6,7 @@ import { PaintedBlades } from '../src/painted-blades';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { SeatBake, type SeatRequest } from '../src/painted-seat-bake';
 
-vi.mock('phaser', () => {
-  const stub: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : stub), apply: () => stub });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? stub)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

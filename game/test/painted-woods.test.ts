@@ -5,10 +5,7 @@ import { PaintedWoods, readWoods, shadeBox, shadeBoxAt, woodsFeet, type WoodsDat
 import { windowSort } from '../src/see-waist';
 
 // painted-woods.ts takes Phaser's classes and constants at load; none of them runs here
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const dir = join(__dirname, '..', 'painted');
 const data = JSON.parse(readFileSync(join(dir, 'valley-v1.woods.json'), 'utf8')) as WoodsData;

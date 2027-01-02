@@ -13,14 +13,13 @@
 import { type Bundle, hazardsOf, makeWalkable, newState, npcTile, stepRuleFor, windowOpen } from '@game/kernel';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { loadCoreBundle } from '../../tools/test/helpers/world';
 import named from '../src/body-ground.json';
 import { type Names, bodyGroundOf, denShut } from '../src/body-ground';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { besideOf } from '../src/townsfolk';
 import { BODY_BOX, type Disc, FOOT_RADIUS, type Open, SOLE_DRAWN, Walker, boxFree } from '../src/walking';
-import { SEEN, STEP, TOP, blocks, fixture, flood, inkNear, scene, seenFrom, valleyGround, valleyInk } from './helpers/valley-ground';
+import { SEEN, STEP, TOP, blocks, fixture, flood, inkNear, scene, seenFrom, spawnFlood, valleyCore, valleyGround, valleyInk } from './helpers/valley-ground';
 
 const { lines } = blocks;
 const ink = valleyInk();
@@ -78,7 +77,7 @@ test('every foot of a drawn foot line lies within 8 px of something drawn', () =
 });
 
 test('the line of a person, drawn by the kit and not by the painting, lies at the feet of a character of the map', () => {
-  const b = loadCoreBundle();
+  const b = valleyCore();
   // a character's line is 14 px over the lower edge of its tile, under the middle of the figure as it is drawn; the picture starts one tile in and TOP rows down
   const feet = Object.keys(b.npcs).map((id) => [npcTile(b, id)!, besideOf(b, id)] as const).map(([[x, y], dx]) => `${(x - 0.5) * 64 + dx},${(y + 1 - TOP) * 64 - 14}`);
   const people = lines.filter((l) => l.kind === 'person');
@@ -111,7 +110,7 @@ function walked(file: BlocksFile = blocks, names: Names = named, only?: { from: 
   // a kit thing that stands on its tile is seen there, but a wolf of the night is not drawn by day
   const things = new Set(b.map.props.filter((p) => p.solid && !p.hazard?.window?.every((w) => w === 'night')).flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`)));
   const seen = seenFrom(near, valley.by);
-  const walk = flood(valley, only?.from ?? [b.map.spawn.x * 64 + 32, b.map.spawn.y * 64 + 32], only?.box)!;
+  const walk = only ? flood(valley, only.from, only.box)! : spawnFlood(valley);
   expect(walk, 'the waking place stands free').toBeDefined();
   const bare = new Set<string>();
   const steps = new Set<string>();
@@ -359,7 +358,7 @@ test('her middle stops 14 px before the painting\'s end, left and right, and no 
 });
 
 describe('the den of a wolf that is out at night alone', () => {
-  const b: Bundle = loadCoreBundle();
+  const b: Bundle = valleyCore();
   const dens = bodyGroundOf(b, makeWalkable(b, true));
   const wolves = hazardsOf(b).filter((h) => dens.den(h.rect.x, h.rect.y) === h);
   /** the first hour from the start of the world at which the beast is out, or not */
@@ -493,7 +492,7 @@ test.each(BEHIND)('no walk comes behind %s', (_, [x, y]) => {
 });
 
 test('the ground her body alone walks on leads to no open tile the map\'s own ways do not lead to: the arch shut, nobody comes past it by the tiles beside it', () => {
-  const b = loadCoreBundle();
+  const b = valleyCore();
   const { player } = newState(b, 6);
   const walkable = makeWalkable(b, true);
   const goes = stepRuleFor(b);

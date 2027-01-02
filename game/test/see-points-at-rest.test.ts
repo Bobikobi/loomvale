@@ -7,10 +7,7 @@ import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 
 // painted.ts extends Phaser classes at load; none of them runs here
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const SIZE = 30;
 /** Where the body, 6 px wide, starts in each frame of a sheet. */
