@@ -1,7 +1,7 @@
 /**
  * Leaf clumps (track #1310): a leafy bush is cut into a few clumps from its own painted pixels, and each clump sways on the one gust front (wind.ts) with a lag of its own.
  * Pure (no Phaser). The bush stays ONE sprite for everything that reads it (shadow, shine, tint, depth, the see-through masks); what is drawn is a mesh (painted-clump-mesh.ts) whose
- * clumps are strips of rows, each row shifted by the clump's lean by `shiftWeight`, less toward the foot, so no lean gives the drawn bush pixel for pixel.
+ * clumps bend in a few bands, each row shifted by the clump's lean by `shiftWeight`, less toward the foot, so no lean gives the drawn bush pixel for pixel.
  *
  * The cut: the bush's connected pieces first (a piece under 15% of the opaque pixels joins the nearest), then the largest piece is split by a ragged top-to-bottom seam through
  * its darkest and emptiest columns until the count is reached. Each clump also carries `CLUMP_BLEED` px of its neighbours' opaque pixels past the seam, so two clumps
@@ -287,10 +287,10 @@ export function shiftWeight(r: number, top: number, foot: number, hold: number =
   return (x * (1 + x)) / 2;
 }
 
-/** A row's share of the ripple: a wave and a half up the rows, held where the lean is. */
+/** A row's share of the ripple: one wave up the rows, held where the lean is. */
 export function rippleWeight(r: number, top: number, foot: number, hold: number = BUSH_HOLD): number {
   const up = Math.max(0, Math.min(1, (foot - r) / Math.max(1, foot - top)));
-  return Math.sin(up * 3 * Math.PI) * shiftWeight(r, top, foot, hold);
+  return Math.sin(up * 2 * Math.PI) * shiftWeight(r, top, foot, hold);
 }
 
 /** a clump's id for the sway's own hash: unique per bush and clump */

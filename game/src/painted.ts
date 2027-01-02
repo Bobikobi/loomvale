@@ -4338,7 +4338,7 @@ export class PaintedMount {
       // the mesh takes the sprite's place in the display list, so a depth tie against a piece beside it breaks as it did
       w.children.moveTo(mesh, w.children.getIndex(l.spr));
       // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
-      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h, this.seeMasks.has(l.spr));
+      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, this.seeMasks.has(l.spr));
       m.setDepth(l.spr.depth);
       m.setAlpha(l.spr.alpha);
       m.setTint(l.spr.tintTopLeft);
