@@ -510,8 +510,19 @@ export class CastLayer {
       const p = this.planes[name];
       // a plane with no shadow now and none at its last paint is empty, on its canvas and on the card (the paint that took its last shadow off cleared and sent it, and the clouds' lift
       // only cuts): a new sun, canvas or blur and a drifted cloud change nothing on it, so it is not painted, lifted or sent again. Nothing draws it either: it has no cells.
-      if (!draws[name].length && !p.keys.length) p.painted = head;
-      else if (moved[name] || p.keys.length !== draws[name].length) {
+      // `version` still counts where a paint or a lift would have counted it: the copies of the shadows also hold the walls' shade, and their readers take it by this number.
+      if (!draws[name].length && !p.keys.length) {
+        const lift = this.multiply?.lift;
+        if (moved[name]) {
+          p.painted = head;
+          if (lift) p.liftKey = lift.key();
+          this.version++;
+        } else if (lift && lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) {
+          p.liftKey = lift.key();
+          p.liftAt = performance.now();
+          this.version++;
+        }
+      } else if (moved[name] || p.keys.length !== draws[name].length) {
         this.paint(p, draws[name], ww * this.density, wh * this.density, ox, oy);
         p.painted = head;
         p.keys.length = 0;

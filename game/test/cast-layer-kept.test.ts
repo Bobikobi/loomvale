@@ -227,9 +227,23 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
       for (const c of standing) (c.image as unknown as { visible: boolean }).visible = false;
       l.update(700);
       expect(l.paints.map((p) => [p.name, p.draws.length])).toEqual([['standing', 0]]);
+      const told = (): number => (l as unknown as { version: number }).version;
+      let v = told();
       cloud++;
       l.update(760);
+      // the readers of the shadows' copies are still told, once a plane, as a paint would have told them: the copies hold the walls' shade too
+      expect(told()).toBe(v + 2);
       l.update(820);
+      expect(told()).toBe(v + 4);
+      expect(l.paints).toHaveLength(1);
+      expect(lifted).toEqual(['standing']);
+      // a drift under the same sun tells them too, and a frame with nothing new does not
+      v = told();
+      cloud++;
+      l.update(820);
+      expect(told()).toBe(v + 2);
+      l.update(820);
+      expect(told()).toBe(v + 2);
       expect(l.paints).toHaveLength(1);
       expect(lifted).toEqual(['standing']);
       // a shadow comes back: painted again
