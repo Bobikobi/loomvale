@@ -5105,6 +5105,8 @@ export class PaintedMount {
 
   untrackNodeDraw(node: Phaser.GameObjects.Sprite): void {
     this.offview?.remove(node);
+    // a tree that is gone shades no crown
+    if (this.crownFeet.delete(node)) this.crownFoot = undefined;
   }
 
   /**
