@@ -172,6 +172,8 @@ export interface PoolCaster {
   covers?: readonly (CasterCover & { key: string })[];
   /** a piece that never moves (a plate piece): lit at its lights' steady level, so a flame's flicker does not light it again (steadyLights) */
   steady?: boolean;
+  /** A joint already baked into the ground. */
+  seated?: boolean;
   /** how it rests as the cast layer knows it (cast.ts Rest): only a standing or a round piece casts its own shadow in the pool, by its height; a lying or embedded one's sprite height is its footprint */
   rest?: string;
   /** a lamp's post: its own lamp lights it bounded, from the flame and by how pale each pixel is drawn (pool-casters.ts readyLights, light.ts OWN_LIGHT) */
@@ -913,7 +915,7 @@ export class PaintedPool {
       const ct = this.rasterFor(slots[i]!, cs, keys[i]!, landOx, landOy);
       if (ct) {
         if (!this.noPieceShade && castsShade(cs)) shades.push(...this.pieceShades(ct, cs, pl, world.shadowBlur ?? 0));
-        if (!this.noContact) this.contactFor(slots[i]!, ct, all);
+        if (!this.noContact && !cs.seated) this.contactFor(slots[i]!, ct, all);
       }
       if (spent()) return false;
     }
@@ -1002,7 +1004,8 @@ export class PaintedPool {
     // the ground's row under her gait: her idle may arrive in the middle of a walk and move it under the same frame
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
-    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey}${lasting.some((l) => l.lean) ? `;o${lasting.map((l) => l.lean ?? 0).join(',')}` : ''};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
+    const seats = casters.map((c) => c.seated ? '1' : '0').join('');
+    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};s${seats};${lightsKey}${lasting.some((l) => l.lean) ? `;o${lasting.map((l) => l.lean ?? 0).join(',')}` : ''};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
     // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
     this.orderBoxes(lights);
     // the land changed after a steady light's box was filled: one box a frame is compared, and filled again where it did, though nothing else asks for a drawing. A light that comes back into
@@ -1347,7 +1350,7 @@ export class PaintedPool {
       for (const { c, cs, ct } of laid) {
         // the ground under the feet keeps less of the lift, laid before any body so a body in front keeps its own light
         const tc = performance.now();
-        const cn = this.noContact ? undefined : this.contactFor(slots[c]!, ct, all, c === her ? herDrop : 0);
+        const cn = this.noContact || cs.seated ? undefined : this.contactFor(slots[c]!, ct, all, c === her ? herDrop : 0);
         this.counters.contactMs += performance.now() - tc;
         if (this.why) {
           const bc = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);

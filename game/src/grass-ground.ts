@@ -8,6 +8,7 @@ export interface GrassGroundInput {
   normal: boolean;
   readMask: boolean;
   bands: boolean;
+  seatUnit?: string;
 }
 
 export type GrassGroundPair = [ImageBitmap, ImageBitmap] & {
@@ -21,7 +22,8 @@ export type GrassGroundReply = { picture: GrassGroundPair | null };
 export const GRASS_BAND_ROWS = 256;
 export const grassBandHeight = (h: number): number => Math.ceil(h / Math.ceil(h / GRASS_BAND_ROWS));
 
-export async function prepareGrassGround(input: GrassGroundInput, offscreen: boolean, stage: GrassStage = async (work) => work()): Promise<GrassGroundPair> {
+export async function prepareGrassGround(input: GrassGroundInput, offscreen: boolean, stage: GrassStage = async (work) => work(),
+  seat?: (source: ImageBitmapSource) => Promise<ImageBitmapSource>): Promise<GrassGroundPair> {
   const { base, patch, mask, w, h, normal, readMask, bands } = input;
   const context = (bitmap: ImageBitmap) => {
     const { width, height } = bitmap;
@@ -53,6 +55,7 @@ export async function prepareGrassGround(input: GrassGroundInput, offscreen: boo
       } finally { bare.close(); }
     } finally { cover.close(); }
   }
+  if (seat) source = await seat(source);
   const made: ImageBitmap[] = [];
   try {
     const flipped = await stage(() => createImageBitmap(source, 0, 0, w, h, { imageOrientation: 'flipY' }));

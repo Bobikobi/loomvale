@@ -97,6 +97,7 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { HeldLightWeather, TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
+import { unseatedKey } from '../painted-seat';
 import { firstRow } from '../map-shift';
 import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
@@ -1193,6 +1194,7 @@ export class WorldScene extends Phaser.Scene {
       // the grass's sheet, some 50 ms in one piece: a few ms a task, and its parts are not steps of the bar
       this.priming = true;
       yield* app.painted.grassSheet(this);
+      yield* app.painted.prepareSeatWoods();
       this.priming = false;
     }
     app.painted?.build(this);
@@ -1926,6 +1928,7 @@ export class WorldScene extends Phaser.Scene {
         const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y - firstRow(this.b.map)), RICH.motion);
         if (bowl) this.bowls.push(bowl);
         if (!pivot && !bowl) still.push(img);
+        if (!pivot && !look) app.painted?.seatSprite(img);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
@@ -1980,6 +1983,7 @@ export class WorldScene extends Phaser.Scene {
     const at = look ? propDepth(baseName(p.sprite), p.solid, foot, DEPTH.flat) : depth;
     const spr = kitSprite(this, cx + (look?.dx ?? 0), foot, p.sprite, 0).setOrigin(0.5, 1).setDepth(at);
     this.fires.set(id, this.fireAtTile(spr, p.sprite, at, id));
+    app.painted?.seatSprite(spr);
   }
 
   /** The kit's burning look, the drawn low flame, the glow and the burn stage over a sprite already on its tile. A fire's light covers its safe ring. */
@@ -2399,7 +2403,7 @@ export class WorldScene extends Phaser.Scene {
       const lastWood = stage === 'low' || stage === 'embers';
       const drawn = !f.own && !pvOn && (lastWood || (night && full));
       const look = full ? f.lit : f.unlit;
-      if (f.spr.texture.key !== look) {
+      if (unseatedKey(f.spr.texture.key) !== look) {
         retex(f.spr, look, 0);
         if (f.cycle) f.cycle.frame = 0;
       }
@@ -2426,6 +2430,8 @@ export class WorldScene extends Phaser.Scene {
       if (f.fixedLogs && !gone) this.showKindledLogs(f, stage, night);
       if (gone) f.logs?.setVisible(false);
       if (gone || (kindledHere && (loop || !full))) f.spr.setVisible(false);
+      app.painted?.seatSprite(f.spr, f.spr.visible && !gone);
+      if (f.logs) app.painted?.seatSprite(f.logs, f.logs.visible && !gone);
       f.flame.setDepth(night && !paintedFallback ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
       // the last wood cools the tongue; a change from one tint to another (low to embers) is a tint too
@@ -2635,7 +2641,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The loose stones, made the first time something asks for them; they always cast through the scene's shadow layer (none on Low). */
   private stoneLayer(): StoneLayer {
-    return (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig, this.cast));
+    return (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig, this.cast, (img) => app.painted?.seatSprite(img)));
   }
 
   /**
@@ -2647,6 +2653,7 @@ export class WorldScene extends Phaser.Scene {
   private buildCasters(): void {
     // a density-4 prop casts at the size it is drawn: the layer reads each texture's density
     this.cast = new CastLayer(this, sunTableOf(this.b.params.light?.sun), app.painted ? 4 : 1, (key) => app.painted?.castDensity(key) ?? drawnDensity(key));
+    if (app.painted) this.cast.seated = (image) => app.painted?.spriteHasSeat(image) === true;
     this.cast.smallContact = new URLSearchParams(window.location.search).get('birdcontact') === '1';
     // nothing that changes every frame is painted into a layer (cast-layer.ts): a thing that walks casts
     // through its own image, a thing on a beat (a sway, a flame, a blink) from its first frame
@@ -4148,8 +4155,10 @@ export class WorldScene extends Phaser.Scene {
       const r = this.b.restores[id]!;
       const done = p.restored.includes(id);
       for (const img of art) {
-        retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
+        const ref = this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? '');
+        if (unseatedKey(img.texture.key) !== ref) retex(img, ref);
         img.setVisible(restoreArtShown(img.getData('covered') === true));
+        if (img.depth !== DEPTH.restore) app.painted?.seatSprite(img, img.visible);
       }
     }
     app.painted?.placesRestored(clearedKeys(this.b.restores, p));
@@ -4165,6 +4174,7 @@ export class WorldScene extends Phaser.Scene {
         img.setAlpha(built ? 1 : hidden ? 0 : 0.3);
         if (!built && !hidden) this.tweens.add({ targets: [img], alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
       }
+      if (!this.ringFires.has(id)) app.painted?.seatSprite(img, built);
       const cycle = this.campCycles.get(id);
       if (cycle) {
         cycle.active = built;
@@ -4191,7 +4201,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.refreshNodes();
     this.refreshFires(s);
-    (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
+    (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE, (img) => app.painted?.seatSprite(img))).refresh(s.state);
     if (p.pile || this.fireLogs) this.laidFireLogs().refresh(p.pile, p.pile && this.fireRingFoot(p.pile.at));
     this.stoneLayer().refresh(s.state, s.tick);
     const owns = this.torchOwned;
@@ -4295,7 +4305,7 @@ export class WorldScene extends Phaser.Scene {
           app.painted?.fell(...own.tile, !ready);
           img.setVisible(!ready);
         }
-        if (ready) continue;
+        if (ready) { app.painted?.seatSprite(img, false); continue; }
       }
       const r = this.b.resources[this.b.instances[id]!.source]!;
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
@@ -4321,7 +4331,7 @@ export class WorldScene extends Phaser.Scene {
         // open and still, it is the drawing itself
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
-      const changed = img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame));
+      const changed = unseatedKey(img.texture.key) !== ref || (frame !== undefined && String(img.frame.name) !== String(frame));
       if (changed) retex(img, ref, frame);
       if (stage && (changed || img.originX !== stage.x || img.originY !== stage.y || img.flipX !== stage.flip)) {
         img.setOrigin(stage.x, stage.y).setFlipX(stage.flip);
@@ -4333,6 +4343,7 @@ export class WorldScene extends Phaser.Scene {
       if (changed) app.painted?.trackNodeDraw(img);
       const rise = rowRise(id, this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
+      app.painted?.seatSprite(img, img.visible && img.alpha > 0.02);
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
@@ -4344,6 +4355,7 @@ export class WorldScene extends Phaser.Scene {
       // a start's own spot shows to that start alone, until it is dug
       const want = d > reach || !spotOpen(this.b, s.state, id) ? 0 : this.ready(s, id) ? 1 : 0.3;
       img.setAlpha(img.alpha + (want - img.alpha) * 0.5);
+      if (img.getData('lain')) app.painted?.seatSprite(img, want > 0);
     }
   }
 
@@ -7196,7 +7208,8 @@ export class WorldScene extends Phaser.Scene {
       const below = p === this.player ? this.rowsBelow(p as Phaser.GameObjects.Sprite) : undefined;
       const sole = figures.has(p) && !ground ? (below ?? Math.round(feetBelow(p) * POOL_ART)) : undefined;
       const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}${cut < fr.cutHeight ? `#${cut}` : ''}`, her: p === this.player, ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: (trees.has(p) && !woods!.lies(p)) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: (b.height * cut) / fr.cutHeight, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: cut, flipX: p.flipX, footY: ground?.[1] ?? p.y - (wolf?.sunk ?? 0), sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      const seated = !figures.has(p) && app.painted?.spriteHasSeat(p);
+      return { seated, key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}${cut < fr.cutHeight ? `#${cut}` : ''}`, her: p === this.player, ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: (trees.has(p) && !woods!.lies(p)) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: (b.height * cut) / fr.cutHeight, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: cut, flipX: p.flipX, footY: ground?.[1] ?? p.y - (wolf?.sunk ?? 0), sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     this.plateCasters(lights, kit);
@@ -7230,7 +7243,7 @@ export class WorldScene extends Phaser.Scene {
       // light.ts OWN_LIGHT), as the kit's lanterns. No other piece is a post: a house's window light stands at its foot too. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
       // a house that draws lit windows takes their light as its own, bounded, from the glass (`piece`, queue 413); `hold=nowinpost` is a measure's lever, the before of its pairs
       const owns = painted.pieceHasWindows(p.i) && !painted.hold.has('nowinpost');
-      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, built: painted.pieceIsBuilt(p.i), heap: painted.pieceIsHeap(p.i), roots: painted.pieceIsRooted(p.i), post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
+      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, seated: painted.pieceHasSeat(p.i), by: p.spr, built: painted.pieceIsBuilt(p.i), heap: painted.pieceIsHeap(p.i), roots: painted.pieceIsRooted(p.i), post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
     }
   }
 
@@ -9223,7 +9236,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private laidFireLogs(): FireLogs {
-    return this.fireLogs ??= new FireLogs((n, x, y, depth, onRing) => this.effects.laidLogs(n, x, y, depth, campfireFit(onRing ? (app.painted?.ringFire() ? 1 : undefined) : OWN_FIRE_FIT)), DEPTH.dig);
+    return this.fireLogs ??= new FireLogs((n, x, y, depth, onRing) => this.effects.laidLogs(n, x, y, depth, campfireFit(onRing ? (app.painted?.ringFire() ? 1 : undefined) : OWN_FIRE_FIT)), DEPTH.dig, (img) => app.painted?.seatSprite(img));
   }
 
   private fireRingFoot(tile: readonly [number, number]): readonly [number, number] | undefined {

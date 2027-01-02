@@ -9,6 +9,7 @@ import * as Phaser from 'phaser';
 import { kitImage, layOnGround } from './kitart';
 import { layLain } from './lain';
 import { FIND_LIES } from './mist';
+import { app } from './app';
 
 /** The colours of the chosen stills: a warm gold glow, near-white glints. */
 const GOLD = 0xffe28c;
@@ -75,7 +76,7 @@ export class SensesFind {
 
   private update(_time: number, delta: number): void {
     const shown = this.find.alpha;
-    this.glow.setAlpha(shown);
+    this.glow.setAlpha(this.find.getData('lain') && app.painted?.spriteHasSeat(this.find) ? 0 : shown);
     if (shown < SHOWS) {
       for (const glint of this.glints) glint.setAlpha(0);
       return;
