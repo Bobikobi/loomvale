@@ -1,5 +1,4 @@
-import { FLAME_NOISE_SIDE } from './flame-card-field';
-import { FLAME_COLOURS, FLAME_CONTRAST, FLAME_WOOD_REACH, LIVE_FLAME } from './flame-outline';
+import { FLAME_COLOURS, FLAME_CONTRAST, FLAME_NOISE_SIDE, FLAME_WOOD_REACH, LIVE_FLAME } from './flame-outline';
 
 const { width, height, woodRow: foot, centre, split } = LIVE_FLAME;
 export const FLAME_DATA_WIDTH = 1024;

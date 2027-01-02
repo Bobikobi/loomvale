@@ -4764,7 +4764,7 @@ export class WorldScene extends Phaser.Scene {
 
   private drawOpenFire(f: LoopFlame, wild: NonNullable<LoopFlame['wild']>, time: number, outlineTime: number): void {
     const pv = f.pv!;
-    const picture = (wild.picture ??= this.effects.liveFlame(wild.seed, outlineTime));
+    const picture = (wild.picture ??= this.effects.liveFlame(wild.seed));
     if (picture?.outline.step(outlineTime, wild.air, picture.wood, f.life!.frame, picture.upload)) {
       if (!this.liveOf(f)) {
         this.dressFlame(f, picture.key, picture);

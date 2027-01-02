@@ -59,6 +59,18 @@ export function fireNoise(seed: number, x: number, y = 0): number {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 
+/** The card keeps the field's noise in a table this many lattice steps high, so the coordinate that time moves comes round after as many. */
+export const FLAME_NOISE_SIDE = 128;
+const around = (u: number): number => u - FLAME_NOISE_SIDE * Math.floor(u / FLAME_NOISE_SIDE);
+
+/** `grain` with `y` the coordinate that time moves: it comes round, and the seam is as smooth as any other step. */
+function rollingGrain(seed: number, x: number, y: number): number {
+  const i = Math.floor(x), v0 = around(y), j = Math.floor(v0), k = (j + 1) % FLAME_NOISE_SIDE;
+  const u = smooth(x - i), v = smooth(v0 - j);
+  return mix(mix(fireNoise(seed, i, j), fireNoise(seed, i + 1, j), u),
+    mix(fireNoise(seed, i, k), fireNoise(seed, i + 1, k), u), v);
+}
+
 function grain(seed: number, x: number, y: number): number {
   const i = Math.floor(x), j = Math.floor(y);
   const u = smooth(x - i), v = smooth(y - j);
@@ -277,7 +289,7 @@ export class FlameOutline {
     field.coreTaper = coreTaper;
     let first = width, last = -1;
     for (let x = 0; x < width; x++) {
-      const gate = low > 0 ? low * 2.2 * smooth(clamp(2.4 * grain(seed + 7, (x - centre) / 2.7, t * 0.6) - 0.6)) : 0;
+      const gate = low > 0 ? low * 2.2 * smooth(clamp(2.4 * rollingGrain(seed + 7, (x - centre) / 2.7, t * 0.6) - 0.6)) : 0;
       // past the ends of the wood it hangs in the air: its underside slopes up from there
       const aside = Math.max(0, LEFT + wood.from - x, x - LEFT - wood.to);
       let lit = false;
@@ -286,7 +298,7 @@ export class FlameOutline {
         const r = Math.abs(off) / half[up]!;
         if (r > 2) continue;
         // each tongue has a reach of its own, and the air between two is a column that reaches less
-        const reach = 0.62 + 0.42 * clamp(0.5 + 1.3 * (grain(seed + 2, off / tongue + 40, t * 0.55) - 0.5));
+        const reach = 0.62 + 0.42 * clamp(0.5 + 1.3 * (rollingGrain(seed + 2, off / tongue + 40, t * 0.55) - 0.5));
         const v = up / tall / reach;
         const d = 1 - r * Math.sqrt(r);
         const rough = Math.min(1.9, 0.2 + 1.55 * v + 0.6 * v * r) * eaten;
@@ -301,9 +313,9 @@ export class FlameOutline {
         }
         // where even the noise's least bite leaves nothing
         if (body + rough * 0.171 <= 0 && core <= 0) continue;
-        const warp = 0.5 * grain(seed + 6, up / 9 - t * 1.5, off / 6);
-        const broad = grain(seed, off / thick + 11 + warp, (up - climb) / 15);
-        const fine = grain(seed + 1, off / 1.9 + 3, (up - climb) / 6.5);
+        const warp = 0.5 * rollingGrain(seed + 6, off / 6, up / 9 - t * 1.5);
+        const broad = rollingGrain(seed, off / thick + 11 + warp, (up - climb) / 15);
+        const fine = rollingGrain(seed + 1, off / 1.9 + 3, (up - climb) / 6.5);
         const heat = Math.max(core, body - rough * (0.82 * clamp(0.5 + FLAME_CONTRAST * (broad - 0.5)) + 0.18 * fine - 0.12) * 1.42);
         if (heat <= 0) continue;
         lit = true;
