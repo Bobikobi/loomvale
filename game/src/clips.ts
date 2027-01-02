@@ -28,8 +28,8 @@ export const DEFERRED_CLIPS: ReadonlyMap<ClipVerb, string> = new Map([
 const warnedDeferredClips = new Set<ClipVerb>();
 
 /** The kernel's sprite entry with the clip the assembler lets ride on it (tools/src/assemble.ts); the kernel's own type does not name it. */
-/** `whole`: the sheet carries its own head travel (no code bob) and one swing of a work clip fills the kernel's swing (small-figure.ts). */
-export type ClipSprite = SpriteInfo & { clip?: Omit<ClipInfo, 'view'> & { view: FigureClipView }; whole?: true };
+/** `whole`: the sheet carries its own head travel (no code bob) and one swing of a work clip fills the kernel's swing (small-figure.ts). `stance`: see `Stance`. */
+export type ClipSprite = SpriteInfo & { clip?: Omit<ClipInfo, 'view'> & { view: FigureClipView }; whole?: true; stance?: Stance };
 export type ClipSprites = Readonly<Record<string, ClipSprite>>;
 
 /**
@@ -80,6 +80,9 @@ export interface Found {
   /** The lean and layer that go with each `hand` point in a work clip. */
   handTool?: ReadonlyArray<readonly [number, 'front' | 'behind']>;
 }
+
+/** The drawings of a walk sheet in which a foot stands on the ground: the first of each step, and how many follow on with it. */
+export interface Stance { lands: readonly number[]; poses: number }
 
 const lookup = (verb: string, race: string, view: string, lookSprite = ''): string => `${verb}|${race}|${view}|${lookSprite}`;
 
@@ -338,6 +341,36 @@ export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame
   if (seen && seen.key === found.key && seen.frame !== found.frame && now - seen.at < minMs) return { frame: seen.frame, seen };
   if (seen && seen.key === found.key && seen.frame === found.frame) return { frame: found.frame, seen };
   return { frame: found.frame, seen: { key: found.key, frame: found.frame, at: now } };
+}
+
+/** The walk drawing last shown, counted on from cycle to cycle (`pose`), the way walked then (art px), and the drawing and place its foot landed at. */
+export interface StepSeen { key: string; pose: number; walked: number; land?: { pose: number; walked: number; end: number } }
+
+/** Where in the way between two drawings the next one of a standing foot comes up: a little before the middle, so at 60 frames a second the fourth is followed by the lift and not held. */
+const STANCE_EARLY = 0.6;
+
+/**
+ * The drawing of a walk whose sheet names its standing ones (`Stance`). By the distance alone a screen that shows nearly one drawing a frame holds every seventh for a second frame, and
+ * where that falls on a standing foot the body carries it along. Here the drawings of a standing foot are counted from where it landed and the drawing that is held is one with the foot in the air. On a screen
+ * with two frames or more a drawing the distance alone already holds the foot best, and it stays. Never a drawing back.
+ */
+export function stepPose(seen: StepSeen | undefined, key: string, stance: Stance, travel: number, frames: number, walked: number): { frame: number; seen: StepSeen } {
+  const floor = Math.floor(Math.max(0, walked) / travel);
+  const by = seen && seen.key === key ? walked - seen.walked : -1;
+  // another sheet, a new walk, or so long a frame that a whole step went by
+  if (!seen || by < 0 || by > (travel * frames) / 2) return landed(key, stance, frames, floor, walked);
+  let pose = Math.max(floor, seen.pose);
+  const { land } = seen;
+  if (land && seen.pose < land.end && by > travel / 2) pose = Math.max(seen.pose, Math.min(land.end, land.pose + Math.floor((walked - land.walked) / travel + STANCE_EARLY)));
+  if (pose === seen.pose) return { frame: pose % frames, seen: { ...seen, walked } };
+  if (land && pose < land.end) return { frame: pose % frames, seen: { key, pose, walked, land } };
+  return landed(key, stance, frames, pose, walked);
+}
+
+function landed(key: string, { lands, poses }: Stance, frames: number, pose: number, walked: number): { frame: number; seen: StepSeen } {
+  const frame = pose % frames;
+  const at = lands.find((first) => frame >= first && frame < first + poses);
+  return { frame, seen: { key, pose, walked, ...(at === undefined ? {} : { land: { pose, walked, end: pose - frame + at + poses } }) } };
 }
 
 /**

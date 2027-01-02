@@ -219,7 +219,7 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS, fishScare } from '../fishing';
 import { hintDistance, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, VERB_OF_AUTO, WalkWatch, clipFor, clipFrame, clipsInTurn, creatureOf, creaturePoint, creatureSheets, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handHiddenAt, handWorld, loopFrame, raceClips, verbOfOutcome, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, VERB_OF_AUTO, WalkWatch, clipFor, clipFrame, clipsInTurn, creatureOf, creaturePoint, creatureSheets, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, stepPose, type StepSeen, handAt, handHiddenAt, handWorld, loopFrame, raceClips, verbOfOutcome, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found } from '../clips';
 import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame, SWING_MS, WIND_UP, swingsFor } from '../work';
 import { FIGHT_NEAR, hammerOf } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
@@ -3700,6 +3700,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** the walk pose last shown, for `holdPose` */
   private poseSeen: PoseSeen | undefined;
+  /** the same for a walk sheet that names its standing drawings (`stepPose`) */
+  private stepSeen: StepSeen | undefined;
 
   /** the rows of the highest opaque pixel of each frame of a sheet (sheet px from the frame's top), read once */
   private readonly headRows = new Map<string, number[]>();
@@ -3957,7 +3959,7 @@ export class WorldScene extends Phaser.Scene {
     this.poseNow = undefined;
     // an older sheet moves a leg a tile
     this.strides(2 * ART_PX, 0);
-    if (this.gaitNow === 'still') this.poseSeen = undefined;
+    if (this.gaitNow === 'still') this.poseSeen = this.stepSeen = undefined;
     if (this.carryFigure(true)) return;
     const k = this.playerFrame(s.facing, 'walk', this.look).key;
     const info = this.b.sprites[k];
@@ -3977,6 +3979,8 @@ export class WorldScene extends Phaser.Scene {
           frame = held.frame;
           this.poseSeen = held.seen;
         } else this.poseSeen = undefined;
+        const { stance } = (this.b.sprites as ClipSprites)[found.key]!;
+        if (stance && found.poseTravel) ({ frame, seen: this.stepSeen } = stepPose(this.stepSeen, found.key, stance, found.poseTravel, found.frames, walked));
         if (found.poseTravel) this.poseNow = { walked, travel: found.poseTravel };
         this.strides(found.cycle, walked - this.body.walked);
         this.showPlayer(found.key, frame, found.flip);

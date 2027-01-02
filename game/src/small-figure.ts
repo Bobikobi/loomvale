@@ -5,19 +5,19 @@
  * Loaded only when asked for.
  */
 import type { Bundle } from '@game/kernel';
-import { type ClipSprite, type ClipVerb, type FigureClipView, WALK_POSE_STRETCH, showOwnSlowWalk } from './clips';
+import { type ClipSprite, type ClipVerb, type FigureClipView, type Stance, WALK_POSE_STRETCH, showOwnSlowWalk } from './clips';
 import { castFactor } from './painted-scale';
 import type { SheetKind } from './walking';
 
 export type Side = 'front' | 'side' | 'back' | 'downleft' | 'upleft';
 type Move = 'walk1' | 'walk2' | 'fell' | 'stand';
-/** `travel_mpx`: the ground a drawing covers, thousandths of an art px. */
-interface Sheet { frames: number; travel_mpx?: number; frame_ms?: number; sides: readonly Side[] }
+/** `travel_mpx`: the ground a drawing covers, thousandths of an art px. `stance`: the drawings with a foot on the ground, the same in the three figures (clips.ts `stepPose`). */
+interface Sheet { frames: number; travel_mpx?: number; frame_ms?: number; stance?: Stance; sides: readonly Side[] }
 
 /** The sheets each of the three figures has. `walk1` is the brisk walk, `walk2` the calm one. `stand` is the standing drawing from the front and down-left; on the other sides it is the calm walk's first drawing, until the standing ones are accepted. */
 export const SHEETS: Readonly<Record<Move, Sheet>> = {
   walk1: { frames: 12, travel_mpx: 20000, sides: ['side', 'back'] },
-  walk2: { frames: 24, travel_mpx: 7179, sides: ['front', 'side', 'back', 'downleft', 'upleft'] },
+  walk2: { frames: 24, travel_mpx: 7179, stance: { lands: [0, 12], poses: 4 }, sides: ['front', 'side', 'back', 'downleft', 'upleft'] },
   fell: { frames: 26, frame_ms: 20, sides: ['side', 'back', 'downleft', 'upleft'] },
   stand: { frames: 1, sides: ['front', 'side', 'back', 'downleft', 'upleft'] },
 };
@@ -76,13 +76,14 @@ export function putSmall(bundle: Bundle, query: string): boolean {
     for (const [verb, moves] of STANDS_IN) {
       const found = sheetFor(moves, side);
       if (!found) continue;
-      const { travel_mpx, frame_ms = 40 } = SHEETS[found[0]];
+      const { travel_mpx, frame_ms = 40, stance } = SHEETS[found[0]];
       put(`${prefix}${verb}_${view}`, ...found, {
         clip: {
           race: RACE, view, verb, anchor: [anchor[0], anchor[1]], fit_permille: FIT_PERMILLE, frame_ms, hold_ms: 0,
           ...(travel_mpx === undefined ? {} : { travel_mpx: travel_mpx / (verb === 'jog' ? WALK_POSE_STRETCH : 1) }),
         } as ClipSprite['clip'],
         whole: true,
+        ...(stance ? { stance } : {}),
       });
     }
     // a move with no sheet shows the walk sheet's standing pose: the figure's own
