@@ -1,12 +1,12 @@
 /**
  * The bodies' card (pool-body-gl.ts) without a card: the run of a drawing asked of a device that only writes down what it is asked. A drawing sends the page once and draws two
- * rectangles a body and two more; the programs and the page are made one a call ahead of it; a sheet's pictures are sent once, one picture a drawing and one sheet at a time, none
- * over the limit, and the sheet unused for longest is deleted when the card holds its fill; the grade's numbers go only when the evening's row is another one; a body that does not fit is refused before
+ * rectangles a body and two more; the programs and the page are made one a call ahead of it; a sheet's pictures are sent once, as many as a drawing has room for and one sheet at a time,
+ * none over the limit, and the sheet unused for longest is deleted when the card holds its fill; the grade's numbers go only when the evening's row is another one; a body that does not fit is refused before
  * anything of it is kept. The shader itself is played against the processor's fill in a browser (game/e2e/gpu-parity.ts).
  */
 import { describe, expect, it } from 'vitest';
 import type { GradeRow, GradeTop } from '../src/grade-shader';
-import { type BodyDevice, BodyGl, FIRST, SHARED, SUM, TEXEL, WARM_STEPS, bodyPrograms, colourBytes, gradeNumbers, sheetBytes, sheetCost } from '../src/pool-body-gl';
+import { type BodyDevice, BodyGl, FIRST, SHARED, SHEET_LIMITS, SUM, TEXEL, WARM_STEPS, bodyPrograms, colourBytes, gradeNumbers, sheetBytes, sheetCost } from '../src/pool-body-gl';
 import { type BodyAsk, H, PAGE_W } from '../src/pool-body-page';
 import { type CasterLight, type CasterView, type SheetMaps, casterLut, rasterCaster, readyLights } from '../src/pool-casters';
 
@@ -63,13 +63,16 @@ const row = (k: number): GradeRow => ({ k, mat: [1, 0, 0, 0, 1, 0, 0, 0, 1], gam
 const top = Object.assign(() => 0.5, { below: () => 0.7 }) as unknown as GradeTop;
 
 /** A card with everything made ahead, as the pool has it by the first lit body. */
-function warmCard(d: BodyDevice<string, string>, limits?: { sheet: number; held: number }): BodyGl<string, string> {
+function warmCard(d: BodyDevice<string, string>, limits?: { sheet: number; held: number; drawing: number }): BodyGl<string, string> {
   const card = new BodyGl(d, shared, limits);
   while (card.warm());
   return card;
 }
 
-/** Brings a sheet whole onto the card, a picture a drawing, as the drawings before a body's first one on the card do. */
+/** A card whose drawings have room for one picture of a sheet: every picture goes alone, as the large ones do. */
+const ONE = { ...SHEET_LIMITS, drawing: 1 };
+
+/** Brings a sheet whole onto the card, over as many drawings as it takes, as the drawings before a body's first one on the card do. */
 function bring(card: BodyGl<string, string>, maps: SheetMaps): void {
   for (let k = 0; k < 4 && !card.holds(maps); k++) card.begin();
 }
@@ -133,7 +136,7 @@ describe("the bodies' card, a drawing's run", () => {
 
   it('sends a sheet once, and again when its marks or colours came later', () => {
     const { d, calls } = paper();
-    const card = warmCard(d);
+    const card = warmCard(d, ONE);
     const fig = sheet(48, 64);
     const sheetSends = () => calls.filter((c) => c.what === 'send' && c.w !== PAGE_W).length;
     const lit: boolean[] = [];
@@ -153,14 +156,52 @@ describe("the bodies' card, a drawing's run", () => {
     expect(sheetSends()).toBe(5);
     // the pictures it was sent in before are deleted, so the card holds the sheet once
     expect(calls.filter((c) => c.what === 'drop').length).toBe(2);
-    expect(card.sent).toMatchObject({ sheets: 2, held: sheetCost(fig), sheetBytes: sheetCost(fig) + sheetCost({ ...fig, colours: undefined }), pictureMost: 48 * 64 * 4, waitMost: 2 });
-    // the longest one picture took, packed and sent, is kept as a measure
-    expect(card.sent.pictureMs).toBeGreaterThanOrEqual(0);
+    expect(card.sent).toMatchObject({ sheets: 2, held: sheetCost(fig), sheetBytes: sheetCost(fig) + sheetCost({ ...fig, colours: undefined }), sendMost: 48 * 64 * 4, waitMost: 2 });
+    // the longest a drawing took over its pictures, packed and sent, is kept as a measure
+    expect(card.sent.sendMs).toBeGreaterThanOrEqual(0);
   });
 
-  it('sends one picture a drawing and one sheet at a time: the body of a second sheet waits its turn', () => {
+  it('sends a small sheet whole in the drawing that first asks with it: its body is the card\'s at once', () => {
     const { d, calls } = paper();
     const card = warmCard(d);
+    const one = ask(sheet(48, 64));
+    const two = ask(sheet(48, 64, { colours: { idx: new Uint8Array(48 * 64), pal: new Uint8Array([10, 20, 30]) } as SheetMaps['colours'] }));
+    card.begin();
+    expect(card.add(one, 'ta', 60, 80)).toBe(true);
+    expect(card.add(two, 'tb', 60, 80)).toBe(true);
+    expect(calls.filter((c) => c.what === 'send').map((c) => [c.w, c.h])).toEqual([[48, 64], [24, 32], [48, 64], [24, 32], [48, 64]]);
+    expect(card.refused.waits).toBe(0);
+    expect(card.sent).toMatchObject({ sheets: 2, waitMost: 0, sendMost: sheetCost(one.maps) + sheetCost(two.maps), held: sheetCost(one.maps) + sheetCost(two.maps) });
+  });
+
+  it('sends pictures together while the drawing has room: one that would pass it waits for the next drawing', () => {
+    const { d, calls } = paper();
+    const marks = 48 * 64 * 4;
+    const normals = 24 * 32 * 4;
+    const card = warmCard(d, { ...SHEET_LIMITS, drawing: marks + normals });
+    const one = ask(sheet(48, 64, { colours: { idx: new Uint8Array(48 * 64), pal: new Uint8Array([10, 20, 30]) } as SheetMaps['colours'] }));
+    const two = ask(sheet(48, 64));
+    const sheetSends = () => calls.filter((c) => c.what === 'send' && c.w !== PAGE_W).length;
+    card.begin();
+    // its marks and its normals fill the drawing's room; its colours would pass it
+    expect(card.add(one, 'ta', 60, 80)).toBe(false);
+    expect(sheetSends()).toBe(2);
+    expect(card.add(two, 'tb', 60, 80)).toBe(false);
+    card.begin();
+    // the colours at the drawing's start; the second sheet's marks would pass the room beside them
+    expect(sheetSends()).toBe(3);
+    expect(card.add(one, 'ta', 60, 80)).toBe(true);
+    expect(card.add(two, 'tb', 60, 80)).toBe(false);
+    expect(sheetSends()).toBe(3);
+    card.begin();
+    expect(card.add(two, 'tb', 60, 80)).toBe(true);
+    expect(sheetSends()).toBe(5);
+    expect(card.sent).toMatchObject({ sheets: 2, sendMost: marks + normals, waitMost: 2 });
+  });
+
+  it('sends a picture with no room beside it alone, and one sheet at a time: the body of a second sheet waits its turn', () => {
+    const { d, calls } = paper();
+    const card = warmCard(d, ONE);
     const one = ask(sheet(48, 64));
     const two = ask(sheet(48, 64));
     const sheetSends = () => calls.filter((c) => c.what === 'send' && c.w !== PAGE_W).map((c) => c.w);
@@ -192,7 +233,7 @@ describe("the bodies' card, a drawing's run", () => {
 
   it('brings a sheet under way to the card whether or not its body asks again', () => {
     const { d, calls } = paper();
-    const card = warmCard(d);
+    const card = warmCard(d, ONE);
     const fig = sheet(48, 64, { colours: { idx: new Uint8Array(48 * 64), pal: new Uint8Array([10, 20, 30]) } as SheetMaps['colours'] });
     card.begin();
     expect(card.holds(fig)).toBe(false);
@@ -210,7 +251,7 @@ describe("the bodies' card, a drawing's run", () => {
   it('starts a sheet again when it changed halfway, and when the context was made again halfway', () => {
     let epoch = 1;
     const { d, calls } = paper();
-    const card = warmCard({ ...d, epoch: () => epoch });
+    const card = warmCard({ ...d, epoch: () => epoch }, ONE);
     const fig = sheet(48, 64, { colours: { idx: new Uint8Array(48 * 64), pal: new Uint8Array([10, 20, 30]) } as SheetMaps['colours'] });
     const drops = () => calls.filter((c) => c.what === 'drop').length;
     const sheetSends = () => calls.filter((c) => c.what === 'send' && c.w !== PAGE_W).length;
@@ -243,7 +284,7 @@ describe("the bodies' card, a drawing's run", () => {
 
   it('never sends a sheet over the limit of one drawing', () => {
     const fig = sheet(48, 64);
-    const card = warmCard(paper().d, { sheet: sheetCost(fig) - 1, held: 1 << 20 });
+    const card = warmCard(paper().d, { ...SHEET_LIMITS, sheet: sheetCost(fig) - 1 });
     for (let k = 0; k < 3; k++) {
       card.begin();
       expect(card.add(ask(fig), 'ta', 60, 80)).toBe(false);
@@ -256,7 +297,7 @@ describe("the bodies' card, a drawing's run", () => {
     const { d, calls } = paper();
     const figs = [sheet(48, 64), sheet(48, 64), sheet(48, 64)];
     const cost = sheetCost(figs[0]!);
-    const card = warmCard(d, { sheet: cost, held: 2 * cost });
+    const card = warmCard(d, { sheet: cost, held: 2 * cost, drawing: 1 });
     const drops = () => calls.filter((c) => c.what === 'drop').length;
     /** a drawing in which these bodies ask, in this order */
     const draw = (...ks: number[]): boolean[] => {
@@ -308,10 +349,8 @@ describe("the bodies' card, a drawing's run", () => {
     expect(card.refused.size).toBe(2);
     const roomy = warmCard(paper().d);
     expect(roomy.add(a, 'ta', a.r.w - 1, a.r.h)).toBe(false);
-    bring(roomy, a.maps);
     expect(roomy.add(a, 'ta', a.r.w, a.r.h)).toBe(true);
-    // the one wait is the drawing its sheet started in
-    expect(roomy.refused).toEqual({ page: 0, size: 1, waits: 1, large: 0, full: 0 });
+    expect(roomy.refused).toEqual({ page: 0, size: 1, waits: 0, large: 0, full: 0 });
     expect(card.waiting).toBe(0);
   });
 

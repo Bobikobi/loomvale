@@ -470,7 +470,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0, cardBody: 0, cardBodyMs: 0, cardBodyBytes: 0, cardBodySheetBytes: 0, cardBodyDraws: 0, cardBodySheets: 0, cardBodyPictureMost: 0, cardBodyPictureMs: 0, cardBodyWaitMost: 0, cardBodyHeld: 0, cardBodyDropped: 0, cardBodyNoPage: 0, cardBodyNoSize: 0, cardBodyWaits: 0, cardBodyLarge: 0, cardBodyFull: 0, bodyTargets: 0, bodyCanvases: 0 };
+  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0, cardBody: 0, cardBodyMs: 0, cardBodyBytes: 0, cardBodySheetBytes: 0, cardBodyDraws: 0, cardBodySheets: 0, cardBodySendMost: 0, cardBodySendMs: 0, cardBodyWaitMost: 0, cardBodyHeld: 0, cardBodyDropped: 0, cardBodyNoPage: 0, cardBodyNoSize: 0, cardBodyWaits: 0, cardBodyLarge: 0, cardBodyFull: 0, bodyTargets: 0, bodyCanvases: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand; wood?: number }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -843,7 +843,7 @@ export class PaintedPool {
   /**
    * Before a drawing, as `freshCard` for the boxes: a context that was lost and came back, a proof rig that compares the processor's fills, or an error in the last drawing sends the bodies
    * to the processor for good. What the card drew is dropped then, and each body it had lit is met as a new one: filled again at the pool's own pace (STEADY_FILLS a drawing for the
-   * pieces), as at a first look. The drawing the error came in is left as it is; an error at a drawing's start (a sheet's next picture) drops the card before that drawing asks anything.
+   * pieces), as at a first look. The drawing the error came in is left as it is; an error at a drawing's start (a sheet's next pictures) drops the card before that drawing asks anything.
    */
   private freshBodyCard(): void {
     const card = this.bodyGl;
@@ -851,7 +851,7 @@ export class PaintedPool {
     if (!this.bodyGlOff && card.renewed()) this.leaveBodyCard('the context was lost');
     if (!this.bodyGlOff && this.verifyKeep) this.leaveBodyCard('a rig checks the fills');
     if (!this.bodyGlOff) {
-      // the drawing's start carries the next picture of a sheet on its way to the card
+      // the drawing's start carries the next pictures of a sheet on its way to the card
       try {
         card.begin();
         return;
@@ -897,7 +897,7 @@ export class PaintedPool {
     // what it sent, holds and left to the processor, as it stands after this drawing (a sheet's picture goes at the ask or at the drawing's start, so also in a drawing with no body to draw)
     const { sent, refused } = card;
     [c.cardBodyBytes, c.cardBodySheetBytes, c.cardBodyDraws, c.cardBodySheets, c.cardBodyHeld, c.cardBodyDropped] = [sent.bytes, sent.sheetBytes, sent.draws, sent.sheets, sent.held, sent.dropped];
-    [c.cardBodyPictureMost, c.cardBodyPictureMs, c.cardBodyWaitMost] = [sent.pictureMost, sent.pictureMs, sent.waitMost];
+    [c.cardBodySendMost, c.cardBodySendMs, c.cardBodyWaitMost] = [sent.sendMost, sent.sendMs, sent.waitMost];
     [c.cardBodyNoPage, c.cardBodyNoSize, c.cardBodyWaits, c.cardBodyLarge, c.cardBodyFull] = [refused.page, refused.size, refused.waits, refused.large, refused.full];
   }
 

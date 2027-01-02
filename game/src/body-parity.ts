@@ -152,7 +152,7 @@ export function runBodyParity(cases: readonly CardCase[], passes: number, lutMax
     const grades = [...new Set(cases.map((c) => c.grade?.row))];
     const out: ParityCase[] = [];
     while (card.warm());
-    // a sheet goes one picture a drawing and one sheet at a time: each case's sheet over drawings of its own first, as a walk meets them
+    // a sheet goes over as many drawings as its pictures need room (SHEET_LIMITS), one sheet at a time: each case's sheet first, as a walk meets them
     for (const c of cases) {
       for (let k = 0; k < 4 && !card.holds(c.ask.maps); k++) card.begin();
       if (!card.holds(c.ask.maps)) throw new Error(`body parity: the sheet of ${c.name} did not go to the card`);
