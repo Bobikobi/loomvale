@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { CLUMP_LEAN, clumpCountOf, clumpLag, clumpLeanNow, cutClumps, isLeafy, shiftWeight, CLUMP_LAG } from '../src/painted-clumps.js';
+import { CLUMP_LEAN, clumpCountOf, clumpLag, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, cutClumps, isLeafy, rippleWeight, shiftWeight, CLUMP_LAG } from '../src/painted-clumps.js';
 import { WindField } from '../src/wind-field';
 
 /** Issue #1310: a leafy bush is cut into clumps that sway apart, with no gap and no change at rest. */
@@ -88,7 +88,7 @@ describe('the sway', () => {
       }
     }
     expect(top).toBeLessThanOrEqual(CLUMP_LEAN);
-    expect(top).toBeGreaterThan(0.5);
+    expect(top).toBeGreaterThan(0.5 * CLUMP_LEAN);
     // a baked lean moved by a whole art pixel (3 screen px) at a change; the mesh by under a third of a screen pixel a frame
     expect(worst).toBeLessThan(0.34);
   });
@@ -96,6 +96,36 @@ describe('the sway', () => {
     expect(shiftWeight(29, 2, 29)).toBe(0);
     expect(shiftWeight(2, 2, 29)).toBeCloseTo(1, 6);
     for (let r = 2; r < 29; r++) expect(shiftWeight(r, 2, 29)).toBeGreaterThanOrEqual(shiftWeight(r + 1, 2, 29));
+  });
+  test('a crown moves below its middle too, and no third of it slides as one block', () => {
+    const ART_PX = 3; // screen px to an art px
+    const read = (h: number, by: (r: number) => number) => {
+      const px = Array.from({ length: h }, (_, r) => Math.round(by(r) * ART_PX));
+      let run = 0;
+      let longest = 0;
+      for (let r = 0; r < h; r++) {
+        run = r > 0 && px[r] === px[r - 1] ? run + 1 : 1;
+        if (px[r]) longest = Math.max(longest, run);
+      }
+      return { moving: px.filter((v) => v !== 0).length / h, block: longest / h };
+    };
+    for (const h of [30, 47, 90]) for (const q of [-CLUMP_RIPPLE, 0, CLUMP_RIPPLE]) {
+      const now = read(h, (r) => CLUMP_LEAN * shiftWeight(r, 0, h - 1) + q * rippleWeight(r, 0, h - 1));
+      expect(now.moving, `${h} px`).toBeGreaterThan(0.7);
+      expect(now.block, `${h} px`).toBeLessThan(0.33);
+    }
+    // the bad case it replaces: one art px at the most, a third of the height held, the power of 1.3
+    const was = read(47, (r) => Math.max(0, ((46 - r) / 46 - 0.32) / 0.68) ** 1.3);
+    expect(was.moving).toBeLessThan(0.55);
+  });
+  test('the ripple is none in a calm and never past its width', () => {
+    clumpLeanNow(5, 1, 900, 400, 1, new WindField());
+    expect(Math.abs(clumpRippleNow(5, 1, 1))).toBe(0);
+    for (let t = 0; t < 30; t += 0.2) {
+      sample(t);
+      clumpLeanNow(5, 1, 900, 400, t, wind);
+      expect(Math.abs(clumpRippleNow(5, 1, t))).toBeLessThanOrEqual(CLUMP_RIPPLE);
+    }
   });
   test('in a calm every clump stands at rest', () => {
     for (let t = 0; t < 60; t += 0.37) expect(clumpLeanNow(5, 1, 900, 400, t, new WindField())).toBe(0);

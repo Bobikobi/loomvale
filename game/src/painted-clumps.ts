@@ -1,20 +1,23 @@
 /**
  * Leaf clumps (track #1310): a leafy bush is cut into a few clumps from its own painted pixels, and each clump sways on the one gust front (wind.ts) with a lag of its own.
  * Pure (no Phaser). The bush stays ONE sprite for everything that reads it (shadow, shine, tint, depth, the see-through masks); what is drawn is a mesh (painted-clump-mesh.ts) whose
- * clumps are strips of rows, each row shifted by the clump's lean by the rule of painted-wind.ts' leanCopy (`shiftWeight`), so no lean gives the drawn bush pixel for pixel.
+ * clumps are strips of rows, each row shifted by the clump's lean by `shiftWeight`, less toward the foot, so no lean gives the drawn bush pixel for pixel.
  *
  * The cut: the bush's connected pieces first (a piece under 15% of the opaque pixels joins the nearest), then the largest piece is split by a ragged top-to-bottom seam through
  * its darkest and emptiest columns until the count is reached. Each clump also carries `CLUMP_BLEED` px of its neighbours' opaque pixels past the seam, so two clumps
  * leaning apart leave no gap pixel; the pixels are the same colour at rest and alpha is 0 or 255, so no pixel is blended twice.
  */
-import { HOLD_SHARE } from './painted-wind';
-import { leanSignalAt } from './wind';
-import type { WindReader } from './wind-field';
+import { sidewaysLean } from './wind';
+import { windSample, type WindReader } from './wind-field';
 
-/** the clumps' widest lean in art px, as the whole bush leans today (painted-wind.ts leanOf: 1 px under 80) */
-export const CLUMP_LEAN = 1;
-/** px of a neighbour's pixels each clump carries past a seam: the widest gap two clumps can open is 2 x CLUMP_LEAN */
-export const CLUMP_BLEED = 2 * CLUMP_LEAN;
+/** the clumps' widest lean at the top, art px: 5 screen px, so a crown's rows step at several heights and not at one (a lean of 1 left the lower half under half a screen px, still, with a level cut above it) */
+export const CLUMP_LEAN = 1.6;
+/** the widest ripple up a clump, art px: a slow wave along its rows, so no leaf mass slides as one block */
+export const CLUMP_RIPPLE = 0.3;
+/** px of a neighbour's pixels each clump carries past a seam: the widest gap two clumps can open */
+export const CLUMP_BLEED = Math.ceil(2 * (CLUMP_LEAN + CLUMP_RIPPLE));
+/** the share of a bush's height, from its foot, that stands: its leaves come down to the ground, so little of it does */
+export const BUSH_HOLD = 0.08;
 /** a bush narrower than this stays whole; from this up it has two clumps, from CLUMPS3 up three */
 export const CLUMPS2 = 26;
 export const CLUMPS3 = 44;
@@ -277,12 +280,17 @@ export function clumpMasks(cut: ClumpCut, w: number, h: number, bleed: number = 
   return out;
 }
 
-/** a row's share of a lean: painted-wind.ts' leanCopy rule, over the whole bush's rows (0 at the foot and in the held share, 1 at the top); a lean k moves row r by k times this */
-export function shiftWeight(r: number, top: number, foot: number): number {
-  const span = Math.max(1, foot - top);
-  const up = Math.max(0, Math.min(1, (foot - r) / span));
-  const weight = Math.max(0, (up - HOLD_SHARE) / (1 - HOLD_SHARE));
-  return weight ** 1.3;
+/** A row's share of a lean: 0 at the foot and in the held share, 1 at the top, growing all the way up (never level, so no two rows far apart move as one); a lean k moves row r by k times this. */
+export function shiftWeight(r: number, top: number, foot: number, hold: number = BUSH_HOLD): number {
+  const up = Math.max(0, Math.min(1, (foot - r) / Math.max(1, foot - top)));
+  const x = Math.max(0, (up - hold) / (1 - hold));
+  return (x * (1 + x)) / 2;
+}
+
+/** A row's share of the ripple: a wave and a half up the rows, held where the lean is. */
+export function rippleWeight(r: number, top: number, foot: number, hold: number = BUSH_HOLD): number {
+  const up = Math.max(0, Math.min(1, (foot - r) / Math.max(1, foot - top)));
+  return Math.sin(up * 3 * Math.PI) * shiftWeight(r, top, foot, hold);
 }
 
 /** a clump's id for the sway's own hash: unique per bush and clump */
@@ -296,13 +304,20 @@ const hashOf = (n: number): number => {
 /** a clump's extra lag behind the front at its place, seconds, between CLUMP_LAG's ends */
 export const clumpLag = (i: number, j: number): number => CLUMP_LAG[0] + (CLUMP_LAG[1] - CLUMP_LAG[0]) * hashOf(clumpId(i, j) * 3.7 + 0.5);
 
+const sample = windSample();
+
 /**
- * A clump's lean now (art px, -CLUMP_LEAN to CLUMP_LEAN, not rounded: the mesh moves by the screen pixel): wind.ts' gust at the clump's own place, a lag of its own behind it, and a
- * little sway of its own on top, as leanNow has it for a piece. (fx, fy) are the clump's foot in art px from the land's corner.
+ * A clump's lean now (art px, -CLUMP_LEAN to CLUMP_LEAN, not rounded: the mesh moves by the screen pixel): the gust at the clump's own place and a little sway of its own on top, as
+ * wind.ts leanNow has it for a piece. (fx, fy) are the clump's foot in art px from the land's corner.
  */
 export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: number, wind: WindReader): number {
-  const k = leanSignalAt(fx, fy, t, wind, clumpId(i, j));
-  return Math.max(-CLUMP_LEAN, Math.min(CLUMP_LEAN, CLUMP_LEAN * k));
+  const k = sidewaysLean(wind.at(fx, fy, sample), t * 3.1 + clumpId(i, j) * 2.39996);
+  return CLUMP_LEAN * Math.max(-1, Math.min(1, k));
+}
+
+/** A clump's ripple now (art px), as strong as the wind last read by `clumpLeanNow`: none in a calm. */
+export function clumpRippleNow(i: number, j: number, t: number): number {
+  return CLUMP_RIPPLE * Math.min(1, Math.hypot(sample.x, sample.y)) * Math.sin(t * 4.3 + clumpId(i, j) * 1.7);
 }
 
 /** One bush as the mesh builder takes it: its piece's colour and relief (w x h, rgba) and its cut. */

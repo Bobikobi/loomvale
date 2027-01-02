@@ -1,8 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { BushMesh, layoutMesh, meshGeometry, paintMesh, stripWidth, leanMesh, type MeshGeometry } from '../src/painted-clump-mesh.js';
-import { CLUMP_BLEED, CLUMP_LEAN, clumpMasks, cutClumps, shiftWeight, type ClumpBush } from '../src/painted-clumps.js';
-import { leanCopy } from '../src/painted-wind.js';
+import { CLUMP_BLEED, CLUMP_LEAN, CLUMP_RIPPLE, clumpMasks, cutClumps, rippleWeight, shiftWeight, type ClumpBush } from '../src/painted-clumps.js';
 import { PaintedMount, type Lit } from '../src/painted';
 import { leafShadeTint } from '../src/painted-table.js';
 
@@ -51,13 +50,16 @@ function sheetOf(bushes: ClumpBush[], wide = 512): Sheet {
   return { wide, high, at, c, n };
 }
 
+/** room beside the bush for its widest lean, whole px */
+const PAD = Math.ceil(CLUMP_LEAN + CLUMP_RIPPLE);
+
 /** What the GPU draws for the mesh, by the texel under each pixel's middle, the clumps in order (a later one over an earlier). `round`: each row's shift rounded to a whole pixel, as the baked frames had it. */
-function raster(g: MeshGeometry, sheet: Sheet, w: number, h: number, ks: readonly number[], round: boolean): { c: Uint8ClampedArray; n: Uint8ClampedArray; outW: number } {
-  const pad = CLUMP_LEAN;
+function raster(g: MeshGeometry, sheet: Sheet, w: number, h: number, ks: readonly number[], round: boolean, qs?: readonly number[]): { c: Uint8ClampedArray; n: Uint8ClampedArray; outW: number } {
+  const pad = PAD;
   const outW = w + 2 * pad;
   const oc = new Uint8ClampedArray(outW * h * 4);
   const on = new Uint8ClampedArray(outW * h * 4);
-  leanMesh(g, w, h, ks);
+  leanMesh(g, w, h, ks, qs);
   for (let j = 0; j < ks.length; j++)
     for (let r = 0; r < h; r++) {
       const a = (j * (h + 1) + r) * 8;
@@ -117,8 +119,8 @@ describe('at rest the mesh is the drawn bush, pixel for pixel', () => {
       const out = raster(g, sheet, w, h, new Array<number>(n).fill(0), false);
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) for (let k = 0; k < 4; k++) {
-          expect(out.c[(y * out.outW + x + CLUMP_LEAN) * 4 + k], `colour ${x},${y}`).toBe(b.colour[(y * w + x) * 4 + k]);
-          expect(out.n[(y * out.outW + x + CLUMP_LEAN) * 4 + k], `relief ${x},${y}`).toBe(b.normal[(y * w + x) * 4 + k]);
+          expect(out.c[(y * out.outW + x + PAD) * 4 + k], `colour ${x},${y}`).toBe(b.colour[(y * w + x) * 4 + k]);
+          expect(out.n[(y * out.outW + x + PAD) * 4 + k], `relief ${x},${y}`).toBe(b.normal[(y * w + x) * 4 + k]);
         }
     });
   }
@@ -130,14 +132,16 @@ describe('a lean', () => {
   const b = bushOf(w, h, 3);
   const sheet = sheetOf([b]);
   const g = meshGeometry(b, sheet.at[0]!, sheet.wide, sheet.high);
-  test("equal whole leans are today's sheared piece, pixel for pixel", () => {
+  test('equal leans are the drawn bush with each row moved by its own share, pixel for pixel', () => {
     for (const k of [-CLUMP_LEAN, CLUMP_LEAN]) {
       const out = raster(g, sheet, w, h, [k, k, k], true);
-      const oc = new Uint8ClampedArray(out.outW * h * 4);
-      const on = new Uint8ClampedArray(out.outW * h * 4);
-      leanCopy(b.colour, b.normal, w, 0, 0, w, h, CLUMP_LEAN, k, oc, on, out.outW, 0, 0);
-      expect(Array.from(out.c)).toEqual(Array.from(oc));
-      expect(Array.from(out.n)).toEqual(Array.from(on));
+      for (let y = 0; y < h; y++) {
+        const by = Math.round(k * shiftWeight(y, g.top, g.foot));
+        for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
+          expect(out.c[(y * out.outW + x + PAD + by) * 4 + c], `colour ${x},${y}`).toBe(b.colour[(y * w + x) * 4 + c]);
+          expect(out.n[(y * out.outW + x + PAD + by) * 4 + c], `relief ${x},${y}`).toBe(b.normal[(y * w + x) * 4 + c]);
+        }
+      }
     }
   });
   test('the foot and the held rows do not move, the top moves by the whole lean, in between by the weight', () => {
@@ -148,22 +152,28 @@ describe('a lean', () => {
     expect(x(1, g.top)).toBeCloseTo(-1, 6);
     expect(x(2, g.top)).toBeCloseTo(0.5, 6);
     for (let r = g.top; r <= g.foot; r++) expect(x(0, r)).toBeCloseTo(shiftWeight(r, g.top, g.foot), 6);
+    leanMesh(g, w, h, [0, 0, 0], [1, 0, 0]);
+    for (let r = g.top; r <= g.foot; r++) expect(x(0, r)).toBeCloseTo(rippleWeight(r, g.top, g.foot), 6);
+    expect(x(1, g.top + 3)).toBe(0);
     leanMesh(g, w, h, [0, 0, 0]);
   });
   test('whatever the leans, no pixel between two clumps is left open', () => {
     let worst = 0;
     const cut = cutClumps(b.colour, w, h, 3);
-    for (const ks of [[1, -1, 1], [-1, 1, -1], [1, 1, -1], [-1, -1, 1], [1, 0, -1], [0, 1, -1], [-1, 0, 1]]) {
-      const out = raster(g, sheet, w, h, ks, true);
+    const by = (j: number, y: number, ks: readonly number[], qs: readonly number[]): number => Math.round(ks[j]! * shiftWeight(y, g.top, g.foot) + qs[j]! * rippleWeight(y, g.top, g.foot));
+    for (const signs of [[1, -1, 1], [-1, 1, -1], [1, 1, -1], [-1, -1, 1], [1, 0, -1], [0, 1, -1], [-1, 0, 1]]) for (const turn of [1, -1]) {
+      const ks = signs.map((v) => v * CLUMP_LEAN);
+      const qs = signs.map((v) => v * turn * CLUMP_RIPPLE);
+      const out = raster(g, sheet, w, h, ks, true, qs);
       let open = 0;
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w - 1; x++) {
           const a = cut.own[y * w + x]!;
           const c = cut.own[y * w + x + 1]!;
           if (a < 0 || c < 0 || a === c) continue;
-          const lo = x + Math.round(ks[a]! * shiftWeight(y, g.top, g.foot));
-          const hi = x + 1 + Math.round(ks[c]! * shiftWeight(y, g.top, g.foot));
-          for (let xx = lo + 1; xx < hi; xx++) if ((out.c[(y * out.outW + xx + CLUMP_LEAN) * 4 + 3] ?? 0) < 128) open++;
+          const lo = x + by(a, y, ks, qs);
+          const hi = x + 1 + by(c, y, ks, qs);
+          for (let xx = lo + 1; xx < hi; xx++) if ((out.c[(y * out.outW + xx + PAD) * 4 + 3] ?? 0) < 128) open++;
         }
       worst = Math.max(worst, open);
     }

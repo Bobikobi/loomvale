@@ -135,7 +135,7 @@ import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
@@ -1252,6 +1252,7 @@ export class PaintedMount {
   private windDone = new Set<string>();
   /** the leans of the bush being stepped (kept so the step makes none a frame) */
   private clumpLeans: number[] = [];
+  private clumpRipples: number[] = [];
   private partAt: number | undefined;
   /** the bushes drawn as meshes, by their sprite: where the sprite's own setters (tint, alpha, visibility, depth) and the see-through reach the mesh */
   private meshes = new Map<Phaser.GameObjects.Sprite, BushMesh>();
@@ -6942,10 +6943,14 @@ export class PaintedMount {
   /** a bush in clumps: each clump's lean now (the one gust with a lag of its own), set on the mesh's rows */
   private stepClumps(l: Leaner, t: number, dt: number): void {
     const ks = this.clumpLeans;
-    ks.length = l.clump!.n;
-    for (let j = 0; j < ks.length; j++) ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind);
+    const qs = this.clumpRipples;
+    ks.length = qs.length = l.clump!.n;
+    for (let j = 0; j < ks.length; j++) {
+      ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind);
+      qs[j] = clumpRippleNow(l.o.i, j, this.windTime);
+    }
     if (l.part) this.stepPart(l, ks, dt);
-    l.mesh!.lean(ks);
+    l.mesh!.lean(ks, qs);
   }
 
   /**

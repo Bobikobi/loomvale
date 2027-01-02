@@ -6,7 +6,7 @@
  * `visible`, because the shadow, the night's pool, the see-through and the grass read it; it is only kept from the camera's draw (the way hold-rows.ts keeps a foot row off), and
  * the mesh follows its tint, alpha, visibility and depth.
  */
-import { rowsOf, shiftWeight, type ClumpBush } from './painted-clumps';
+import { rippleWeight, rowsOf, shiftWeight, type ClumpBush } from './painted-clumps';
 import { flatNormals } from './painted-wind';
 
 /** the tallest a mesh sheet may be (a unit with more bushes than this holds keeps its bushes whole): under every GPU's texture limit */
@@ -72,14 +72,17 @@ export interface MeshGeometry {
   /** the opaque rows of the bush: a lean moves none above `top` and none below `foot` */
   top: number;
   foot: number;
+  /** each row's share of a lean and of the ripple, h + 1 of each, worked out once */
+  lean: Float32Array;
+  ripple: Float32Array;
   quads: number;
 }
 
 /**
  * The mesh of one bush whose strip starts at `at` in a sheet `wide` x `high`: x from -w/2 to w/2 and y from -h to 0 about the bush's foot (the sprite's origin), the texture's v counting from
- * the bottom. At rest the strip's texels fall on the bush's pixels one to one.
+ * the bottom. `hold` is the share of its height that stands (a bush's when left out). At rest the strip's texels fall on the bush's pixels one to one.
  */
-export function meshGeometry(b: Pick<ClumpBush, 'w' | 'h' | 'masks' | 'colour'>, at: { x: number; y: number }, wide: number, high: number): MeshGeometry {
+export function meshGeometry(b: Pick<ClumpBush, 'w' | 'h' | 'masks' | 'colour'>, at: { x: number; y: number }, wide: number, high: number, hold?: number): MeshGeometry {
   const { w, h } = b;
   const n = b.masks.length;
   const vertices: number[] = [];
@@ -97,18 +100,20 @@ export function meshGeometry(b: Pick<ClumpBush, 'w' | 'h' | 'masks' | 'colour'>,
     }
   }
   const { top, foot } = rowsOf(b.colour, w, h);
-  return { vertices, indices, top, foot, quads: n * h };
+  const share = (f: typeof shiftWeight): Float32Array => Float32Array.from({ length: h + 1 }, (_, r) => f(r, top, foot, hold));
+  return { vertices, indices, top, foot, lean: share(shiftWeight), ripple: share(rippleWeight), quads: n * h };
 }
 
-/** Moves each clump's rows to its lean now (art px, one per clump): the rows' x only, in place. */
-export function leanMesh(g: MeshGeometry, w: number, h: number, ks: readonly number[]): void {
-  const n = ks.length;
-  for (let j = 0; j < n; j++) {
-    const v0 = j * (h + 1);
-    for (let r = 0; r <= h; r++) {
-      const by = ks[j]! * shiftWeight(r, g.top, g.foot);
-      g.vertices[(v0 + r) * 8] = -w / 2 + by;
-      g.vertices[(v0 + r) * 8 + 4] = w / 2 + by;
+/** Moves each clump's rows to its lean and its ripple now (art px, one of each a clump): the rows' x only, in place. */
+export function leanMesh(g: MeshGeometry, w: number, h: number, ks: readonly number[], qs?: readonly number[]): void {
+  for (let j = 0; j < ks.length; j++) {
+    const k = ks[j]!;
+    const q = qs?.[j] ?? 0;
+    let at = j * (h + 1) * 8;
+    for (let r = 0; r <= h; r++, at += 8) {
+      const by = k * g.lean[r]! + q * g.ripple[r]!;
+      g.vertices[at] = by - w / 2;
+      g.vertices[at + 4] = by + w / 2;
     }
   }
 }
@@ -194,9 +199,9 @@ export class BushMesh {
     this.apply();
   }
 
-  /** the clumps' leans now (art px, one each) */
-  lean(ks: readonly number[]): void {
-    leanMesh(this.geometry, this.w, this.h, ks);
+  /** the clumps' leans and ripples now (art px, one each) */
+  lean(ks: readonly number[], qs?: readonly number[]): void {
+    leanMesh(this.geometry, this.w, this.h, ks, qs);
   }
 
   destroy(): void {
