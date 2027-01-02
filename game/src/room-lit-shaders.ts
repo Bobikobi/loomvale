@@ -74,43 +74,47 @@ vec4 candle (vec2 p) {
   return vec4(c * a + vec3(1.0, 0.62, 0.24) * halo, a);
 }
 vec4 hearth (vec2 p) {
-  // the pot hangs over it, so the fire parts on its bottom and goes round it as a stream goes round a stone: x is the line of that stream a place lies on
   vec2 q = (p - uPot.xy) / uPot.zw;
   float lean = uBurn.z * (1.0 - 0.5 * smoothstep(0.6, 1.0, abs(uBurn.z)));
   float x = p.x - uFoot.x;
   float side = abs(x) / uFoot.w;
   // the logs lie as a shallow bowl: the fire comes out of its middle lowest
-  float foot = uFoot.y - 4.0 * side * side + 2.0 * (noise(vec2(p.x * 0.45, uTime * 1.6 + uSeed)) - 0.5);
+  float foot = uFoot.y - 3.0 * side * side + 1.6 * (noise(vec2(p.x * 0.45, uTime * 1.6 + uSeed)) - 0.5);
   float over = foot - p.y;
   float full = uFoot.z * uBurn.y;
   float v = over / full;
   float up = clamp(v, 0.0, 1.3);
-  x = (x - lean * 7.5 * up) * (1.0 - 0.82 / max(0.9, dot(q, q)));
+  // every size of a tongue goes with the fire's own height, or a low fire is one lump: s is 1 for a fire of 11 px
+  float s = 11.0 / uFoot.z;
+  // a tongue that comes to the pot's bottom lies over along it
+  x -= lean * 3.2 * up / s + clamp(x / 5.0, -1.0, 1.0) * smoothstep(1.3, 1.0, q.y) * up;
   // air drawn in from both sides, and eddies that carry a tongue aside as it climbs
-  x += (noise(vec2(p.x * 0.07 + uSeed, over * 0.06 - uTime * 1.25)) - 0.5) * 6.0 * up;
-  float u = x / (uFoot.w * (1.02 - 0.48 * up));
-  float t1 = noise(vec2(x * 0.30 + 3.0, over * 0.085 - uTime * 2.5));
-  float t2 = noise(vec2(x * 0.62 + 11.0, over * 0.17 - uTime * 4.3));
-  float tongue = 0.64 * t1 + 0.36 * t2;
-  float h = (1.0 - u * u) * 1.14 - up * 1.02 + (tongue - 0.5) * (0.5 + 1.5 * up) * 1.15;
-  // the tongues part: dark air climbs between them, closes and opens again
-  float gap = noise(vec2(x * 0.36 + 21.0 + 0.8 * sin(uTime * 0.9), over * 0.045 - uTime * 1.5));
-  h -= smoothstep(0.56, 0.86, gap) * (0.16 + 0.75 * min(up, 1.0));
+  x += (noise(vec2(p.x * 0.13 * s + uSeed, over * 0.12 * s - uTime * 2.6)) - 0.5) * 2.4 * up / s;
+  // low over the whole bed, a little higher in its middle
+  float u = x / (uFoot.w * (1.06 - 0.3 * up));
+  // each tongue has its own place on the bed and its own height, which comes and goes; a low fire's do so fast
+  float own = smoothstep(0.24, 0.72, noise(vec2(x * 0.36 * s + 3.0 + 0.5 * sin(uTime * 0.7), uTime * 2.3)));
+  float lick = noise(vec2(x * 0.7 * s + 11.0, over * 0.2 * s - uTime * 6.0));
+  float h = (1.0 - u * u * u * u) * (0.1 + 0.24 * uBurn.w + 0.74 * own) * (1.0 - 0.25 * u * u) - 0.94 * up + (lick - 0.5) * (0.42 + 0.5 * up);
   // it lets go of the logs: thin over them, so they are seen glowing under it
-  h -= 0.42 * (1.0 - smoothstep(0.3, 0.34 * full, over));
-  h *= smoothstep(-1.5, 1.0, over) * smoothstep(1.3, 1.0, v);
-  // it stays inside the stones and under the pot's rim
-  h *= smoothstep(-0.55, 0.05, q.y) * smoothstep(uFoot.w * 1.62, uFoot.w * 1.38, abs(p.x - uFoot.x));
+  h -= 0.24 * (1.0 - smoothstep(0.1, 0.34 * full, over));
+  h *= smoothstep(-1.0, 1.0, over) * smoothstep(1.2, 0.95, v);
+  // it licks the pot's bottom and does not climb its sides, and it stays between the stones
+  h *= smoothstep(0.5, 0.86, q.y) * smoothstep(uFoot.w * 1.4, uFoot.w * 1.15, abs(p.x - uFoot.x));
   float before = picture(uBefore.xy + (floor(p) + 0.5) / uSize * uBefore.zw).a;
   float a = smoothstep(0.05, 0.34, h) * (0.72 + 0.28 * smoothstep(0.2, 0.6, h));
   vec3 c = heatTone(h);
   // the glowing marks of the painted wood swell and sink by themselves, each in its own time; its dark sides stay dark
   float ember = before * 2.0 * smoothstep(0.35, 0.8, noise(floor(p / 3.0) * 1.7 + vec2(0.0, uTime * 0.35)));
-  float near = length(vec2((p.x - uFoot.x) / (uFoot.w * 1.45), (p.y - uFoot.y + 9.0) / 16.0));
-  float glow = pow(max(0.0, 1.0 - near), 1.6) * 0.15 * uBurn.x * smoothstep(1.0, 6.0, over);
-  vec4 fire = vec4(c * a + (vec3(1.0, 0.42, 0.12) * glow + vec3(0.72, 0.22, 0.04) * ember * (0.55 + 0.4 * uBurn.w)) * (1.0 - a), a);
+  float near = length(vec2((p.x - uFoot.x) / (uFoot.w * 1.45), (p.y - uFoot.y + 0.45 * uFoot.z) / 12.0));
+  float glow = pow(max(0.0, 1.0 - near), 1.6) * 0.13 * uBurn.x * smoothstep(1.0, 6.0, over);
+  // the hollow between the logs is a bed of coals: it glows dull red, brighter and darker in patches that wander
+  float bed = 1.0 - smoothstep(0.35, 1.0, length(vec2((p.x - uFoot.x) / (uFoot.w * 0.72), (p.y - uFoot.y + 4.0) / 6.5)));
+  bed *= (0.45 + 0.55 * smoothstep(10.0, 3.0, over)) * (0.2 + 0.8 * smoothstep(0.3, 0.75, noise(vec2(p.x * 0.42 + 5.0, p.y * 0.5 - uTime * 0.3))));
+  vec3 coals = vec3(1.0, 0.42, 0.12) * glow + vec3(0.72, 0.22, 0.04) * ember * (0.55 + 0.4 * uBurn.w) + vec3(0.5, 0.11, 0.02) * bed * (0.45 + 0.4 * uBurn.w);
+  vec4 fire = vec4(c * a + coals * (1.0 - a), a);
   // no flame is ever before the pot; its bottom and its lower sides take the light from under them instead, the more the fire gives
-  float under = smoothstep(-0.05, 1.0, q.y) * smoothstep(0.45, 1.0, length(q)) * (0.8 + 0.4 * noise(vec2(p.x * 0.12, uTime * 2.3)));
+  float under = smoothstep(0.2, 1.0, q.y) * smoothstep(0.5, 1.0, length(q)) * (0.8 + 0.4 * noise(vec2(p.x * 0.12, uTime * 2.3)));
   float from = clamp(1.0 + 0.5 * uBurn.z * q.x, 0.5, 1.5);
   vec4 pot = vec4(vec3(0.74, 0.29, 0.075) * under * from * uBurn.x, 0.0);
   return before > 0.75 ? pot : fire;

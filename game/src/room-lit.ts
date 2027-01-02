@@ -104,7 +104,7 @@ export class RoomLit {
       this.lamps.push({ burn: burning(), ...(glow && { glow }), x: glow?.x ?? 0, y: glow?.y ?? 0, at: [x, y], reach, far: Math.hypot(x - door[0], y - door[1]) / px, way: x < door[0] ? -1 : 1 });
     };
     const open = fire.open;
-    const [fx, fy] = open ? [open.foot[0], open.foot[1] - 10] : [fire.at[0], fire.at[1]];
+    const [fx, fy] = open ? [open.foot[0], open.foot[1] - 0.45 * open.tall] : [fire.at[0], fire.at[1]];
     lamp('fire', fx, fy, [122, 138, 62]);
     if (lantern) lamp('lantern', lantern.at[0] + lantern.lit[2] / 2, lantern.at[1] + lantern.lit[3] * 0.6, [58, 58, 54]);
     this.firstCandle = this.lamps.length;
@@ -346,7 +346,7 @@ export class RoomLit {
       if (!motion || t <= 0 || t >= 1 || r2 > 0.15 + 0.5 * fire.light) { show(s, 0); continue; }
       const side = r1 < 0.5 ? -1 : 1;
       const x = open.foot[0] + side * open.wide * (0.75 + 0.35 * r2) + side * 7 * t + 3.2 * Math.sin(t * 6 + turn) * t;
-      const y = open.foot[1] - 14 - (26 + 22 * r2) * t * (1.25 - 0.25 * t);
+      const y = open.foot[1] - 0.6 * open.tall - (26 + 22 * r2) * t * (1.25 - 0.25 * t);
       s.x = (x - this.d.inside[0]) / this.d.px;
       s.y = (y - this.d.inside[1]) / this.d.px;
       const tint = SPARKS.tints[Math.min(2, Math.floor(t * 3))]!;

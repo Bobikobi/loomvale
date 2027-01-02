@@ -19,11 +19,20 @@ const file = `${root}game/painted/rooms/${id}`;
 const text = readFileSync(`${file}.json`, 'utf8');
 const sheet = JSON.parse(text) as RoomSheet;
 const masks = PNG.sync.read(readFileSync(`${root}docs/art/reuse/rooms/${id}.masks.png`));
-// the room itself lies at the sheet's first corner, a pixel in
+// the room itself lies at the sheet's first corner, a pixel in, and the things that stand apart lie over it as they do in the game
 const plate = PNG.sync.read(readFileSync(`${file}.png`));
+const colour = (x: number, y: number): readonly [number, number, number] => {
+  let at = ((y + 1) * plate.width + x + 1) * 4;
+  for (const s of [...sheet.stand].sort((a, b) => a.foot - b.foot)) {
+    const [u, v] = [x - s.at[0], y - s.at[1]];
+    const own = ((s.frame[1] + v) * plate.width + s.frame[0] + u) * 4;
+    if (u >= 0 && v >= 0 && u < s.frame[2] && v < s.frame[3] && plate.data[own + 3]! > 128) at = own;
+  }
+  return [plate.data[at]!, plate.data[at + 1]!, plate.data[at + 2]!];
+};
 const cuts = cutsOf(sheet.objects, (x, y) => masks.data[(y * masks.width + x) * 4]! > 128);
 const started = Date.now();
-const made: Made[] = bake(sheet, cuts, floorTopOf(sheet), (x, y) => { const at = ((y + 1) * plate.width + x + 1) * 4; return [plate.data[at]!, plate.data[at + 1]!, plate.data[at + 2]!]; });
+const made: Made[] = bake(sheet, cuts, floorTopOf(sheet), colour);
 const n = AIR_TILE + 2;
 made.push({ name: 'noise', box: [0, 0, 0, 0], w: n, h: n, rgba: Float32Array.from({ length: n * n * 4 }, (_, i) => (i % 4 === 3 ? 1 : tileAt(i % 4, ((i >> 2) % n) - 1, Math.floor((i >> 2) / n) - 1))) });
 made.push({ name: 'speck', box: [0, 0, 0, 0], w: 16, h: 16, rgba: Float32Array.from({ length: 16 * 16 * 4 }, (_, i) => {

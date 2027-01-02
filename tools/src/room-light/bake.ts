@@ -109,7 +109,6 @@ export function place(cuts: readonly Cut[], floorTop: number): Placed[] {
 /** A flame as the shades see it: where its light stands over the floor or the table, how high, and how far it reaches (art px). */
 interface Source { at: Spot; high: number; reach: number; of: Spot; host?: string }
 
-const near = (t: number): number => { const k = Math.min(1, Math.max(0, t)); return 1 - k * k * (3 - 2 * k); };
 
 /** The shade one thing throws from one light, stamped pixel by pixel of its own shape along the floor, the table or the wall, softer the farther it falls. `wide`: how soft. */
 function thrown(p: Placed, l: Source, w: number, h: number, wide: number): Field {
