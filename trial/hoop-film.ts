@@ -112,6 +112,11 @@ const HOOP = (before: string, low = PY): Scene => ({ what: 'she hangs her torch 
       await t.hold('Space', 6); await t.step(sec(1.6)); await say('after the press');
       await t.hold('ArrowDown', sec(4), (r) => r.y >= low); await t.step(sec(1.8)); await say('out');
     } });
+/** every drawn thing whose box meets the ground below and right of her feet: what shows there for two frames and is gone */
+const BY_FEET = `(() => { const w = __game.world, q = w.player, f = [q.x, q.y], out = []; const walk = (list, by) => { for (const o of list) { if (!o.visible) continue; if (o.list && o.type === 'Container') { walk(o.list, by + '/' + (o.name || 'box')); continue; }
+  let b; try { b = o.getBounds?.(); } catch { b = undefined; } const id = [by, o.type, o.name || '', o.texture?.key ?? '', o.frame?.name ?? ''].join(' ');
+  if (!b) { out.push([id, 'no box']); continue; } if (b.right < f[0] - 12 || b.x > f[0] + 50 || b.bottom < f[1] + 6 || b.y > f[1] + 34) continue;
+  out.push([id, +(b.x - f[0]).toFixed(1), +(b.y - f[1]).toFixed(1), +b.width.toFixed(1), +b.height.toFixed(1), +(o.rotation ?? 0).toFixed(2), +(o.alpha ?? 1).toFixed(2), +(o.depth ?? 0).toFixed(2)]); } }; walk(w.children.list, 'w'); return [q.texture.key, q.frame.name, q.x, q.y, out]; })()`;
 const SCENES: Record<string, Scene> = {
   hoop: HOOP(PLACE + BRANCH),
   ruins: HOOP(`${PLACE}; ${put(23, 12)}; s.report(s.pos, false, 'walk')` + OWN, 13),
@@ -263,6 +268,7 @@ async function film(browser: Browser, url: string, name: string, build: 'ours' |
     }
     const from = await page.eval<number>('__auds[0].t');
     const rows: Row[] = [], shares: { frame: number; share: number }[] = [];
+    const near: unknown[] = [];
     const t: Take = {
       page, i: 0, rows,
       step: async (n, until) => {
@@ -273,6 +279,7 @@ async function film(browser: Browser, url: string, name: string, build: 'ours' |
           writeFileSync(join(frames, `${String(t.i++).padStart(4, '0')}.png`), Buffer.from(data, 'base64'));
           const r = await page.eval<Row>(LOOK);
           rows.push(r);
+          if (name === 'ruins' && t.i > 236 && t.i < 275) near.push({ i: t.i, all: await page.eval(BY_FEET) });
           if (t.i % 120 === 60) shares.push({ frame: t.i - 1, share: await seenShare(page) });
           if (until?.(r)) return true;
         }
@@ -281,6 +288,7 @@ async function film(browser: Browser, url: string, name: string, build: 'ours' |
       hold: async (key, n, until) => { await page.key(key, 'keyDown'); const got = await t.step(n, until); await page.key(key, 'keyUp'); return got; },
     };
     await scene.act(t);
+    if (near.length) writeFileSync(join(dir, 'near.json'), JSON.stringify(near));
     const n = t.i, pcm = await bytes(page, await page.eval<number>(`__sound(${from}, ${n / FPS})`));
     const raw = join(frames, 'sound.raw');
     writeFileSync(raw, pcm);
