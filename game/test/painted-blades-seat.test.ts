@@ -228,7 +228,8 @@ test('a built thing made again after its picture was destroyed tells the worker 
     };
     return { image: picture as unknown as Parameters<PaintedMount['seatSprite']>[0], destroy: () => gone() };
   };
-  const bake = new SeatBake({ units: [], heather: [], sources: [source, { ...source, id: other }] });
+  const box = { x: 30, y: 40, w: 40, h: 40 };
+  const bake = new SeatBake({ units: [], heather: [], sources: [source, { ...source, id: other }], built: { [id]: box, [other]: box } });
   const changes = () => postMessage.mock.calls.splice(0).flatMap(([msg]) => 'seatChange' in msg ? [msg.seatChange] : []);
   const standing = () => {
     const sent = changes();
