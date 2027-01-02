@@ -30,6 +30,7 @@ import {
 } from '@game/kernel';
 import { app } from '../app';
 import type { BuildingCard } from '../building-names';
+import { barForm } from './bar-rules';
 import { controlsFor } from './controls-list';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
@@ -66,7 +67,7 @@ import { markMore } from './more-below';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
 import { cardArrived, cardLeaving } from './window-motion';
-import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
+import { bagwinBag, BAG_ITEM, BAR_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
 import type { Layer, UI } from './ui';
 
 interface Panel {
@@ -77,8 +78,8 @@ interface Panel {
 
 type WindowName = 'Gear' | 'Skills' | 'Journal' | 'Map' | 'Settings';
 
-function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; active?: WindowName; header?: boolean } = {}): Panel {
-  const { subtitle, active, header = true } = options;
+function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; active?: WindowName; header?: boolean; reading?: boolean } = {}): Panel {
+  const { subtitle, active, header = true, reading } = options;
   const body = h('div', { class: 'panel-body' });
   const titleEl = h('div', { class: 'panel-head' }, h('h2', { class: 'ui-plaque' }, title), subtitle ? h('p', { class: 'panel-sub' }, subtitle) : null);
   const closeBtn = button('Close', () => ui.pop(layer), 'close small');
@@ -90,7 +91,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   el.addEventListener('click', (e) => {
     if (e.target === el && pressed === el) ui.pop(layer);
   });
-  const layer: Layer = { el, windowSound: active !== undefined, ...(active === 'Map' ? { opens: 'map' as const } : {}) };
+  const layer: Layer = { el, windowSound: active !== undefined, reading, ...(active === 'Map' ? { opens: 'map' as const } : {}) };
   if (app.session?.started) {
     const entries = [
       ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],
@@ -121,7 +122,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
 
 export function openSkills(ui: UI): void {
   if (!app.session || app.session.waiting) return;
-  const p = panel(ui, 'Skills', 'skills', { active: 'Skills', header: false });
+  const p = panel(ui, 'Skills', 'skills', { active: 'Skills', header: false, reading: true });
   const memo: TreeMemo = {};
   const render = () => p.body.replaceChildren(treeScreen(ui, memo, render));
   render();
@@ -365,7 +366,7 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void, gear =
     const left = box.left >= w + 18 ? box.left - w - 10 : Math.max(8, Math.min(innerWidth - w - 8, r.left - w - 8));
     el.style.left = `${left}px`;
     // level with the thing it reads, and wholly on the screen
-    el.style.top = `${Math.max(box.top + 4, Math.min(innerHeight - el.offsetHeight - 8, r.top + r.height / 2 - el.offsetHeight / 2))}px`;
+    el.style.top = `${Math.max(box.top + 4, Math.min((p.layer.el.clientHeight || innerHeight) - el.offsetHeight - 8, r.top + r.height / 2 - el.offsetHeight / 2))}px`;
   };
   const leave = () => {
     if (!pinned) closing = window.setTimeout(clear, 180);
@@ -488,7 +489,10 @@ export function openBag(ui: UI): void {
       pick: (e, id) => { selected = id; detail.show(e.currentTarget as HTMLElement, id, true); },
       preview: detail.show,
       leave: detail.leave,
-      dragstart: (e, id) => { if (e.dataTransfer && b.items[id]?.wear) e.dataTransfer.setData(BAG_ITEM, id); },
+      dragstart: (e, id) => {
+        e.dataTransfer?.setData(BAR_ITEM, id);
+        if (b.items[id]?.wear) e.dataTransfer?.setData(BAG_ITEM, id);
+      },
       unwear: (slot) => void change({ t: 'unwear', slot: slot as WearSlot, look }),
       check: (action) => s.check(action),
       act: change,
@@ -798,6 +802,7 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
       h('p', { class: 'credit' }, item.creator === 'core' ? 'Added by the core team' : `Added by ${item.creator}`),
     ),
     actions.length ? h('div', { class: 'actions' }, actions) : null,
+    gear ? ui.bar.placeLine(s, id) : null,
   );
 }
 
@@ -809,7 +814,7 @@ export function openJournal(ui: UI, tab: JournalTab = 'tasks'): void {
   const s = app.session;
   if (!s) return;
   const b = app.bundle;
-  const p = panel(ui, 'Journal', 'journal dock-window', { active: 'Journal' });
+  const p = panel(ui, 'Journal', 'journal dock-window', { active: 'Journal', reading: true });
   let current: JournalTab = tab;
   const render = () => {
     const content =
@@ -1186,7 +1191,7 @@ export function openMap(ui: UI): void {
   const s = app.session;
   if (!s) return;
   const b = app.bundle;
-  const p = panel(ui, 'Map', 'map', { subtitle: 'The valley, as you have walked it', active: 'Map' });
+  const p = panel(ui, 'Map', 'map', { subtitle: 'The valley, as you have walked it', active: 'Map', reading: true });
   let selected: string | undefined;
 
   const render = () => {
@@ -1542,7 +1547,7 @@ export function openSettings(ui: UI): void {
   const perf = app.perf;
   const game = app.game;
   if (!perf) return;
-  const p = panel(ui, 'Settings', 'settings', { active: 'Settings' });
+  const p = panel(ui, 'Settings', 'settings', { active: 'Settings', reading: true });
   const apply = new SettingsApplier({
     perf, game, storage: settingsStorage(), root: document.documentElement,
     richFromUrl: new URLSearchParams(location.search).has('rich'),
@@ -1553,12 +1558,12 @@ export function openSettings(ui: UI): void {
 }
 
 function openControls(ui: UI): void {
-  const p = panel(ui, 'Controls');
+  const p = panel(ui, 'Controls', '', { reading: true });
   p.body.replaceChildren(
     h(
       'table',
       { class: 'keys' },
-      controlsFor(app.controls.offersCalm).map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      controlsFor(app.controls.offersCalm, barForm(window.innerWidth, document.body.classList.contains('touch-on')) === 'row').map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
     h('p', { class: 'muted' }, 'Stand next to something and press Space, or A on a phone. The bar shows what it will do.'),
   );
@@ -1566,7 +1571,7 @@ function openControls(ui: UI): void {
 
 function openCreators(ui: UI): void {
   const b = app.bundle;
-  const p = panel(ui, 'Creators', 'wide');
+  const p = panel(ui, 'Creators', 'wide', { reading: true });
   const creators = Object.entries(b.creators).sort(([a], [z]) => (a === 'core' ? -1 : z === 'core' ? 1 : a.localeCompare(z)));
   p.body.replaceChildren(
     ...creators.map(([handle, profile]) => {
@@ -1584,7 +1589,7 @@ function openCreators(ui: UI): void {
 
 function openCredits(ui: UI): void {
   const b = app.bundle;
-  const p = panel(ui, 'Credits', 'credits wide');
+  const p = panel(ui, 'Credits', 'credits wide', { reading: true });
   const byCreator = new Map<string, typeof b.credits>();
   for (const c of b.credits) byCreator.set(c.creator, [...(byCreator.get(c.creator) ?? []), c]);
   p.body.replaceChildren(

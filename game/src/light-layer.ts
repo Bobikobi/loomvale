@@ -89,7 +89,7 @@ export interface Light {
   x: number;
   y: number;
   /** a lamp's head, where its glow sits */
-  head?: { x: number; y: number };
+  head?: { x: number; y: number; tint?: number };
   /** false: the night pool of a painted land lights this light's ground (world.ts addLamp, the camp's fire), so the layer draws a lamp's head glow alone and no pool or cut of its own; nightSun still casts from it */
   ground?: boolean;
   /** a burning fire dims with its last wood, 0 to 1 */
@@ -305,7 +305,7 @@ export class LightLayer {
       const p = at(l.head.x, l.head.y);
       // on a painted land (its ground lit by the night pool) the glow is one smooth stamp at the centre the steps show (headGlowPct)
       if (l.ground === false) {
-        this.heads.stamp(HEAD_SMOOTH, undefined, p.x, p.y, { tint: poolColour({ edge: 1, tint: HEAD_GLOW.tint, pct: headGlowPct(0) }, gate) });
+        this.heads.stamp(HEAD_SMOOTH, undefined, p.x, p.y, { tint: poolColour({ edge: 1, tint: l.head.tint ?? HEAD_GLOW.tint, pct: headGlowPct(0) }, gate) });
         continue;
       }
       for (const [j, s] of HEAD_GLOW.steps.map((s, j) => [j, s] as const).reverse()) {

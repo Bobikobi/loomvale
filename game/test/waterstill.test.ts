@@ -156,6 +156,18 @@ describe('the shadows on the water go to the card only for the units whose water
     expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
   });
 
+  test('on a card that can take a part of a canvas, the upload is the box round the unit\'s water and not the whole canvas', () => {
+    const { water, frame, source } = mount();
+    const sent: number[][] = [];
+    const gl = { UNPACK_SKIP_PIXELS: 1, UNPACK_SKIP_ROWS: 2, pixelStorei: () => undefined, texSubImage2D: (...a: number[]) => void sent.push(a.slice(2, 6)) };
+    Object.assign(source.glTexture, { flipY: false, pma: true, format: 0, renderer: { gl, glTextureUnits: { bind: () => undefined }, glWrapper: { updateTexturing: () => undefined } } });
+    water.shadeDrawn();
+    // the unit's water is 100 x 300 px at 720, 0 of the unit: a cell more on each side that has one
+    expect(frame(1900)).toEqual(['draw', 'draw']);
+    expect(sent).toEqual([[719, 0, 102, 301]]);
+    expect(water.shades).toEqual({ inView: 1, uploads: 1 });
+  });
+
   test('every other reader of a unit\'s shadows reads its canvas, never the picture on the card', () => {
     const src = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
     // the threads' shade (bladeShadeOf), the shade reader's ask (askShade) and the cover's (sampleShadeUnits): each takes the texture for its canvas

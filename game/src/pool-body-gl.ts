@@ -11,8 +11,9 @@
  *  - the last pass draws each body's texels into its own target, one draw a body, which the light map then stamps as it stamps a canvas.
  * So a body costs two draws and the drawing two more, with one number sent a draw; a sheet's pictures (its outline and marks, its normals, its colours) are sent once a sheet.
  *
- * Nothing of it is a frame's surprise (SHEET_LIMITS, `warm`): a drawing sends one new sheet at most and none over 4 MB, a body whose sheet has not gone is the processor's in that
- * drawing, the card holds 64 MB of sheets at most and deletes the one unused for longest, and the programs and the page are made one a frame ahead of the first lit body.
+ * Nothing of it is a frame's surprise (SHEET_LIMITS, `warm`): a drawing packs and sends 256 KB of sheets' pictures at most, or one larger picture alone, and no sheet over 4 MB
+ * goes, a body whose sheet is not whole on the card is the processor's in that drawing, the card holds 64 MB of sheets at most and deletes the one unused for longest, and the programs
+ * and the page are made one a frame ahead of the first lit body.
  *
  * The shared targets hold bytes: a sum is a float's four bytes, a texel's top and share sixteen bits each (P1_STEPS; the sums they feed are a mean over the body, which a step of
  * 1/16384 does not move by a level). Everything is written as it is, never mixed with what was there.
@@ -505,30 +506,43 @@ interface SheetCard<T> {
   sheet: T;
   normal: T;
   colour?: T;
-  from: Pick<SheetMaps, (typeof SENT)[number]>;
+  from: SheetSent;
   /** what its pictures hold on the card */
   bytes: number;
   /** the last drawing a body asked with it */
   used: number;
 }
 
+/** A sheet on its way to the card: its pictures in the order they go (marks, normals, then colours when it has them), and what it will hold. */
+interface SheetMaking<T> {
+  maps: SheetMaps;
+  from: SheetSent;
+  bytes: number;
+  made: T[];
+}
+
 /**
- * What the sheets may cost. A sheet is sent whole in the drawing that first asks with it, so only one new sheet goes a drawing and a sheet over `sheet` bytes never goes: its bodies stay
- * with the processor. The card holds at most `held` bytes of sheets: past that the one no body asked with for longest is deleted first.
+ * What the sheets may cost. A sheet's pictures (its marks, its normals, its colours) are packed and sent from the drawing that first asks with it, as many as the drawing has room
+ * for: pictures go together while the drawing has sent under `drawing` bytes of them, one that would pass it waits for the next drawing, and the first of a drawing always goes (a
+ * large one alone). A sheet that is begun is finished before another starts, and its bodies stay with the processor until its last picture is there. A sheet over `sheet` bytes
+ * never goes. The card holds at most `held` bytes of sheets, one under way counted whole from its first picture: past that the one no body asked with for longest is deleted first.
+ * Every body asked of the card is one gathered for the camera's view (world.ts poolCasters), so no sheet of a body out of view takes a drawing's room.
  */
-export const SHEET_LIMITS = { sheet: 4 << 20, held: 64 << 20 } as const;
+export const SHEET_LIMITS = { sheet: 4 << 20, held: 64 << 20, drawing: 256 << 10 } as const;
 
 /** The bytes a sheet's pictures take on the card: its marks, its normals, and its colours when it has them. */
-export const sheetCost = (maps: SheetMaps): number => (maps.aw * maps.ah * (maps.colours ? 2 : 1) + maps.nw * maps.nh) * 4;
+export const sheetCost = (maps: SheetSent): number => (maps.aw * maps.ah * (maps.colours ? 2 : 1) + maps.nw * maps.nh) * 4;
 
 /** What `BodyGl.warm` makes, one a call, in this order. */
 export const WARM_STEPS = ['first', 'sum', 'texel', 'page'] as const;
 
 /** What of a sheet the card holds: another array or size in any of them and its pictures are sent again. */
 const SENT = ['alpha', 'normal', 'colours', 'glow', 'glass', 'rows', 'aw', 'ah', 'nw', 'nh'] as const;
+type SheetSent = Pick<SheetMaps, (typeof SENT)[number]>;
+const sameSheet = (from: SheetSent, maps: SheetMaps): boolean => SENT.every((k) => from[k] === maps[k]);
 
 /** The sheet as the shader reads it: alpha; a flame's pixel 4, a glass 1 or 2, the part from the eighth up; the ground row from the foot in two bytes. */
-export function sheetBytes(maps: SheetMaps): Uint8Array {
+export function sheetBytes(maps: SheetSent): Uint8Array {
   const n = maps.aw * maps.ah;
   const out = new Uint8Array(n * 4);
   const { alpha, glow, glass, rows } = maps;
@@ -545,7 +559,7 @@ export function sheetBytes(maps: SheetMaps): Uint8Array {
 }
 
 /** The sheet's colours, a texel a pixel (`coloursOf`). */
-export function colourBytes(maps: SheetMaps): Uint8Array {
+export function colourBytes(maps: SheetSent): Uint8Array {
   const n = maps.aw * maps.ah;
   const out = new Uint8Array(n * 4);
   const { idx, pal } = maps.colours!;
@@ -564,30 +578,35 @@ export class BodyGl<T, Target> {
   private readonly page = new BodyPage();
   private pagePicture?: T;
   private sheets = new Map<SheetMaps, SheetCard<T>>();
+  private making?: SheetMaking<T>;
+  /** the drawings in which a sheet's bodies were left to the processor for its sake, and the last of them, until it is on the card */
+  private readonly waited = new WeakMap<SheetMaps, { n: number; at: number }>();
   private seen: unknown;
   private readonly queue: { at: BodyAt; sheet: SheetCard<T>; target: Target; tw: number; th: number }[] = [];
   private gradeRow?: GradeRow | null;
   private readonly body = [0, 0, 0, 0];
   private readonly sum = [0, 0, 0, 0];
   private warmed = 0;
-  /** the drawing (`begin` counts them) and the one the last sheet was sent in */
+  /** the drawing (`begin` counts them), and what it has sent of sheets' pictures so far: their bytes and the milliseconds they took */
   private drawing = 0;
-  private sheetAt = -1;
+  private sentNow = 0;
+  private msNow = 0;
   /**
-   * What was sent and drawn (a measure): the page's bytes, the sheets' bytes and how many, the draws, the bodies; the most sheet bytes sent in one drawing, the sheet bytes the card
-   * holds now, and the sheets deleted to stay under the limit.
+   * What was sent and drawn (a measure): the page's bytes, the sheets' bytes and how many sheets came whole, the draws, the bodies; the most bytes of sheets' pictures one drawing
+   * sent and the longest one drawing took over them in milliseconds (packed and sent), the most drawings a sheet's bodies waited for it, the sheet bytes the card holds now, and the
+   * sheets deleted to stay under the limit.
    */
-  readonly sent = { bytes: 0, sheetBytes: 0, sheets: 0, draws: 0, bodies: 0, sheetMost: 0, held: 0, dropped: 0 };
+  readonly sent = { bytes: 0, sheetBytes: 0, sheets: 0, draws: 0, bodies: 0, sendMost: 0, sendMs: 0, waitMost: 0, held: 0, dropped: 0 };
   /**
    * The asks left to the processor, by why: the body does not fit the `page` or the shared targets; its pictures or its target are of a `size` the card does not take; its sheet
-   * `waits` for a drawing in which no other sheet is sent; its sheet is too `large` to send in one drawing; every sheet the card holds is in use (`full`).
+   * `waits` (its pictures are not all there yet, or another sheet is under way); its sheet is too `large` for the card; every sheet the card holds is in use (`full`).
    */
   readonly refused = { page: 0, size: 0, waits: 0, large: 0, full: 0 };
 
   constructor(
     private readonly d: BodyDevice<T, Target>,
     private readonly shared: { p1: Target; s1: Target; s2: Target },
-    private readonly limits: { sheet: number; held: number } = SHEET_LIMITS,
+    private readonly limits: { sheet: number; held: number; drawing: number } = SHEET_LIMITS,
   ) {
     if (!littleEndian) throw new Error("the bodies' page needs bytes that run low first");
     this.page.begin();
@@ -602,6 +621,7 @@ export class BodyGl<T, Target> {
 
   private forget(): void {
     for (const m of [...this.sheets.keys()]) this.dropSheet(m);
+    if (this.making) this.dropMaking();
     if (this.pagePicture) this.d.drop(this.pagePicture);
     this.pagePicture = undefined;
     this.gradeRow = undefined;
@@ -617,6 +637,14 @@ export class BodyGl<T, Target> {
     this.d.drop(s.normal);
     if (s.colour) this.d.drop(s.colour);
     this.sent.held -= s.bytes;
+  }
+
+  /** Deletes what was sent of the sheet under way: it starts again at its next ask. */
+  private dropMaking(): void {
+    const m = this.making!;
+    this.making = undefined;
+    for (const p of m.made) this.d.drop(p);
+    this.sent.held -= m.bytes;
   }
 
   /**
@@ -639,10 +667,18 @@ export class BodyGl<T, Target> {
     return this.warmed >= WARM_STEPS.length;
   }
 
-  /** A new drawing: what was asked and not drawn is forgotten, and one new sheet may be sent again. */
-  begin(): void {
+  /**
+   * A new drawing: what was asked and not drawn is forgotten, and the sheet under way gets its next pictures, whether or not a body asks with it in this drawing. `again` is a
+   * second drawing of one frame (the pool prepared ahead after it was put out): it has only the room the frame's first drawing left.
+   */
+  begin(again = false): void {
     this.drawing++;
     this.clear();
+    if (!again) {
+      this.sentNow = 0;
+      this.msNow = 0;
+    }
+    if (this.making && this.d.ready()) this.carry();
   }
 
   private clear(): void {
@@ -678,8 +714,9 @@ export class BodyGl<T, Target> {
   }
 
   /**
-   * True when the pictures of `maps` are on the card, sent now when they were not and this drawing has sent no other sheet. Asked before a body's other work is done for the card,
-   * so a body whose sheet has to wait costs nothing more than this.
+   * True when every picture of `maps` is on the card. A sheet not there starts now when none is under way and this drawing has room for its first picture (SHEET_LIMITS), and is
+   * there at once when the drawing has room for all of them; the rest follow in the next drawings (`begin`). Asked before a body's other work is done for the card, so a body
+   * whose sheet has to wait costs nothing more than this.
    */
   holds(maps: SheetMaps): boolean {
     return this.warmedUp && this.d.ready() && this.sheetOf(maps) !== undefined;
@@ -687,7 +724,7 @@ export class BodyGl<T, Target> {
 
   private sheetOf(maps: SheetMaps): SheetCard<T> | undefined {
     const had = this.sheets.get(maps);
-    if (had && SENT.every((k) => had.from[k] === maps[k])) {
+    if (had && sameSheet(had.from, maps)) {
       had.used = this.drawing;
       return had;
     }
@@ -701,11 +738,11 @@ export class BodyGl<T, Target> {
       refused.large++;
       return undefined;
     }
-    if (this.sheetAt === this.drawing) {
-      refused.waits++;
-      return undefined;
-    }
-    // its pictures as they were sent before go first: the sheet's marks or colours came later, and a picture never changes its size
+    // changed halfway (its marks or colours came later): it starts again
+    if (this.making?.maps === maps && !sameSheet(this.making.from, maps)) this.dropMaking();
+    // a sheet that is begun is finished before another starts, and a drawing sends only what it has room for
+    if (this.making || !this.roomFor(maps.aw * maps.ah * 4)) return this.wait(maps);
+    // its pictures as they were sent before go first: a picture never changes its size
     if (had) this.dropSheet(maps);
     while (sent.held + bytes > limits.held) {
       let oldest: SheetMaps | undefined;
@@ -724,20 +761,63 @@ export class BodyGl<T, Target> {
       this.dropSheet(oldest);
       sent.dropped++;
     }
-    const sheet = this.d.picture(maps.aw, maps.ah);
-    const normal = this.d.picture(maps.nw, maps.nh);
-    const colour = maps.colours ? this.d.picture(maps.aw, maps.ah) : undefined;
-    const s: SheetCard<T> = { sheet, normal, colour, bytes, used: this.drawing, from: { alpha: maps.alpha, normal: maps.normal, colours: maps.colours, glow: maps.glow, glass: maps.glass, rows: maps.rows, aw: maps.aw, ah: maps.ah, nw: maps.nw, nh: maps.nh } };
-    this.sheets.set(maps, s);
+    this.making = { maps, bytes, made: [], from: { alpha: maps.alpha, normal: maps.normal, colours: maps.colours, glow: maps.glow, glass: maps.glass, rows: maps.rows, aw: maps.aw, ah: maps.ah, nw: maps.nw, nh: maps.nh } };
     sent.held += bytes;
-    this.d.send(sheet, 0, 0, maps.aw, maps.ah, sheetBytes(maps));
-    this.d.send(normal, 0, 0, maps.nw, maps.nh, new Uint8Array(maps.normal.buffer, maps.normal.byteOffset, maps.nw * maps.nh * 4));
-    if (colour) this.d.send(colour, 0, 0, maps.aw, maps.ah, colourBytes(maps));
-    this.sheetAt = this.drawing;
-    sent.sheets++;
+    this.carry();
+    return this.sheets.get(maps) ?? this.wait(maps);
+  }
+
+  /** Whether this drawing may send a picture of `bytes`: the first of a drawing always, another while the drawing stays within its room. */
+  private roomFor(bytes: number): boolean {
+    return this.sentNow === 0 || this.sentNow + bytes <= this.limits.drawing;
+  }
+
+  /** Sends the pictures of the sheet under way that this drawing has room for. */
+  private carry(): void {
+    for (let m = this.making; m; m = this.making) {
+      const { from } = m;
+      if (!this.roomFor((m.made.length === 1 ? from.nw * from.nh : from.aw * from.ah) * 4)) return;
+      this.sendNext();
+    }
+  }
+
+  /** A body left to the processor for its sheet's sake: counted once a drawing for the sheet. */
+  private wait(maps: SheetMaps): undefined {
+    this.refused.waits++;
+    const w = this.waited.get(maps);
+    if (!w) this.waited.set(maps, { n: 1, at: this.drawing });
+    else if (w.at !== this.drawing) {
+      w.n++;
+      w.at = this.drawing;
+    }
+    return undefined;
+  }
+
+  /** Packs and sends the next picture of the sheet under way, read as it was when its first one went; with the last one the sheet is on the card. */
+  private sendNext(): void {
+    const m = this.making!;
+    const { d, sent } = this;
+    const { from } = m;
+    const t0 = performance.now();
+    const k = m.made.length;
+    const w = k === 1 ? from.nw : from.aw;
+    const h = k === 1 ? from.nh : from.ah;
+    const bytes = w * h * 4;
+    const picture = d.picture(w, h);
+    m.made.push(picture);
+    d.send(picture, 0, 0, w, h, k === 0 ? sheetBytes(from) : k === 1 ? new Uint8Array(from.normal.buffer, from.normal.byteOffset, bytes) : colourBytes(from));
     sent.sheetBytes += bytes;
-    if (bytes > sent.sheetMost) sent.sheetMost = bytes;
-    return s;
+    this.sentNow += bytes;
+    this.msNow += performance.now() - t0;
+    if (this.sentNow > sent.sendMost) sent.sendMost = this.sentNow;
+    if (this.msNow > sent.sendMs) sent.sendMs = this.msNow;
+    if (m.made.length < (from.colours ? 3 : 2)) return;
+    this.making = undefined;
+    this.sheets.set(m.maps, { sheet: m.made[0]!, normal: m.made[1]!, colour: m.made[2], from, bytes: m.bytes, used: this.drawing });
+    sent.sheets++;
+    const waited = this.waited.get(m.maps);
+    if (waited && waited.n > sent.waitMost) sent.waitMost = waited.n;
+    this.waited.delete(m.maps);
   }
 
   /** Draws every body asked since `begin`, lit under `grade` (the evening's, when the knee reads it). */

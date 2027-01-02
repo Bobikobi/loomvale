@@ -1,7 +1,7 @@
 /**
  * The town wall's west corner, where the ground outside (12,8) and inside (13,8) once lay side by side, one level apart: no step went up or down there, and a jump did. The map shuts 13,8 and
  * the wall's own line runs through it, so the ground on both sides is still stood on and nothing goes from one to the other. 14,7, before the notice board, is open in its place: Maru's
- * door is come to by it. (DECISIONS 2026-12-27.)
+ * door is come to by it. (DECISIONS 2026-12-27.) Maru stands on 13,8 itself, inside the wall; 12,7, where he stood outside it, is shut (DECISIONS 2027-01-02).
  */
 import { type Bundle, type Tile, adaptState, flightRule, jumpRule, makeWalkable, newState, npcTile, step, stepRuleFor, walkDistance } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
@@ -9,9 +9,11 @@ import { describe, expect, test } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { bodyGroundOf } from '../src/body-ground';
 import { type FlightGround, hopLanding, planFlight } from '../src/flight';
+import { wayIn } from '../src/home-hours';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { insidePolygon, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
+import { besideOf } from '../src/townsfolk';
 import { ART_PX, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
 
 import { blocks } from './helpers/valley-files';
@@ -74,12 +76,14 @@ const IN: readonly Tile[] = [[13, 7], [14, 7], [15, 7], [14, 8], [15, 8], [15, 9
 const has = (all: readonly Tile[], t: readonly number[]): boolean => all.some(([x, y]) => x === t[0] && y === t[1]);
 
 describe('the town wall at its west corner', () => {
-  test('a new player comes to Maru and to the square by the ways and the lengths they always had', () => {
+  test('a new player comes to the wall, to the square and to his door by the ways and the lengths they always had', () => {
     const wake: Tile = [6, 12];
     expect(walkDistance(b, state, wake, [11, 7], 60)).toBe(10);
     expect(walkDistance(b, state, wake, [12, 8], 60)).toBe(10);
     expect(walkDistance(b, state, wake, [17, 7], 60)).toBe(20);
     expect(walkDistance(b, state, wake, [13, 7], 60), 'his door, round by the stair').toBe(22);
+    // the town's square comes before him in the opening: from there he is three steps away, and no longer round by the stair
+    expect(walkDistance(b, state, [17, 7], [14, 7], 60)).toBe(3);
   });
 
   test('Maru answers from the tile before him, and not from two away', () => {
@@ -91,9 +95,9 @@ describe('the town wall at its west corner', () => {
     const his = Object.values(b.quests).filter((q) => q.giver === 'core/elder');
     const ready = (q: (typeof his)[number]): Record<string, 'done'> => Object.fromEntries((q.requires ?? []).map((id) => [id, 'done'] as const));
     const said = (at: Tile): string[] => his.map((q) => asked(q.id, at, ready(q)));
-    const near = said([12, 8]);
+    const near = said([13, 7]);
     expect(near.filter((e) => e === '').length, near.join(' / ')).toBeGreaterThan(0);
-    const far = said([12, 9]);
+    const far = said([15, 7]);
     for (const [i, e] of near.entries()) if (e === '') expect(far[i], his[i]!.id).toBe('That is too far away.');
   });
 
@@ -120,7 +124,7 @@ describe('the town wall at its west corner', () => {
     saved.player.at = [14, 9];
     const behind = adaptState(b, saved)!.player.at;
     expect(has([[14, 8], [13, 7], [14, 7], [15, 9], [15, 8]], behind), `opens on ${behind}`).toBe(true);
-    // and one saved before Maru stays where it is
+    // and one saved where he was met outside the wall stays where it is
     saved.player.at = [12, 8];
     expect(adaptState(b, saved)!.player.at).toEqual([12, 8]);
   });
@@ -141,17 +145,46 @@ describe('the town wall at its west corner', () => {
       }
     };
     look(b.map, 'map');
-    // Maru's own place is three tiles square; he stands in its middle, outside the wall
-    expect(found.filter((f) => !f.endsWith(' core/elder-house'))).toEqual([]);
-    expect(npcTile(b, 'core/elder')).toEqual([12, 7]);
+    // Maru's own place is three tiles square, and the tile it names for him is 13,8: a tile nobody else can stand on
+    const house = b.map.slots.findIndex((s) => s.id === 'core/elder-house');
+    expect(found.filter((f) => !f.endsWith(' core/elder-house') && !f.startsWith(`map.slots.${house}.tiles.0`))).toEqual([]);
+    expect(npcTile(b, 'core/elder')).toEqual([13, 8]);
     // the way home is along the row a townsperson stands on, then up to the door (`wayIn`)
     for (const { id, home } of Object.values(b.npcs)) {
       const at = npcTile(b, id);
       if (!at || !home) continue;
       const [x0, x1] = [Math.min(at[0], home.door[0]), Math.max(at[0], home.door[0])];
       const [y0, y1] = [Math.min(at[1], home.door[1]), Math.max(at[1], home.door[1])];
-      expect(on(x0, at[1], x1 - x0 + 1) || on(home.door[0], y0, 1, y1 - y0 + 1), `${id} walks home over a shut tile`).toBe(false);
+      const way: Tile[] = [];
+      for (let x = x0; x <= x1; x++) way.push([x, at[1]]);
+      for (let y = y0; y <= y1; y++) way.push([home.door[0], y]);
+      expect(way.filter(([x, y]) => on(x, y) && !(x === at[0] && y === at[1])), `${id} walks home over a shut tile`).toEqual([]);
     }
+  });
+
+  test('Maru, his way home and whoever speaks to him in the town are on one side of the wall', () => {
+    const [x, y] = npcTile(b, 'core/elder')!;
+    const feet = [(x + 0.5) * ART_PX + besideOf(b, 'core/elder'), (y + 1) * ART_PX] as const;
+    const { door } = b.npcs['core/elder']!.home!;
+    expect(inTown(feet)).toBe(true);
+    const way = wayIn(feet, (door[0] + 0.5) * ART_PX, (door[1] + 1) * ART_PX);
+    for (const [i, p] of way.slice(1).entries()) expect(over(way[i]!, p), `leg ${i}`).toBe(false);
+    // her body comes up to him from before his door and is stopped at his feet, not in him
+    const w = new Walker();
+    [w.x, w.y] = [feet[0], (y - 0.5) * ART_PX];
+    for (let f = 0; f < 240; f++) w.frame([0, 1], 1000 / 60, LIGHT_STEP_MS, walk, discs);
+    expect(w.y).toBeGreaterThan((y - 0.5) * ART_PX + 16);
+    expect(w.y).toBeLessThan(feet[1] - 14);
+    expect(ground.told(w.x, w.y, [13, 7]), 'she is told on his doorstep, beside him').toEqual([]);
+    // down the middle of the tile she goes by his side, into the corner behind the shed, and never over the wall
+    const by = new Walker();
+    [by.x, by.y] = [(x + 0.5) * ART_PX, (y - 0.5) * ART_PX];
+    for (let f = 0; f < 240; f++) {
+      const from = [by.x, by.y];
+      by.frame([0, 1], 1000 / 60, LIGHT_STEP_MS, walk, discs);
+      expect(over(from, [by.x, by.y]), `over the wall at ${by.x},${by.y}`).toBe(false);
+    }
+    expect(inTown([by.x, by.y]), `${by.x},${by.y}`).toBe(true);
   });
 
   test('no step, no jump and no flight of the kernel goes from one side to the other', () => {
@@ -344,7 +377,7 @@ describe('the town wall at its west corner', () => {
   test('nobody walks into Maru: his tile is her body\'s ground, and his feet hold her on every side, a sole\'s width off his figure', () => {
     // his place as it is drawn: a figure 26 px wide, its soles at the tile's lower edge
     const at = npcTile(b, 'core/elder')!;
-    const [cx, sole] = [(at[0] + 0.5) * ART_PX, (at[1] + 1) * ART_PX];
+    const [cx, sole] = [(at[0] + 0.5) * ART_PX + besideOf(b, 'core/elder'), (at[1] + 1) * ART_PX];
     const inHim = (x: number, y: number): boolean => Math.abs(x - cx) < 13 && Math.abs(y + SOLE_DRAWN - sole) < 8;
     const learnt = new Walker() as unknown as { outline: unknown };
     const reached: string[] = [];

@@ -88,6 +88,7 @@ const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'chec
   drop: { t: 'drop', item: 'a', qty: 1, at },
   arrange: { t: 'arrange', from: at, to: at },
   sort: { t: 'sort' },
+  quick: { t: 'quick', place: 0, item: 'a' },
   pickup: { t: 'pickup', item: 'a', at, qty: 1 },
   takepack: { t: 'takepack', pack: 1, at },
   takepackitem: { t: 'takepackitem', pack: 1, index: 0, at },

@@ -30,7 +30,7 @@ function land(cull: PaintedOffview<Drawn>) {
       destroy: () => undefined,
     };
     const box = leanBoxOf(at.x, at.y, piece.w, piece.h, pieceLean(piece), ART);
-    return { spr, shown, box, bm: new BushMesh(mesh, spr, 1, {} as MeshGeometry, piece.w, piece.h, false) };
+    return { spr, shown, box, bm: new BushMesh(mesh, spr, 1, {} as MeshGeometry, false) };
   });
   return { list, bushes };
 }

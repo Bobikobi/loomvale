@@ -135,7 +135,7 @@ import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { bleedOf, bushHold, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, crownSized, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
@@ -798,10 +798,10 @@ interface Leaner {
   lean: number;
   shown: number;
   /** a leafy bush drawn in clumps (painted-clumps.ts): how many, and the mesh that draws them (painted-clump-mesh.ts) while the see-through does not need the sprite */
-  clump?: { n: number };
+  clump?: { n: number; lean: number };
   mesh?: BushMesh;
   /** a bush she can walk into: its clumps' middles and half widths (world px) and the push each has now (painted-bush-part.ts) */
-  part?: { clumps: PartClump[]; push: number[] };
+  part?: { clumps: PartClump[]; push: number[] }; // push in art px
   /** where it stands in world px: the wind is worked out only for a piece near the view (stepWind) */
   box: LeanBox;
   /** ground cover only: 0 where the foot stands on a wall or in water, how much of the sun is on it (1 to 1 - SHADE_SWAY), and its bend from the walker now (frames, signed) */
@@ -1259,6 +1259,7 @@ export class PaintedMount {
   private windDone = new Set<string>();
   /** the leans of the bush being stepped (kept so the step makes none a frame) */
   private clumpLeans: number[] = [];
+  private clumpRipples: number[] = [];
   private partAt: number | undefined;
   /** the bushes drawn as meshes, by their sprite: where the sprite's own setters (tint, alpha, visibility, depth) and the see-through reach the mesh */
   private meshes = new Map<Phaser.GameObjects.Sprite, BushMesh>();
@@ -4293,7 +4294,7 @@ export class PaintedMount {
   }
 
   /**
-   * A unit's leafy bushes as meshes (track #1310): each wide enough bush is cut from its own painted pixels into 2 or 3 leaf clumps, the clumps of all of them are laid as strips in one sheet
+   * A unit's leafy bushes and small oaks as meshes (track #1310): each wide enough bush is cut from its own painted pixels into 2 or 3 leaf clumps, the clumps of all of them are laid as strips in one sheet
    * a unit, and each bush gets a mesh whose rows lean by its clumps' own lean (painted-clump-mesh.ts). The sprite stays as it is, on the wind sheet at its drawn frame, for everything that
    * reads it; it is kept off the camera while the mesh shows. Nothing is made under the canvas renderer (Mesh2D has no canvas draw): there the bush leans as one sprite, as with `hold=noclumps`.
    */
@@ -4303,7 +4304,7 @@ export class PaintedMount {
     const tiles = this.tiles!;
     const textures = this.world.textures;
     // Pieces joined to a tree keep the sprite that grows and falls with its trunk.
-    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.mesh && !this.treeByPiece.has(l.o.i) &&
+    const want = this.leaners.filter((l) => !l.cover && (l.o.kind === 'bush' || (l.o.kind === 'oak' && crownSized(l.o.w, l.o.h))) && !l.mesh && !this.treeByPiece.has(l.o.i) &&
       tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
     if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
     const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {
@@ -4317,34 +4318,43 @@ export class PaintedMount {
     };
     const bushes: ClumpBush[] = [];
     const owner: Leaner[] = [];
+    const holds: (number | undefined)[] = [];
     for (const l of want) {
       yield;
       if (!this.windDone.has(wk) || !textures.exists(ck) || !textures.exists(nk)) return;
       const at = tiles.pieces[this.scene.objects.indexOf(l.o)]!;
       const colour = read(ck, at[1]!, at[2]!, l.o.w, l.o.h);
-      if (!isLeafy(colour, l.o.w, l.o.h)) continue;
+      const oak = l.o.kind === 'oak';
+      if (!oak && !isLeafy(colour, l.o.w, l.o.h)) continue;
+      const hold = oak ? crownHold(colour, l.o.w, l.o.h) : bushHold(colour, l.o.w, l.o.h);
+      if (oak && hold === undefined) continue;
+      // a crown is larger than a bush: its cut is a step of its own
+      if (oak) yield;
       const cut = cutClumps(colour, l.o.w, l.o.h, clumpCountOf(l.o.w));
       if (cut.n < 2) continue;
-      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks: clumpMasks(cut, l.o.w, l.o.h, CLUMP_BLEED) });
+      if (oak) yield;
+      if (!this.windDone.has(wk) || !textures.exists(nk)) return;
+      const masks = clumpMasks(cut, l.o.w, l.o.h, bleedOf(oak ? CROWN.lean : CLUMP_LEAN));
+      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks, cells: clumpCells(masks, l.o.w, l.o.h) });
       owner.push(l);
+      holds.push(hold);
     }
     if (!bushes.length) return;
-    const WIDE = 2048;
-    const { at, high } = layoutMesh(bushes, WIDE);
+    const { at, wide, high } = layoutMesh(bushes);
     if (high > MESH_SHEET_MAX) return;
-    const outC = new Uint8ClampedArray(WIDE * high * 4);
-    const outN = blankRelief(WIDE, high);
+    const outC = new Uint8ClampedArray(wide * high * 4);
+    const outN = blankRelief(wide, high);
     for (const [b, bush] of bushes.entries()) {
-      paintMesh(bush, at[b]!, outC, outN, WIDE);
+      paintMesh(bush, at[b]!, outC, outN, wide);
       if (b % 6 === 5) yield;
     }
     yield;
     if (!this.windDone.has(wk)) return;
     const canvasOf = (data: Uint8ClampedArray): HTMLCanvasElement => {
       const c = document.createElement('canvas');
-      c.width = WIDE;
+      c.width = wide;
       c.height = high;
-      c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, WIDE, high), 0, 0);
+      c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, wide, high), 0, 0);
       return c;
     };
     const key = `painted:clumpmesh@${wk}`;
@@ -4362,7 +4372,7 @@ export class PaintedMount {
     const cam = w.cameras.main;
     for (const [b, bush] of bushes.entries()) {
       const l = owner[b]!;
-      const g = meshGeometry(bush, at[b]!, WIDE, high);
+      const g = meshGeometry(bush, at[b]!, wide, high, holds[b]);
       const mesh = new Phaser.GameObjects.Mesh2D(w, l.spr.x, l.spr.y, key, g.vertices, [], false);
       mesh.indicesOrdered = g.indices;
       mesh.useOrderedIndices = true;
@@ -4371,14 +4381,14 @@ export class PaintedMount {
       // the mesh takes the sprite's place in the display list, so a depth tie against a piece beside it breaks as it did
       w.children.moveTo(mesh, w.children.getIndex(l.spr));
       // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
-      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h, this.seeMasks.has(l.spr));
+      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, this.seeMasks.has(l.spr));
       m.setDepth(l.spr.depth);
       m.setAlpha(l.spr.alpha);
       m.setTint(l.spr.tintTopLeft);
       m.setReach(inReach(l.box, cam.worldView));
       l.mesh = m;
-      l.clump = { n: bush.masks.length };
-      if (enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
+      l.clump = { n: bush.masks.length, lean: l.o.kind === 'oak' ? CROWN.lean : CLUMP_LEAN };
+      if (l.o.kind === 'bush' && enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
       this.meshes.set(l.spr, m);
       // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
       l.spr.setFrame(`${l.o.i}:0`);
@@ -5788,6 +5798,10 @@ export class PaintedMount {
     return paintedLamps(this.lampHeads(), this.origin[0], this.origin[1]);
   }
 
+  torchHoopOrigin(): readonly [number, number] | undefined {
+    return this.scene.id === 'valley-v1' && drawn(true, this.hold, 'walls') ? this.origin : undefined;
+  }
+
   /** The painted houses' chimney tops in world px, each with its house's ground row and the house (its emitters' 'chimney' rows; a land with none has none). */
   private chimneys(): { x: number; y: number; ground: number; house: string }[] {
     const [ox, oy] = this.origin;
@@ -6959,30 +6973,36 @@ export class PaintedMount {
 
   /**
    * A bush she walks into parts (painted-bush-part.ts): while her feet stand in the bush's foot band each clump eases away from her along the across axis, and back when she leaves.
-   * The push (world px) is added to the clump's lean in art px; at rest it is 0, so the picture is the wind's alone. Held off by `nopart`.
+   * The mesh gets the pushes in art px when any clump is moving aside. Held off by `nopart`.
    */
-  private stepPart(l: Leaner, ks: number[], dt: number): void {
+  private stepPart(l: Leaner, dt: number): readonly number[] | undefined {
     const part = l.part!;
     const p = this.world.player;
     const spr = l.spr;
     const inBand = p.visible && Math.abs(p.y - spr.y) <= PART_BAND;
+    let active = false;
     for (let j = 0; j < part.push.length; j++) {
       const target = inBand ? partTarget(part.clumps[j]!, p.x, PART_FIG_HALF) : 0;
       const now = part.push[j]!;
       if (target === 0 && now === 0) continue;
-      const next = easePush(now, target, dt);
+      const next = easePush(now / ART, target, dt) * ART;
       part.push[j] = next;
-      ks[j] = ks[j]! + next * ART;
+      if (next !== 0) active = true;
     }
+    return active ? part.push : undefined;
   }
 
-  /** a bush in clumps: each clump's lean now (the one gust with a lag of its own), set on the mesh's rows */
+  /** a bush in clumps: each clump's lean now (the gust at its place) and its ripple, set on the mesh's bands */
   private stepClumps(l: Leaner, t: number, dt: number): void {
     const ks = this.clumpLeans;
-    ks.length = l.clump!.n;
-    for (let j = 0; j < ks.length; j++) ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind);
-    if (l.part) this.stepPart(l, ks, dt);
-    l.mesh!.lean(ks);
+    const qs = this.clumpRipples;
+    ks.length = qs.length = l.clump!.n;
+    for (let j = 0; j < ks.length; j++) {
+      ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind, l.clump!.lean);
+      qs[j] = clumpRippleNow(l.o.i, j, this.windTime);
+    }
+    const pushes = l.part ? this.stepPart(l, dt) : undefined;
+    l.mesh!.lean(ks, qs, pushes);
   }
 
   /**
@@ -7072,9 +7092,9 @@ export class PaintedMount {
   /**
    * The figure's edge: one art pixel all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
    * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
+   * At night the scene also calls it just before the night pool reads the bodies: an edge that came only after the update made the pool lay a lit figure twice at every breath.
    */
-  private stepEdge(): void {
-    this.stepFolkEdge();
+  stepEdge(): void {
     if (!this.edgeOn) {
       for (const e of this.edge) e.setVisible(false);
       return;
@@ -7116,8 +7136,9 @@ export class PaintedMount {
   /**
    * The town people's edge (the owner's pick of 07.12, hub card people-town-0712b: "each townsperson wears the figure's own edge"): the same eight flat copies and the same tint
    * rule as the figure's, in the ground under each one's own feet, behind them. Follows what the scene does to them (the breath's scale, the blink's frame, the fire's hiding).
+   * The scene calls it once their bodies are set and before the night pool reads them: an edge that came later made the pool lay a lit person twice at every breath.
    */
-  private stepFolkEdge(): void {
+  stepFolkEdge(): void {
     const w = this.world;
     const people = w.people ?? [];
     // a person the scene no longer holds (rebuilt or destroyed) leaves its eight copies behind otherwise

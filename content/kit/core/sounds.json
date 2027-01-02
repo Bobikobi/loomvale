@@ -236,6 +236,7 @@
     "painted/sign": { "silent": "a painted board fixed to its post" },
     "painted/snag": { "silent": "bare wood with no leaves to rustle" },
     "painted/stall": { "silent": "a stall's boards and cloth standing still" },
+    "painted/torch-hoop": { "acted": "sfx:pickup", "falls": "sfx:latch", "lives": "sfx:sizzle" },
     "painted/terrace": { "silent": "a wall of laid stone" },
     "painted/totem": { "silent": "a carved post standing still" },
     "painted/well": { "silent": "a well whose water lies far down" },

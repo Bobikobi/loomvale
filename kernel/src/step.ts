@@ -43,7 +43,7 @@ import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
-import { LYING_TORCHES, branchFire, hasRoomForBranch, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
+import { LYING_TORCHES, branchFire, enteringTorchHoop, hasRoomForBranch, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, torchHoopAt, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -87,6 +87,7 @@ import {
   isTorchFire,
   BURNING_BRANCH,
   TOWN_TORCH_KERNEL,
+  TORCH_HOOP_KERNEL,
   kernelBefore,
   gradeShift,
   hourOf,
@@ -98,6 +99,7 @@ import {
   nightFalls,
   nodeVerb,
   powerCap,
+  QUICK_PLACES,
   professionLevel,
   hpCap,
   nodeCost,
@@ -112,6 +114,7 @@ import {
   verbLevel,
   valleyDay,
   type PublicState,
+  type QuickPlaces,
   type SearchState,
 } from './state';
 import { holds } from './story';
@@ -125,8 +128,9 @@ export type Action =
   /**
    * Pick the race and begin: the seed draws the wake pocket. `starter` is the format 1 word, still
    * read so a logged game replays: it names the race and the pocket the old starter became.
+   * `places` begins the game with its quick places filling by themselves (kernel 0.80); a log without it replays as it played.
    */
-  | { t: 'start'; race?: string; starter?: string; name: string; look?: number }
+  | { t: 'start'; race?: string; starter?: string; name: string; look?: number; places?: true }
   | { t: 'carve'; name: string }
   /** work one unit of a node (the client asks again when the unit ends, until the player stops); `grade` is a field of format-1 logs, read and set aside */
   | { t: 'gather'; node: string; grade?: number; at: Tile; grow?: true }
@@ -173,6 +177,8 @@ export type Action =
   | { t: 'arrange'; from: Tile; to: Tile }
   /** repack the bag: the largest area first, then the taller, then by item id, each at the first free spot */
   | { t: 'sort' }
+  /** put a thing of the bag in a quick place, 0 to 7, or empty the place (null); a thing stands in one place, so one that had another leaves it, and what was here takes that one */
+  | { t: 'quick'; place: number; item: string | null }
   /** pick a dropped thing up again from the tile the player stands on; `qty` takes part of a pile (left out: all of it) */
   /** `item` is a thing of the pile here, or the fire id of a burning torch here or beside her (`torchFireId`) */
   | { t: 'pickup'; item: string; at: Tile; qty?: number }
@@ -220,6 +226,8 @@ export type GameEvent =
   | { e: 'torch_lit'; item: string }
   /** it went out: it left the hand unthrown, its bearer fell, or the throw ended in water */
   | { e: 'torch_out'; item: string }
+  | { e: 'torch_hung'; hoop: string; item: string }
+  | { e: 'torch_taken'; hoop: string }
   | { e: 'setdown'; kind: string; at: Tile; count: number }
   | { e: 'push'; kind: string; from: Tile; at: Tile }
   /** First touch and rest of a throw. A null rest means it sank. */
@@ -745,6 +753,8 @@ function act(ctx: Ctx, a: Action): void {
       return arrange(ctx, a.from, a.to);
     case 'sort':
       return sortBag(ctx);
+    case 'quick':
+      return placeQuick(ctx, a.place, a.item);
     case 'pickup':
       return pickUp(ctx, a.item, a.qty);
     case 'takepack':
@@ -853,6 +863,8 @@ function start(ctx: Ctx, a: Extract<Action, { t: 'start' }>): void {
     const layer = w?.look === true ? s.player.looks : s.player.worn;
     if (w && (s.player.bag[stack.item] ?? 0) > 0 && !Object.values(layer).includes(stack.item)) wear(ctx, stack.item, undefined);
   }
+  // after the outfit: what is worn from the first morning takes no place
+  if (a.places) s.player.quick = emptyPlaces();
 }
 
 /** The tile a node or a dig spot is worked on. One the map moved stands on its old tiles too, for a logged action only (`map.moved_nodes`): a live one reaches it where it stands now. */
@@ -1257,9 +1269,11 @@ function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   if (itemId === BURNING_BRANCH && !kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTorch(b, itemId)) {
     const fire = branchFire(b, s, fireId, tick);
     if (!fire) refuse('There is no fire there to take a branch from.');
-    checkAt(ctx, at, fire.rect);
+    checkTorchSource(ctx, fireId, fire, at);
     if (!fire.burns) refuse('The fire is out.');
-    return takeBurningBranch(ctx, tick + 50_000);
+    takeBurningBranch(ctx, tick + 50_000);
+    if (fire.hoop) ctx.events.push({ e: 'torch_taken', hoop: fireId });
+    return;
   }
   if (isTorch(b, itemId)) return lightTorch(ctx, fireId, itemId, at);
   const own = fireId === OWN_FIRE ? s.player.own : null;
@@ -1413,12 +1427,18 @@ function light(ctx: Ctx, at: Tile): void {
 
 // ------------------------------------------------------------------ the torch
 
+/** A wall hoop is only reached from its own steps, or from their foot. */
+function checkTorchSource(ctx: Ctx, id: string, fire: { rect: Rect; hoop?: true }, at: Tile): void {
+  checkAt(ctx, at, fire.rect);
+  if (fire.hoop && torchHoopAt(ctx.b, at) !== id) refuse('That is too far away.');
+}
+
 /** The torch in the hand held to a burning fire: the fire gives its flame and loses nothing. */
 function lightTorch(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const { b, s } = ctx;
   const fire = lightingFire(b, s, fireId, ctx.tick, ctx.replay === true);
   if (!fire) refuse('There is no fire there.');
-  checkAt(ctx, at, fire.rect);
+  checkTorchSource(ctx, fireId, fire, at);
   const held = heldTorch(b, s);
   if (!kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, at)) refuse('Torches go out in town.');
   if (held?.item !== itemId) refuse('Take the torch in your hand first.');
@@ -1532,9 +1552,13 @@ function putTorchOut(ctx: Ctx): void {
   ctx.events.push({ e: 'torch_out', item });
 }
 
-function douseInTown(ctx: Ctx): void {
+function douseInTown(ctx: Ctx, from?: Tile): void {
   const { b, s } = ctx;
-  if (s.player.torchLit !== undefined && !kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, s.player.at)) putTorchOut(ctx);
+  const item = s.player.torchLit;
+  if (item === undefined || kernelBefore(s.kernel, TOWN_TORCH_KERNEL) || !isTownTile(b, s.player.at)) return;
+  const hoop = from && !kernelBefore(s.kernel, TORCH_HOOP_KERNEL) ? enteringTorchHoop(b, from, s.player.at) : undefined;
+  putTorchOut(ctx);
+  if (hoop) ctx.events.push({ e: 'torch_hung', hoop, item });
 }
 
 // ------------------------------------------------------------------ the sea crossing
@@ -2394,7 +2418,7 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   if (fallIfDown(ctx)) return true;
   p.at = [at[0], at[1]];
   p.movedAt = tick;
-  douseInTown(ctx);
+  douseInTown(ctx, before);
   gradeEvents(ctx, before);
   if (isSafe(b, s, at)) {
     if (ctx.walkOut === undefined) reachSafety(ctx);
@@ -2945,6 +2969,34 @@ function sortBag(ctx: Ctx): void {
   s.player.layout = packed.layout;
 }
 
+const emptyPlaces = (): QuickPlaces => ({ at: Array.from({ length: QUICK_PLACES }, () => null), had: [] });
+
+/** Put a thing in a quick place, or empty it; no time passes. */
+function placeQuick(ctx: Ctx, place: number, item: string | null): void {
+  const p = ctx.s.player;
+  if (!Number.isSafeInteger(place) || place < 0 || place >= QUICK_PLACES) refuse('There is no such place.');
+  const quick = p.quick ?? emptyPlaces();
+  if (item === null) {
+    if (quick.at[place] === null) refuse('That place is empty.');
+    quick.at[place] = null;
+    return;
+  }
+  const from = quick.at.indexOf(item);
+  if (!Object.hasOwn(ctx.b.items, item) || (from < 0 && (p.bag[item] ?? 0) < 1)) refuse('You do not have that.');
+  if (from >= 0) quick.at[from] = quick.at[place]!;
+  quick.at[place] = item;
+  if (!quick.had.includes(item)) quick.had.push(item);
+  p.quick = quick;
+}
+
+/** A thing that came into the bag takes the first free quick place, once in a game for each id. */
+function fillQuick(p: State['player'], item: string): void {
+  const free = p.quick?.at.indexOf(null) ?? -1;
+  if (!p.quick || free < 0 || p.quick.had.includes(item)) return;
+  p.quick.at[free] = item;
+  p.quick.had.push(item);
+}
+
 /** Put down what is not worn on the player's tile (DECISIONS.md, 2026-10-23). */
 function drop(ctx: Ctx, itemId: string, qty: number): void {
   const p = ctx.s.player;
@@ -3265,6 +3317,7 @@ function gain(ctx: Ctx, itemId: string, qty: number, fresh = true): void {
     recordHuntBatches(stock.bag, itemId, [{ qty, until }]);
   }
   ctx.events.push({ e: 'gain', item: itemId, qty });
+  fillQuick(s.player, itemId);
   if (!s.player.journal.includes(itemId)) {
     s.player.journal = [...s.player.journal, itemId].sort();
     ctx.events.push({ e: 'discover', item: itemId });

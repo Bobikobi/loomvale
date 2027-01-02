@@ -19,8 +19,8 @@ const GLOW = 0xffe28c;
 const FADE_MS = 350;
 /** the peek starts this much nearer than the fit and rises to it while it fades in */
 const RISE = 1.15;
-/** the screen's own bands: the HUD's boxes and the touch controls; a peek fits between them */
-const KEEP = '.top .hud, .top .tracker, .touch .pad, .touch .tbtns';
+/** the screen's own bands: the HUD's boxes, the bar and the touch controls; a peek fits between them */
+const KEEP = '.top .hud, .top .tracker, .bar, .touch .pad, .touch .tbtns';
 /** a margin around the frame, in screen px */
 const EDGE = 8;
 
