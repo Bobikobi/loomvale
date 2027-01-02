@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { hashOf, near, newState, npcTile, step, widenSeed, type Action, type Bundle, type State } from '@game/kernel';
+import { hashOf, makeWalkable, near, newState, npcTile, step, widenSeed, type Action, type Bundle, type State } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -56,8 +56,11 @@ describe('a step beside a character where they stood before a map moved them', (
 
   test.each(STEPS)('%s beside today’s tile leaves the same state hash with the rows and without them, live and replayed', (_name, today, action) => {
     const [x, y] = today();
+    // below them, or above where that is shut: Maru is spoken to from his doorstep
+    const stand = makeWalkable(bare, true);
+    const at = ([[x, y + 1], [x, y - 1]] as Tile[]).find(([tx, ty]) => stand(tx, ty, started.player))!;
     const hashes = [bare, rows].flatMap((b) => [false, true].map((replay) => {
-      const r = from(b, [x, y + 1], action, replay);
+      const r = from(b, at, action, replay);
       if (!r.ok) throw new Error(r.error);
       return hashOf(r.state);
     }));
