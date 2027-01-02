@@ -23,12 +23,10 @@ import type { GradeRow, GradeTop } from './grade-shader';
 import { CASTER_LIGHT, GLASS } from './light';
 import { type BodyAsk, type BodyAt, BodyPage, F, H, L, LIGHT, MAX_LIGHTS, P1_H, P1_MOST, P1_STEPS, P1_W, PAGE_H, PAGE_W, S1_H, S1_W, MAX_BODIES, MAX_PARTS, littleEndian } from './pool-body-page';
 import type { CardRenderer } from './pool-box-gl';
-import { KNEE, type SheetMaps } from './pool-casters';
+import { KNEE, PIECE_RIM, type SheetMaps } from './pool-casters';
 import type { PoolRenderer } from './pool-gl';
 import { SQUASH } from './ring';
 
-/** A painted piece's rim, art px (pool-casters.ts rimOf). */
-const PIECE_RIM = 2;
 const SHIFT = Math.log2(PAGE_W);
 if (!Number.isInteger(SHIFT)) throw new Error(`the bodies' page is ${PAGE_W} wide: not a power of two`);
 
@@ -502,14 +500,11 @@ interface SheetCard<T> {
   sheet: T;
   normal: T;
   colour?: T;
-  from: readonly unknown[];
-  aw: number;
-  ah: number;
-  nw: number;
-  nh: number;
+  from: Pick<SheetMaps, (typeof SENT)[number]>;
 }
 
-const partsOf = (maps: SheetMaps): readonly unknown[] => [maps.alpha, maps.normal, maps.colours, maps.glow, maps.glass, maps.rows];
+/** What of a sheet the card holds: another array or size in any of them and its pictures are sent again. */
+const SENT = ['alpha', 'normal', 'colours', 'glow', 'glass', 'rows', 'aw', 'ah', 'nw', 'nh'] as const;
 
 /** The sheet as the shader reads it: alpha; a flame's pixel 4, a glass 1 or 2, the part from the eighth up; the ground row from the foot in two bytes. */
 export function sheetBytes(maps: SheetMaps): Uint8Array {
@@ -620,19 +615,19 @@ export class BodyGl<T, Target> {
   }
 
   private sheetOf(maps: SheetMaps): SheetCard<T> {
-    const from = partsOf(maps);
-    let s = this.sheets.get(maps);
-    if (s && s.from.every((v, k) => v === from[k])) return s;
-    const sized = s !== undefined && s.aw === maps.aw && s.ah === maps.ah && s.nw === maps.nw && s.nh === maps.nh;
-    const sheet = sized ? s!.sheet : this.picture(maps.aw, maps.ah);
-    const normal = sized ? s!.normal : this.picture(maps.nw, maps.nh);
-    const colour = maps.colours ? ((sized && s!.colour) || this.picture(maps.aw, maps.ah)) : undefined;
+    const had = this.sheets.get(maps);
+    if (had && SENT.every((k) => had.from[k] === maps[k])) return had;
+    // pictures of the same size are written over; of another size they are left to the card until the context goes (a sheet does not change its size)
+    const sized = had !== undefined && had.from.aw === maps.aw && had.from.ah === maps.ah && had.from.nw === maps.nw && had.from.nh === maps.nh;
+    const sheet = sized ? had.sheet : this.picture(maps.aw, maps.ah);
+    const normal = sized ? had.normal : this.picture(maps.nw, maps.nh);
+    const colour = maps.colours ? ((sized && had.colour) || this.picture(maps.aw, maps.ah)) : undefined;
     this.d.send(sheet, 0, 0, maps.aw, maps.ah, sheetBytes(maps));
     this.d.send(normal, 0, 0, maps.nw, maps.nh, new Uint8Array(maps.normal.buffer, maps.normal.byteOffset, maps.nw * maps.nh * 4));
     if (colour) this.d.send(colour, 0, 0, maps.aw, maps.ah, colourBytes(maps));
     this.sent.sheets++;
     this.sent.sheetBytes += (maps.aw * maps.ah * (colour ? 2 : 1) + maps.nw * maps.nh) * 4;
-    s = { sheet, normal, colour, from, aw: maps.aw, ah: maps.ah, nw: maps.nw, nh: maps.nh };
+    const s: SheetCard<T> = { sheet, normal, colour, from: { alpha: maps.alpha, normal: maps.normal, colours: maps.colours, glow: maps.glow, glass: maps.glass, rows: maps.rows, aw: maps.aw, ah: maps.ah, nw: maps.nw, nh: maps.nh } };
     this.sheets.set(maps, s);
     return s;
   }

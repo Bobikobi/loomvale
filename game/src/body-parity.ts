@@ -29,7 +29,7 @@ interface Target {
 const ROOM = 8;
 
 /** A bare WebGL2 context as the bodies' card. */
-function bareCard(gl: WebGL2RenderingContext, passes: number, lutMax: number): BodyDevice<WebGLTexture, Target> & { target(w: number, h: number): Target; pixels(t: Target, w: number, h: number): Uint8Array } {
+function bareCard(gl: WebGL2RenderingContext, passes: number, lutMax: number): BodyDevice<WebGLTexture, Target> & { target(w: number, h: number): Target; pixels(t: Target): Uint8Array } {
   const programs = bodyPrograms(passes, lutMax).map((text, k) => {
     const program = gl.createProgram()!;
     for (const [kind, src] of [[gl.VERTEX_SHADER, text.vs], [gl.FRAGMENT_SHADER, text.fs]] as const) {
@@ -117,14 +117,20 @@ function bareCard(gl: WebGL2RenderingContext, passes: number, lutMax: number): B
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`body parity: a target of ${w} x ${h} is not whole`);
       return { f, t, w, h };
     },
-    // the texels of the target's top left `w` x `h`, its first row first (the target's first row is the card's last)
-    pixels: (target, w, h) => {
+    // the target's texels, its first row first (the target's first row is the card's last)
+    pixels: (target) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.f);
       const all = new Uint8Array(target.w * target.h * 4);
       gl.readPixels(0, 0, target.w, target.h, gl.RGBA, gl.UNSIGNED_BYTE, all);
-      const out = new Uint8Array(w * h * 4);
-      for (let y = 0; y < h; y++) out.set(all.subarray(((target.h - 1 - y) * target.w) * 4, ((target.h - 1 - y) * target.w + w) * 4), y * w * 4);
-      return out;
+      const row = target.w * 4;
+      for (let y = 0; y < target.h >> 1; y++) {
+        const a = y * row;
+        const b = (target.h - 1 - y) * row;
+        const top = all.slice(a, a + row);
+        all.copyWithin(a, b, b + row);
+        all.set(top, b);
+      }
+      return all;
     },
   };
 }
@@ -151,9 +157,11 @@ export function runBodyParity(cases: readonly CardCase[], passes: number, lutMax
         if (run === 0) continue;
         for (const { c, t } of group) {
           const { w, h } = c.ask.r;
-          const tally = compareTexels(d.pixels(t, w, h), w, h, c.cpu, w);
+          const whole = d.pixels(t);
+          const own = new Uint8Array(w * h * 4);
+          for (let y = 0; y < h; y++) own.set(whole.subarray(y * t.w * 4, (y * t.w + w) * 4), y * w * 4);
+          const tally = compareTexels(own, w, h, c.cpu, w);
           // nothing of the body outside its raster: the target's room stays clear
-          const whole = d.pixels(t, t.w, t.h);
           let spilt = 0;
           for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) if ((x >= w || y >= h) && whole[(y * t.w + x) * 4 + 3]) spilt++;
           out.push({ name: `${c.name}, on the card`, ...tally, gpuOnly: tally.gpuOnly + spilt, uses: [...c.uses, 'card'] });

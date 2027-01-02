@@ -515,8 +515,6 @@ export class PaintedPool {
   bodyGlOff = '';
   private bodyGl?: BodyGl<Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper, Phaser.Renderer.WebGL.DrawingContext>;
   private bodyDevice?: ReturnType<typeof bodyCardOf>;
-  /** the evening's grade the bodies asked of the card in this drawing are lit under */
-  private bodyTop?: GradeTop;
   /** a measure's lever (`hold=gpucheck`): every GPU fill compared with the CPU's (drawn), the tally in `gpuParity` */
   gpuCheckAll = false;
   /** the GPU body light, once asked for; why the pool went back to the CPU for good, once it has */
@@ -831,13 +829,12 @@ export class PaintedPool {
     for (const k of ['p1', 's1', 's2']) if (this.scene.textures.exists(`${BODY_KEY}-${k}`)) this.scene.textures.remove(`${BODY_KEY}-${k}`);
   }
 
-  /** The bodies asked of the card in this drawing, drawn in one run before the map stamps them. */
-  private flushBodies(): void {
+  /** The bodies asked of the card in this drawing, drawn in one run before the map stamps them, under the evening's grade `top` (the one every body of a drawing is lit under). */
+  private flushBodies(top: GradeTop | undefined): void {
     const card = this.bodyGl;
     if (!card?.waiting || this.bodyGlOff) return;
     const t0 = performance.now();
     try {
-      const top = this.bodyTop;
       card.flush(top && this.gradeRow ? { row: this.gradeRow, top } : undefined);
       [this.counters.cardBodyBytes, this.counters.cardBodySheetBytes, this.counters.cardBodyDraws] = [card.sent.bytes, card.sent.sheetBytes, card.sent.draws];
     } catch (e) {
@@ -1495,10 +1492,10 @@ export class PaintedPool {
         const by = laid.find((e) => e.ct === ct)?.cs.by;
         for (const r of rooms) if (by === r.of) cut(r);
       }
+      this.flushBodies(top);
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
     }
-    this.flushBodies();
     const tr = performance.now();
     map.render();
     this.counters.renderMs += performance.now() - tr;
@@ -1837,7 +1834,7 @@ export class PaintedPool {
    * processor fills it: the lever off, the card given up, or a body that does not fit the card's page or its targets. Everything the card reads of the body is read here, as the
    * processor's fill reads it: the whole body's lights, then what stands in front taken out of its outline.
    */
-  private cardBody(c: number, ct: CasterTex, cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], n: number, luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, place: string, lightsKey: string, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[], baseKey: string | undefined): boolean {
+  private cardBody(c: number, ct: CasterTex, cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], base: readonly number[], place: string, lightsKey: string, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[], baseKey: string | undefined): boolean {
     const card = this.bodyCard();
     if (!card) return false;
     let gone = -1;
@@ -1845,7 +1842,7 @@ export class PaintedPool {
       ct.card ??= this.bodyTarget(`${BODY_KEY}-${c}`, ct.w, ct.h);
       const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
       // her shade's keep before the covers: the texels the covers take keep nothing the outline shows
-      const keep = shades.length ? bodyKeep(r, n, shades) : undefined;
+      const keep = shades.length ? bodyKeep(r, ready.length, shades) : undefined;
       gone = this.coverBody(ct, r, cs, place, lightsKey, landOx, landOy, baseKey);
       const asked = card.add(
         {
@@ -1868,7 +1865,6 @@ export class PaintedPool {
       );
       if (asked) {
         ct.key = ct.card.key;
-        this.bodyTop = top;
         this.counters.cardBody++;
         return true;
       }
@@ -1923,7 +1919,7 @@ export class PaintedPool {
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
     const ready = readyLights(r, lights, cs.post === true, cs.piece);
     // the body lit on the card in the game's own context, with the drawing's other bodies (pool-body-gl.ts, `hold=bodycard`); else by the processor below
-    if (this.cardBody(c, ct, cs, r, ready, lights.length, luts, base, top, place, lightsKey, landOx, landOy, shades, baseKey)) return ct;
+    if (this.cardBody(c, ct, cs, r, ready, luts, base, place, lightsKey, landOx, landOy, shades, baseKey)) return ct;
     const { tex, img, u32: out } = this.canvasOf(c, ct);
     // the body's texels lit on the GPU (gpu-body-light.ts), else on the CPU below: the GPU's are taken as they come once its first fills have matched the CPU's
     const gpu = this.gpuBodyFill(cs, r, ready, lights.length, luts, base, top, landOx, landOy, shades);

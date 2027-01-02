@@ -11,9 +11,9 @@
  * The page has a fixed size and is never made again: a body that does not fit in what is left of it, or in the shared targets' cells, is not written (`add` gives undefined) and the pool
  * fills it on the processor in that drawing.
  */
-import { CASTER_LIGHT, bodyHigh, bodyMean } from './light';
-import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
-import { glowTexel } from './pool-casters';
+import type { BodyMore } from './gpu-body-light';
+import { bodyHigh, bodyMean } from './light';
+import { type CasterRaster, type CasterView, type ReadyLight, type SheetMaps, TAP_AT, glowTexel } from './pool-casters';
 
 /** The page's side in texels (four bytes each): 4 MB, of which a drawing sends the rows it wrote. */
 export const PAGE_W = 1024;
@@ -32,8 +32,6 @@ export const MAX_LIGHTS = 32;
 /** The texels of a body's head and of one light in it. */
 export const HEAD = 40;
 export const LIGHT = 24;
-/** Where the taps of a texel lie in it (pool-casters.ts rasterCaster). */
-const TAP_AT = [0.15, 0.5, 0.85] as const;
 
 /** The head's texels, from the block's first. */
 export const H = {
@@ -52,17 +50,6 @@ export const P1_STEPS = 65535 / P1_MOST;
 
 /** True where a typed array's bytes run low byte first, as the card reads the page. */
 export const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
-
-/** What a body adds to the plain fill (as gpu-body-light.ts BodyMore). */
-export interface BodyMore {
-  rim: boolean;
-  glass?: { tint: readonly number[]; burn: number };
-  poolBase: readonly number[];
-  flameBase?: readonly number[];
-  keep?: Float32Array;
-  twin?: number;
-  built?: boolean;
-}
 
 /** One body to light: as GpuBodyLight.light takes it. `covered` when a cover took a texel of `r.mask`, which is then sent. */
 export interface BodyAsk {
@@ -322,6 +309,3 @@ export class BodyPage {
     return { at, index: this.count++, p1, s1, parts: nb };
   }
 }
-
-/** The constants of the rule the card's programs are written with (light.ts CASTER_LIGHT), beside the page's own. */
-export const RULE = { relief: CASTER_LIGHT.relief, gain: CASTER_LIGHT.gain, low: CASTER_LIGHT.low, foLow: CASTER_LIGHT.foLow, foHigh: CASTER_LIGHT.foHigh } as const;
